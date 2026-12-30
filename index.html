@@ -9,13 +9,24 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content="#ffffff" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <link rel="stylesheet" href="./src/style.css" />
-    <title>הצל את הכלב</title>
+    <link rel="stylesheet" href="./game-chooser/game-chooser.css" />
+    <title>המשחקים</title>
   </head>
   <body>
-    <canvas id="game-canvas"></canvas>
-    <div id="game-hud"></div>
-    <div id="level-list" hidden></div>
-    <script type="module" src="./src/main.ts"></script>
+    <h1>המשחקים</h1>
+    <nav class="game-cards">
+      <a class="game-card" href="games/save-the-pet/">
+        <span class="game-picture" aria-hidden="true">🐶</span>
+        <span class="game-name">הצל את הכלב</span>
+      </a>
+      <a class="game-card" href="games/gate-shooter/">
+        <span class="game-picture" aria-hidden="true">🎯</span>
+        <span class="game-name">שער ואש</span>
+      </a>
+      <a class="game-card" href="games/kids-quiz/">
+        <span class="game-picture" aria-hidden="true">🌙</span>
+        <span class="game-name">מטפסים לירח</span>
+      </a>
+    </nav>
   </body>
 </html>

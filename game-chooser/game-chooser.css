@@ -1,0 +1,86 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  overscroll-behavior: none;
+  /* iOS ignores user-scalable=no; this is what blocks pinch and double-tap zoom there. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  background: #ffffff;
+  color: #1c1c1c;
+  /* No text may be heavier than 700: above it Windows takes Segoe UI Black, which has no Hebrew letters. */
+  font-family: 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px)
+    calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px);
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* The cards share all the height under the heading, so each one is as big a touch target as the screen allows. */
+.game-cards {
+  flex: 1;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* No border or background: nothing is drawn around or behind an emoji. */
+.game-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.game-card:active {
+  transform: scale(0.94);
+}
+
+/* Sized by the height too, so that three pictures with their names fit a short phone without scrolling. */
+.game-picture {
+  font-size: min(42vw, 18dvh);
+  line-height: 1.1;
+}
+
+.game-name {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* A desktop window or a phone on its side: the cards stand in a row. */
+@media (min-aspect-ratio: 1/1) {
+  .game-cards {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+
+  .game-picture {
+    font-size: min(24vw, 45dvh, 240px);
+  }
+}
