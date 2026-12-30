@@ -5,6 +5,7 @@
 //     --squad-x=-2,4.6     one squad position per time, instead of the position the demo starts with
 //     --screen=412x915     size of the screen in CSS pixels (default: 375x812)
 //     --query=a=b&c=d      extra query parameters for the page
+//     --url=https://..     photographs this deployed page instead of the local source
 //     --measure            also runs the scene freely for a few seconds and prints its frame time
 //
 // It serves the site with vite inside this process and drives the headless shell that Playwright already installed
@@ -167,7 +168,8 @@ async function withBrowser(extraFlags, work) {
 const server = await createServer({ root: repositoryRoot, logLevel: 'error', server: { host: '127.0.0.1', port: 5391 } });
 try {
   await server.listen();
-  const pageAddress = `${server.resolvedUrls.local[0]}games/gate-shooter/index.html`;
+  // --url photographs a deployed page instead: only there do the asset paths under the site's sub-folder show.
+  const pageAddress = options.get('url') ?? `${server.resolvedUrls.local[0]}games/gate-shooter/index.html`;
   const addressWith = (parameters) =>
     `${pageAddress}?${['look', ...parameters, extraQuery].filter((part) => part !== '').join('&')}`;
   mkdirSync(outputDirectory, { recursive: true });
