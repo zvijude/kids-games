@@ -6,7 +6,6 @@ import {
   GameSimulation,
   MAXIMUM_LOSS_AFTERMATH_SECONDS,
   MAXIMUM_OVERTIME_SECONDS,
-  MAXIMUM_STROKE_METERS,
   MINIMUM_LOSS_AFTERMATH_SECONDS,
   MINIMUM_RELEASE_STROKE_METERS,
   SURVIVE_SECONDS,
@@ -34,7 +33,7 @@ const EMPTY_LEVEL: LevelDefinition = {
   bombs: [],
   sawBlades: [],
   beeHives: [],
-  starInkBudgetMeters: 20,
+  inkLimitMeters: 20,
 };
 const FLAT_LEVEL: LevelDefinition = { ...EMPTY_LEVEL, terrainPolygons: [FLAT_GROUND] };
 
@@ -172,18 +171,21 @@ describe('drawing', () => {
     expect(gameSimulation.tryAddDrawnPoint({ x: 2.3, y: 8 })).toBe(true);
   });
 
-  test('a stroke may be longer than the star budget, up to the technical maximum', () => {
-    const gameSimulation = new GameSimulation({ ...FLAT_LEVEL, starInkBudgetMeters: 4 }, 1);
-    expect(gameSimulation.tryAddDrawnPoint({ x: 0.5, y: 8 })).toBe(true);
-    // 18 crossings of 8 m, then 6 m are left.
-    for (let crossingIndex = 0; crossingIndex < 18; crossingIndex += 1) {
-      expect(gameSimulation.tryAddDrawnPoint({ x: crossingIndex % 2 === 0 ? 8.5 : 0.5, y: 8 })).toBe(true);
-    }
-    expect(gameSimulation.tryAddDrawnPoint({ x: 7, y: 8 })).toBe(false);
-    expect(gameSimulation.inkUsedMeters).toBe(144);
-    expect(gameSimulation.tryAddDrawnPoint({ x: 6.5, y: 8 })).toBe(true);
-    expect(gameSimulation.inkUsedMeters).toBe(MAXIMUM_STROKE_METERS);
-  });
+  test.each([
+    { inkLimitMeters: 4, rejectedX: 5.5, acceptedX: 5 },
+    { inkLimitMeters: 7, rejectedX: 8.5, acceptedX: 8 },
+  ])(
+    'with $inkLimitMeters m of ink, a point beyond the limit is rejected and one exactly at it is accepted',
+    ({ inkLimitMeters, rejectedX, acceptedX }) => {
+      const gameSimulation = new GameSimulation({ ...FLAT_LEVEL, inkLimitMeters }, 1);
+      expect(gameSimulation.tryAddDrawnPoint({ x: 1, y: 8 })).toBe(true);
+      expect(gameSimulation.tryAddDrawnPoint({ x: rejectedX, y: 8 })).toBe(false);
+      expect(gameSimulation.inkUsedMeters).toBe(0);
+      expect(gameSimulation.tryAddDrawnPoint({ x: acceptedX, y: 8 })).toBe(true);
+      expect(gameSimulation.inkUsedMeters).toBe(inkLimitMeters);
+      expect(gameSimulation.tryAddDrawnPoint({ x: acceptedX, y: 7.5 })).toBe(false);
+    },
+  );
 
   test('a stroke can be released only while drawing and from the minimum length', () => {
     const gameSimulation = new GameSimulation(levelDefinition, 1);
@@ -570,6 +572,7 @@ test('a very long line, which is simulated without continuous collision, still s
       {
         ...FLAT_LEVEL,
         petStarts: [{ x: 4.5, y: 11.4 }],
+        inkLimitMeters: 60,
         lavaDrippers: [{ x: 4.5, y: 1, firstDropSeconds: 0, intervalSeconds: 0.5 }],
         // The second hive keeps the run going, so that the first bees dash at the line for 6 seconds.
         beeHives: [
@@ -721,8 +724,9 @@ describe('bomb', () => {
         ],
         bombs: [{ x: 1.5, y: 3.62, fuseSeconds: 0.1 }],
         beeHives: [
-          { x: 1.5, y: 2.5, beeCount: 60, releaseSeconds: 0 },
-          { x: 7.5, y: 2.5, beeCount: 60, releaseSeconds: 0 },
+          // One bee per step from each hive.
+          { x: 1.5, y: 2.5, beeCount: 24, releaseSeconds: 0 },
+          { x: 7.5, y: 2.5, beeCount: 24, releaseSeconds: 0 },
         ],
       },
       1,
@@ -803,7 +807,7 @@ describe('saw blade', () => {
   });
 });
 
-test('a hive releases its bees over 1 second from its release time', () => {
+test('a hive releases its bees one after the other within 0.4 seconds of its release time', () => {
   const gameSimulation = startRun(
     {
       ...FLAT_LEVEL,
@@ -817,6 +821,8 @@ test('a hive releases its bees over 1 second from its release time', () => {
   expect(gameSimulation.beeSnapshots()).toEqual([]);
   runSteps(gameSimulation, 1);
   expect(gameSimulation.beeSnapshots()).toHaveLength(1);
-  runSteps(gameSimulation, 59);
+  runSteps(gameSimulation, 11);
+  expect(gameSimulation.beeSnapshots()).toHaveLength(2);
+  runSteps(gameSimulation, 12);
   expect(gameSimulation.beeSnapshots()).toHaveLength(4);
 });

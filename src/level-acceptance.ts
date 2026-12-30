@@ -14,7 +14,7 @@ const NAIVE_POINT_SPACING_METERS = 0.3;
 const NAIVE_ARCH_RADIUS_METERS = 1;
 const NAIVE_ARCH_LEG_METERS = 1.2;
 const NAIVE_DOME_RADIUS_METERS = 1.5;
-// Ink is unlimited, so tracing the same line again and again to make it heavy is a strategy.
+// A player who has ink left traces the same line again and again to make it heavy. The ink limit cuts these strokes off.
 const NAIVE_HEAVY_ARCH_ROUND_TRIPS = 6;
 const NAIVE_HEAVY_DOME_ROUND_TRIPS = 4;
 const NAIVE_ROOF_WIDTH_METERS = 2.4;
@@ -22,6 +22,9 @@ const NAIVE_ROOF_HEIGHT_ABOVE_PET_METERS = 1;
 const NAIVE_WALL_HEIGHT_METERS = 1.8;
 const NAIVE_WALL_TOP_ABOVE_PET_METERS = 1.2;
 const NAIVE_WALL_DISTANCE_FROM_PET_METERS = 0.9;
+
+// For the level tests: a player found it boring to wait longer than this for the bees to come out.
+export const MAXIMUM_HIVE_RELEASE_SECONDS = 1.5;
 
 export type StrokeResult = { outcome: 'won' | 'lost'; allPointsAccepted: boolean; inkUsedMeters: number };
 export type NaiveStroke = { name: string; stroke: WorldPoint[] };

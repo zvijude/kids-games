@@ -16,7 +16,7 @@ const MAX_FRAME_SECONDS = 0.1;
 const WIN_CARD_DELAY_MILLISECONDS = 600;
 const RESTART_AFTER_LOSS_DELAY_MILLISECONDS = 600;
 /**
- * Where the stars sit on the ink bar, as the fraction of the star ink budget left below which each one is lost.
+ * Where the stars sit on the ink bar, as the fraction of the level's ink left below which each one is lost.
  * The first is at the empty end and is never lost: every win earns it, however long the line is.
  */
 const INK_STAR_FRACTIONS = [0, TWO_STAR_REMAINING_INK_FRACTION, THREE_STAR_REMAINING_INK_FRACTION];
@@ -137,8 +137,8 @@ export function startGameScreen(
 
   function updateHud(): void {
     setTextIfChanged(levelLabel, `שלב ${levelIndex + 1}`);
-    const { starInkBudgetMeters } = gameSimulation.levelDefinition;
-    const remainingInkFraction = Math.max(0, 1 - gameSimulation.inkUsedMeters / starInkBudgetMeters);
+    const { inkLimitMeters } = gameSimulation.levelDefinition;
+    const remainingInkFraction = Math.max(0, 1 - gameSimulation.inkUsedMeters / inkLimitMeters);
     inkBarFill.style.transform = `scaleX(${remainingInkFraction})`;
     for (const { inkFraction, starElement } of inkStars) {
       starElement.classList.toggle('ink-star-lost', remainingInkFraction < inkFraction);

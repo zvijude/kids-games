@@ -4,7 +4,8 @@ import { screenToWorld, type WorldView } from './world-view';
 
 /**
  * The simulation also refuses a point only because it is too close to the last one, which happens all the time
- * in a slow stroke. This is a bit more than that distance, so a refusal farther than this is a real obstacle.
+ * in a slow stroke. This is a bit more than that distance, so a refusal farther than this is a real obstacle
+ * or the end of the level's ink.
  */
 const MIN_BLOCKED_DISTANCE_METERS = 0.3;
 

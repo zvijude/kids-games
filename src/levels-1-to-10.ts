@@ -21,7 +21,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [{ x: 7.2, y: 5.6, beeCount: 6, releaseSeconds: 0.3 }],
-    starInkBudgetMeters: 9.2,
+    inkLimitMeters: 13,
   },
   // 2: the dog stands beside a step. Solution: one plank leaning from the step to the small block that holds its foot.
   {
@@ -54,7 +54,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [{ x: 6.8, y: 5.4, beeCount: 5, releaseSeconds: 0.3 }],
-    starInkBudgetMeters: 7.2,
+    inkLimitMeters: 9.8,
   },
   // 3: the dog rolls down to a gap over a lava lake, which burns it inside a cage too. Solution: a bridge over the gap, on which it rolls to the wall.
   {
@@ -100,7 +100,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [],
-    starInkBudgetMeters: 9,
+    inkLimitMeters: 13.2,
   },
   // 4: the dog rolls out of a tunnel into a pit under dripping lava, and a loose roof slides away downhill. Solution: a roof with a leg hooked into the crack above the pit.
   {
@@ -162,7 +162,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [],
-    starInkBudgetMeters: 11.4,
+    inkLimitMeters: 16,
   },
   // 5: a boulder rolls at the dog and shoves any loose line. Solution: a post planted in the narrow slot of the slope.
   {
@@ -215,7 +215,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [],
-    starInkBudgetMeters: 5.6,
+    inkLimitMeters: 8.1,
   },
   // 6: bees push every shelter off the island into the lava. Solution: a tall tent hung over the floating rock, which holds it in place.
   {
@@ -258,7 +258,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
       { x: 7.9, y: 5.8, beeCount: 3, releaseSeconds: 0.5 },
       { x: 0.9, y: 5.8, beeCount: 3, releaseSeconds: 0.5 },
     ],
-    starInkBudgetMeters: 14.8,
+    inkLimitMeters: 21.2,
   },
   // 7: a bomb rolls down and falls into the shaft of the dog's cave, where the blast throws the dog into lava. Solution: a bridge over the shaft, so the bomb rolls on and blows up the bees.
   {
@@ -307,11 +307,11 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     lavaPools: [{ centerX: 7.2, centerY: 14.1, width: 1.6, height: 1.8 }],
     lavaDrippers: [],
     boulders: [],
-    // The bees are all out 0.1 seconds before the blast: a later release leaves some of them alive.
+    // The bees cannot reach the dog and crowd in the hollow above it. The fuse lets the bomb roll in among them first.
     bombs: [{ x: 0.9, y: 7.55, fuseSeconds: 4 }],
     sawBlades: [],
-    beeHives: [{ x: 7.6, y: 7.3, beeCount: 5, releaseSeconds: 2.9 }],
-    starInkBudgetMeters: 6.4,
+    beeHives: [{ x: 7.6, y: 7.3, beeCount: 5, releaseSeconds: 0.6 }],
+    inkLimitMeters: 9.1,
   },
   // 8: a saw chases the rolling dog into a dead end below a ledge. Solution: a ramp that lets the dog roll up onto the ledge.
   {
@@ -357,11 +357,11 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [{ fromX: 0.6, fromY: 4.6, toX: 5.6, toY: 9.45, radius: 0.5, periodSeconds: 9 }],
     beeHives: [],
-    starInkBudgetMeters: 6,
+    inkLimitMeters: 8.8,
   },
   // 9: a cave with the hive in the next chamber, and a drip and lava where the bees push a shelter. Solution: a curtain on the bees' side of the doorway, which they push shut.
   {
-    petStarts: [{ x: 3.9, y: 11.4 }],
+    petStarts: [{ x: 4.2, y: 11.4 }],
     terrainPolygons: [
       [
         { x: 0, y: 4.2 },
@@ -410,8 +410,9 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     // Not above the shelf: bees that dive onto the shelf pack behind the curtain's hook and pry it off.
-    beeHives: [{ x: 8.1, y: 9.2, beeCount: 6, releaseSeconds: 0.6 }],
-    starInkBudgetMeters: 7.4,
+    // Eight bees: fewer do not push a heavy cap off the dog and into the lava.
+    beeHives: [{ x: 8.1, y: 9.2, beeCount: 8, releaseSeconds: 0.6 }],
+    inkLimitMeters: 10.6,
   },
   // 10: lava drips on one dog in a slot, a boulder rolls at the other. Solution: a post in the slot stops the boulder on top of it, and the boulder becomes the roof.
   {
@@ -465,6 +466,6 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [],
-    starInkBudgetMeters: 7.6,
+    inkLimitMeters: 11,
   },
 ];

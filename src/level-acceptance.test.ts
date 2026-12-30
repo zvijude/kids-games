@@ -23,7 +23,7 @@ const LEVEL_WITH_TWO_PETS: LevelDefinition = {
   bombs: [],
   sawBlades: [],
   beeHives: [{ x: 4.5, y: 4, beeCount: 5, releaseSeconds: 0 }],
-  starInkBudgetMeters: 12,
+  inkLimitMeters: 12,
 };
 const LEVEL_WITH_ONE_PET: LevelDefinition = { ...LEVEL_WITH_TWO_PETS, petStarts: [{ x: 4.5, y: 11.4 }] };
 const LEVEL_WITHOUT_DANGER: LevelDefinition = { ...LEVEL_WITH_ONE_PET, beeHives: [] };

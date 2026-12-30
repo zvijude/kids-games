@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { levelAcceptanceReport } from './level-acceptance';
+import { levelAcceptanceReport, MAXIMUM_HIVE_RELEASE_SECONDS } from './level-acceptance';
 import type { WorldPoint } from './level-definitions';
 import { LEVELS_1_TO_10 } from './levels-1-to-10';
 
@@ -128,14 +128,42 @@ test('every level has a solution to test it with', () => {
   expect(LEVEL_SOLUTIONS).toHaveLength(LEVELS_1_TO_10.length);
 });
 
-test.each(LEVELS_1_TO_10.map((levelDefinition, levelIndex) => ({ levelDefinition, levelIndex, levelNumber: levelIndex + 1 })))(
+const NUMBERED_LEVELS = LEVELS_1_TO_10.map((levelDefinition, levelIndex) => ({
+  levelDefinition,
+  levelIndex,
+  levelNumber: levelIndex + 1,
+}));
+
+function strokeLengthMeters(stroke: WorldPoint[]): number {
+  return stroke.reduce((lengthMeters, point, pointIndex) => {
+    const previousPoint = stroke[pointIndex - 1];
+    return previousPoint ? lengthMeters + Math.hypot(point.x - previousPoint.x, point.y - previousPoint.y) : 0;
+  }, 0);
+}
+
+// More ink than this makes a level easy, and less leaves no room for a stroke that is not exact.
+test.each(NUMBERED_LEVELS)('level $levelNumber has ink for about three solutions', ({ levelDefinition, levelIndex }) => {
+  const levelSolution = LEVEL_SOLUTIONS[levelIndex];
+  if (!levelSolution) throw new Error(`No solution at index ${levelIndex}`);
+  const limitInSolutionLengths = levelDefinition.inkLimitMeters / strokeLengthMeters(levelSolution.solutionStroke);
+  expect(limitInSolutionLengths).toBeGreaterThanOrEqual(2.8);
+  expect(limitInSolutionLengths).toBeLessThanOrEqual(3.2);
+});
+
+test.each(NUMBERED_LEVELS)('level $levelNumber releases its bees early', ({ levelDefinition }) => {
+  for (const { releaseSeconds } of levelDefinition.beeHives) {
+    expect(releaseSeconds).toBeLessThanOrEqual(MAXIMUM_HIVE_RELEASE_SECONDS);
+  }
+});
+
+test.each(NUMBERED_LEVELS)(
   'level $levelNumber is won by its solution and not by a naive stroke',
   ({ levelDefinition, levelIndex }) => {
     const levelSolution = LEVEL_SOLUTIONS[levelIndex];
     if (!levelSolution) throw new Error(`No solution at index ${levelIndex}`);
     const report = levelAcceptanceReport(levelDefinition, levelSolution.solutionStroke);
     expect(report.solutionAllPointsAccepted).toBe(true);
-    expect(report.solutionWinRate).toBeGreaterThanOrEqual(0.85);
+    expect(report.solutionWinRate).toBeGreaterThanOrEqual(0.9);
     expect(report.solutionStars).toBe(3);
     if (levelSolution.isTutorial) return;
     for (const { name, winRate } of report.naiveWinRates) expect(winRate, name).toBeLessThanOrEqual(0.15);

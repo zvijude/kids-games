@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { levelAcceptanceReport } from './level-acceptance';
+import { levelAcceptanceReport, MAXIMUM_HIVE_RELEASE_SECONDS } from './level-acceptance';
 import type { WorldPoint } from './level-definitions';
 import { LEVELS_11_TO_20 } from './levels-11-to-20';
 
@@ -19,11 +19,11 @@ const LEVEL_SOLUTIONS: LevelSolution[] = [
     ],
     isTutorial: false,
   },
-  // 12: a ramp from the right ledge down to the seat on the middle block.
+  // 12: a ramp from the right ledge down to the rim of the chimney.
   {
     solutionStroke: [
-      { x: 7.8, y: 4.9 }, { x: 7.41, y: 5.18 }, { x: 7.03, y: 5.45 }, { x: 6.64, y: 5.72 }, { x: 6.25, y: 6 },
-      { x: 5.86, y: 6.28 }, { x: 5.47, y: 6.55 }, { x: 5.09, y: 6.82 }, { x: 4.7, y: 7.1 },
+      { x: 7.2, y: 5.55 }, { x: 6.77, y: 5.85 }, { x: 6.34, y: 6.15 }, { x: 5.91, y: 6.45 }, { x: 5.47, y: 6.75 },
+      { x: 5.04, y: 7.05 }, { x: 4.61, y: 7.35 }, { x: 4.18, y: 7.65 }, { x: 3.75, y: 7.95 },
     ],
     isTutorial: false,
   },
@@ -37,7 +37,7 @@ const LEVEL_SOLUTIONS: LevelSolution[] = [
   // 14: a bridge over the dip.
   {
     solutionStroke: [
-      { x: 3.6, y: 10.25 }, { x: 4.11, y: 10.29 }, { x: 4.63, y: 10.32 }, { x: 5.14, y: 10.36 }, { x: 5.65, y: 10.4 },
+      { x: 3.6, y: 10.25 }, { x: 4.11, y: 10.39 }, { x: 4.63, y: 10.53 }, { x: 5.14, y: 10.66 }, { x: 5.65, y: 10.8 },
     ],
     isTutorial: false,
   },
@@ -86,8 +86,8 @@ const LEVEL_SOLUTIONS: LevelSolution[] = [
   // 19: a box standing on the ledge left of the shaft.
   {
     solutionStroke: [
-      { x: 0.5, y: 8.3 }, { x: 0.5, y: 7.85 }, { x: 0.5, y: 7.4 },
-      { x: 1, y: 7.4 }, { x: 1.5, y: 7.4 }, { x: 2, y: 7.4 }, { x: 2, y: 7.85 }, { x: 2, y: 8.3 },
+      { x: 0.4, y: 8.3 }, { x: 0.4, y: 7.85 }, { x: 0.4, y: 7.4 },
+      { x: 0.93, y: 7.4 }, { x: 1.47, y: 7.4 }, { x: 2, y: 7.4 }, { x: 2, y: 7.85 }, { x: 2, y: 8.3 },
     ],
     isTutorial: false,
   },
@@ -105,14 +105,41 @@ test('every level has a solution to test it with', () => {
   expect(LEVEL_SOLUTIONS).toHaveLength(LEVELS_11_TO_20.length);
 });
 
-test.each(LEVELS_11_TO_20.map((levelDefinition, levelIndex) => ({ levelDefinition, levelIndex, levelNumber: levelIndex + 11 })))(
+const NUMBERED_LEVELS = LEVELS_11_TO_20.map((levelDefinition, levelIndex) => ({ levelDefinition, levelIndex, levelNumber: levelIndex + 11 }));
+
+function solutionOfLevel(levelIndex: number): LevelSolution {
+  const levelSolution = LEVEL_SOLUTIONS[levelIndex];
+  if (!levelSolution) throw new Error(`No solution at index ${levelIndex}`);
+  return levelSolution;
+}
+
+function strokeLengthMeters(stroke: WorldPoint[]): number {
+  let lengthMeters = 0;
+  let previousPoint: WorldPoint | undefined;
+  for (const point of stroke) {
+    if (previousPoint) lengthMeters += Math.hypot(point.x - previousPoint.x, point.y - previousPoint.y);
+    previousPoint = point;
+  }
+  return lengthMeters;
+}
+
+test.each(NUMBERED_LEVELS)('level $levelNumber releases its bees early', ({ levelDefinition }) => {
+  for (const { releaseSeconds } of levelDefinition.beeHives) expect(releaseSeconds).toBeLessThanOrEqual(MAXIMUM_HIVE_RELEASE_SECONDS);
+});
+
+test.each(NUMBERED_LEVELS)('level $levelNumber gives about three times the ink of its solution', ({ levelDefinition, levelIndex }) => {
+  const inkRatio = levelDefinition.inkLimitMeters / strokeLengthMeters(solutionOfLevel(levelIndex).solutionStroke);
+  expect(inkRatio).toBeGreaterThanOrEqual(2.8);
+  expect(inkRatio).toBeLessThanOrEqual(3.2);
+});
+
+test.each(NUMBERED_LEVELS)(
   'level $levelNumber is won by its solution and not by a naive stroke',
   ({ levelDefinition, levelIndex }) => {
-    const levelSolution = LEVEL_SOLUTIONS[levelIndex];
-    if (!levelSolution) throw new Error(`No solution at index ${levelIndex}`);
+    const levelSolution = solutionOfLevel(levelIndex);
     const report = levelAcceptanceReport(levelDefinition, levelSolution.solutionStroke);
     expect(report.solutionAllPointsAccepted).toBe(true);
-    expect(report.solutionWinRate).toBeGreaterThanOrEqual(0.85);
+    expect(report.solutionWinRate).toBeGreaterThanOrEqual(0.9);
     expect(report.solutionStars).toBe(3);
     if (levelSolution.isTutorial) return;
     for (const { name, winRate } of report.naiveWinRates) expect(winRate, name).toBeLessThanOrEqual(0.15);

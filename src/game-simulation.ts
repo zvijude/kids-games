@@ -22,9 +22,6 @@ export const BOMB_RADIUS_METERS = 0.38;
 export const BOMB_BLAST_RADIUS_METERS = 2.2;
 // A shorter stroke is an accidental tap, which must not start the run.
 export const MINIMUM_RELEASE_STROKE_METERS = 0.5;
-// Ink is unlimited for the player. This only stops an endless scribble: every quarter meter adds two shapes to the
-// physics, and thousands of them slow a phone down.
-export const MAXIMUM_STROKE_METERS = 150;
 
 // A run is calm while every pet and every boulder is slower than this.
 export const CALM_SPEED_METERS_PER_SECOND = 0.35;
@@ -58,7 +55,7 @@ const MINIMUM_DRAWN_POINT_DISTANCE_METERS = 0.25;
 const LOOSE_BOX_DENSITY = 0.6;
 const LOOSE_BOX_FRICTION = 0.4;
 const BEE_RESTITUTION = 0.3;
-const BEE_SPAWN_SECONDS = 1;
+const BEE_SPAWN_SECONDS = 0.4;
 const STEPS_BETWEEN_BEE_AIMS = 20;
 const SLOWEST_BEE_METERS_PER_SECOND = 1.25;
 const FASTEST_BEE_METERS_PER_SECOND = 12.5;
@@ -277,7 +274,7 @@ export class GameSimulation {
     const previousPoint = this.drawnPoints.at(-1);
     const addedMeters = previousPoint ? distanceBetweenPoints(previousPoint, point) : 0;
     if (previousPoint && addedMeters < MINIMUM_DRAWN_POINT_DISTANCE_METERS) return false;
-    if (this.drawnLengthMeters + addedMeters > MAXIMUM_STROKE_METERS) return false;
+    if (this.drawnLengthMeters + addedMeters > this.levelDefinition.inkLimitMeters) return false;
     if (this.isSegmentBlocked(previousPoint ?? point, point)) return false;
 
     this.drawnPoints.push({ x: point.x, y: point.y });
