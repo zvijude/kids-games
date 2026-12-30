@@ -20,8 +20,8 @@ export default defineConfig({
         scope: '.',
         display: 'fullscreen',
         orientation: 'portrait',
-        background_color: '#bfe6ff',
-        theme_color: '#bfe6ff',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
         icons: [
           { src: 'app-icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'app-icon-512.png', sizes: '512x512', type: 'image/png' },

@@ -1,27 +1,18 @@
 import { expect, test } from 'vitest';
-import type { LevelDefinition } from './level-definitions';
+import { INK_LIMIT_METERS } from './game-simulation';
 import { starsForInkUsed } from './star-rating';
 
-const levelDefinition: LevelDefinition = {
-  petStart: { x: 0, y: 0 },
-  terrainBoxes: [],
-  beeHives: [],
-  inkLimitMeters: 10,
-  threeStarInkMeters: 4,
-  twoStarInkMeters: 7,
-};
-
-test('ink up to threeStarInkMeters earns 3 stars', () => {
-  expect(starsForInkUsed(levelDefinition, 1)).toBe(3);
-  expect(starsForInkUsed(levelDefinition, 4)).toBe(3);
+test('at least 83% of the ink left earns 3 stars', () => {
+  expect(starsForInkUsed(0)).toBe(3);
+  expect(starsForInkUsed(INK_LIMIT_METERS * 0.169)).toBe(3);
 });
 
-test('ink above threeStarInkMeters and up to twoStarInkMeters earns 2 stars', () => {
-  expect(starsForInkUsed(levelDefinition, 4.01)).toBe(2);
-  expect(starsForInkUsed(levelDefinition, 7)).toBe(2);
+test('at least half of the ink left earns 2 stars', () => {
+  expect(starsForInkUsed(INK_LIMIT_METERS * 0.171)).toBe(2);
+  expect(starsForInkUsed(INK_LIMIT_METERS * 0.5)).toBe(2);
 });
 
-test('ink above twoStarInkMeters earns 1 star', () => {
-  expect(starsForInkUsed(levelDefinition, 7.01)).toBe(1);
-  expect(starsForInkUsed(levelDefinition, 10)).toBe(1);
+test('less than half of the ink left earns 1 star', () => {
+  expect(starsForInkUsed(INK_LIMIT_METERS * 0.501)).toBe(1);
+  expect(starsForInkUsed(INK_LIMIT_METERS)).toBe(1);
 });

@@ -10,8 +10,8 @@ export function computeWorldView(canvasCssWidth: number, canvasCssHeight: number
   return {
     pixelsPerMeter,
     offsetXPixels: (canvasCssWidth - WORLD_WIDTH_METERS * pixelsPerMeter) / 2,
-    // Bottom-aligned: the extra height of a tall phone becomes sky. Centering would leave
-    // an empty band under the ground.
+    // Bottom-aligned: the extra height of a tall phone goes above the world, where the hud sits.
+    // Centering would leave an empty band under the ground.
     offsetYPixels: canvasCssHeight - WORLD_HEIGHT_METERS * pixelsPerMeter,
   };
 }

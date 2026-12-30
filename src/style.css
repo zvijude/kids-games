@@ -21,8 +21,8 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  background: #bfe6ff;
-  color: #2b2b2b;
+  background: #ffffff;
+  color: #1c1c1c;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -42,7 +42,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px)
     calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px);
   pointer-events: none;
@@ -62,7 +62,7 @@ button {
   -webkit-user-select: none;
 }
 
-button:active {
+button:active:enabled {
   transform: scale(0.94);
 }
 
@@ -74,29 +74,55 @@ button:active {
 }
 
 .level-label {
-  padding: 8px 18px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 85%);
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 800;
 }
 
-.restart-button {
-  width: 52px;
-  height: 52px;
+.round-button {
+  width: 48px;
+  height: 48px;
   padding: 0;
   border-radius: 50%;
-  background: rgb(255 255 255 / 85%);
-  font-size: 28px;
+  background: #ffc83d;
+  font-size: 26px;
   line-height: 1;
 }
 
-.drawing-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
+.ink-bar {
+  position: relative;
   width: min(100%, 320px);
+  height: 14px;
+  border-radius: 999px;
+  background: #d5d5d5;
+}
+
+.ink-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #1c1c1c;
+  /* The right end is the start of the bar on this right-to-left page, the end the stars are placed from. */
+  transform-origin: right center;
+}
+
+.ink-star {
+  position: absolute;
+  top: 50%;
+  /* Placed by its right edge, so centering it on its point moves it to the right. */
+  transform: translate(50%, -50%);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.ink-star-lost {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.stopwatch {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .drawing-hint {
@@ -105,31 +131,7 @@ button:active {
   text-align: center;
 }
 
-.ink-meter {
-  width: 100%;
-  height: 10px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 75%);
-}
-
-.ink-meter-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: #2b2b2b;
-  transform-origin: right center;
-}
-
-.countdown {
-  font-size: 72px;
-  font-weight: 800;
-  line-height: 1;
-  color: #ffffff;
-  text-shadow: 0 3px 10px rgb(0 0 0 / 35%);
-  font-variant-numeric: tabular-nums;
-}
-
-.result-overlay {
+.win-overlay {
   position: absolute;
   inset: 0;
   display: flex;
@@ -139,21 +141,21 @@ button:active {
   background: rgb(0 0 0 / 25%);
 }
 
-.result-card {
+.win-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   width: min(100%, 320px);
   padding: 28px 24px;
   border-radius: 28px;
   background: #ffffff;
   box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
   pointer-events: auto;
-  animation: result-card-appear 220ms ease-out;
+  animation: win-card-appear 220ms ease-out;
 }
 
-@keyframes result-card-appear {
+@keyframes win-card-appear {
   from {
     opacity: 0;
     transform: scale(0.8);
@@ -161,16 +163,26 @@ button:active {
 }
 
 .card-title {
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 800;
+  text-align: center;
+}
+
+.all-levels-completed-text {
+  font-size: 20px;
+  font-weight: 600;
   text-align: center;
 }
 
 .stars-row {
   display: flex;
+  justify-content: center;
+  line-height: 1;
+}
+
+.win-card .stars-row {
   gap: 8px;
   font-size: 52px;
-  line-height: 1;
 }
 
 .star-missing {
@@ -182,6 +194,68 @@ button:active {
   min-height: 56px;
   padding: 0 24px;
   border-radius: 18px;
-  background: #ffc83d;
+  background: #ececec;
   font-size: 22px;
+}
+
+.card-button-primary {
+  background: #ffc83d;
+}
+
+#level-list {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* The page blocks every touch gesture; the list needs the vertical scroll back. */
+  touch-action: pan-y;
+  padding: calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px)
+    calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 16px);
+  background: #ffffff;
+}
+
+.level-list-title {
+  margin: 0 0 16px;
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.level-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 20px;
+  background: #ffc83d;
+  /* The buttons' default would let a pinch that starts on a tile zoom the page. */
+  touch-action: pan-y;
+}
+
+.level-tile:disabled {
+  background: #ececec;
+  color: #8a8a8a;
+  cursor: default;
+}
+
+.level-tile-number {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.level-tile .stars-row,
+.level-tile-lock {
+  font-size: 20px;
+  line-height: 1;
 }

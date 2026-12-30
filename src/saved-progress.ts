@@ -1,4 +1,5 @@
-const SAVED_PROGRESS_STORAGE_KEY = 'pet-game-saved-progress';
+// The key names the level set: stars saved for the first six levels must not show up on the new ones.
+const SAVED_PROGRESS_STORAGE_KEY = 'pet-game-saved-progress-level-set-2';
 
 /** Index = level, value = best stars (1..3). Levels are completed in order, so length = completed levels. */
 export type SavedProgress = { starsByLevelIndex: number[] };

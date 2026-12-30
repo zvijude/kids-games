@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelIndexToOpen, nextLevelIndexAfterWin } from './level-flow';
+import { isLevelUnlocked, levelIndexToOpen, nextLevelIndexAfterWin } from './level-flow';
 
 describe('levelIndexToOpen', () => {
   it('opens the first level when nothing is completed', () => {
@@ -16,6 +16,23 @@ describe('levelIndexToOpen', () => {
 
   it('opens the last level when the saved progress has more levels than the game', () => {
     expect(levelIndexToOpen({ starsByLevelIndex: [3, 1, 2, 2, 2] }, 3)).toBe(2);
+  });
+});
+
+describe('isLevelUnlocked', () => {
+  it('unlocks only the first level when nothing is completed', () => {
+    expect(isLevelUnlocked({ starsByLevelIndex: [] }, 0)).toBe(true);
+    expect(isLevelUnlocked({ starsByLevelIndex: [] }, 1)).toBe(false);
+  });
+
+  it('unlocks the completed levels and the one after them', () => {
+    const savedProgress = { starsByLevelIndex: [3, 1] };
+    expect([0, 1, 2, 3].map((levelIndex) => isLevelUnlocked(savedProgress, levelIndex))).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
   });
 });
 

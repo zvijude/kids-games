@@ -23,7 +23,7 @@ describe('worldToScreen and screenToWorld', () => {
     expect(worldToScreen(tallPhoneView, { x: 9, y: 16 })).toEqual({ x: 360, y: 800 });
   });
 
-  it('returns a touch in the extra sky as a point above the world', () => {
+  it('returns a touch in the extra height as a point above the world', () => {
     expect(screenToWorld(tallPhoneView, { x: 180, y: 80 })).toEqual({ x: 4.5, y: -2 });
   });
 

@@ -1,95 +1,122 @@
 import { renderGameFrame } from './game-renderer';
-import { GameSimulation, type GamePhase } from './game-simulation';
+import { GameSimulation, INK_LIMIT_METERS, type GamePhase } from './game-simulation';
 import { LEVEL_DEFINITIONS } from './level-definitions';
 import { levelIndexToOpen, nextLevelIndexAfterWin } from './level-flow';
+import { createStarsRow, showLevelListScreen } from './level-list-screen';
 import { attachPointerInput } from './pointer-input';
 import { loadSavedProgress, saveLevelResult } from './saved-progress';
 import { starsForInkUsed } from './star-rating';
 import { computeWorldView } from './world-view';
 
 const MAX_FRAME_SECONDS = 0.1;
-const RESULT_CARD_DELAY_MILLISECONDS = 600;
-const MAX_STARS = 3;
+const WIN_CARD_DELAY_MILLISECONDS = 600;
+const RESTART_AFTER_LOSS_DELAY_MILLISECONDS = 1200;
+/** Where the stars sit on the ink bar, as the fraction of ink left below which each one is lost. */
+const INK_STAR_FRACTIONS = [0.17, 0.5, 0.83];
 
-export function startGameScreen(canvas: HTMLCanvasElement, hudElement: HTMLElement): void {
+export function startGameScreen(
+  canvas: HTMLCanvasElement,
+  hudElement: HTMLElement,
+  levelListElement: HTMLElement,
+): void {
   const context = getCanvasContext(canvas);
 
-  const levelLabel = createHudElement('div', 'level-label');
-  const restartButton = createHudElement('button', 'restart-button');
-  restartButton.type = 'button';
-  restartButton.textContent = '↻';
+  const levelListButton = createButton('round-button', '☰');
+  levelListButton.setAttribute('aria-label', 'רשימת השלבים');
+  const levelLabel = createDiv('level-label');
+  const restartButton = createButton('round-button', '↻');
   restartButton.setAttribute('aria-label', 'להתחיל את השלב מחדש');
-  const topBar = createHudElement('div', 'top-bar');
-  topBar.append(levelLabel, restartButton);
+  const topBar = createDiv('top-bar');
+  topBar.append(levelListButton, levelLabel, restartButton);
 
-  const drawingHint = createHudElement('div', 'drawing-hint');
+  const inkBarFill = createDiv('ink-bar-fill');
+  const inkBar = createDiv('ink-bar');
+  inkBar.append(inkBarFill);
+  const inkStars = INK_STAR_FRACTIONS.map((inkFraction) => {
+    const starElement = createDiv('ink-star');
+    starElement.textContent = '⭐';
+    starElement.style.insetInlineStart = `${inkFraction * 100}%`;
+    inkBar.append(starElement);
+    return { inkFraction, starElement };
+  });
+
+  const stopwatch = createDiv('stopwatch');
+  const drawingHint = createDiv('drawing-hint');
   drawingHint.textContent = 'ציירו קו שיגן על הכלב';
-  const inkMeterFill = createHudElement('div', 'ink-meter-fill');
-  const inkMeter = createHudElement('div', 'ink-meter');
-  inkMeter.append(inkMeterFill);
-  const drawingPanel = createHudElement('div', 'drawing-panel');
-  drawingPanel.append(drawingHint, inkMeter);
 
-  const countdown = createHudElement('div', 'countdown');
-  const resultCard = createHudElement('div', 'result-card');
-  const resultOverlay = createHudElement('div', 'result-overlay');
-  resultOverlay.hidden = true;
-  resultOverlay.append(resultCard);
+  const winCard = createDiv('win-card');
+  const winOverlay = createDiv('win-overlay');
+  winOverlay.hidden = true;
+  winOverlay.append(winCard);
 
-  hudElement.append(topBar, drawingPanel, countdown, resultOverlay);
+  hudElement.append(topBar, inkBar, stopwatch, drawingHint, winOverlay);
 
   let levelIndex = levelIndexToOpen(loadSavedProgress(), LEVEL_DEFINITIONS.length);
   let gameSimulation = createGameSimulation(levelIndex);
   let handledPhase: GamePhase = gameSimulation.phase;
-  let resultCardTimeoutId: number | undefined;
+  let levelEndTimeoutId: number | undefined;
   let worldView = computeWorldView(canvas.clientWidth, canvas.clientHeight);
   let previousFrameMilliseconds: number | null = null;
 
   function openLevel(newLevelIndex: number): void {
-    // A restart in the moment between the end of a level and its card must not show the old card.
-    window.clearTimeout(resultCardTimeoutId);
-    resultOverlay.hidden = true;
+    // A restart in the moment after the end of a level must not show the old card or restart once more.
+    window.clearTimeout(levelEndTimeoutId);
+    winOverlay.hidden = true;
     levelIndex = newLevelIndex;
     gameSimulation = createGameSimulation(newLevelIndex);
     handledPhase = gameSimulation.phase;
   }
 
-  function showResultCardAfterDelay(cardContent: HTMLElement[], buttonText: string, levelIndexOnClick: number): void {
-    const cardButton = createHudElement('button', 'card-button');
-    cardButton.type = 'button';
-    cardButton.textContent = buttonText;
-    cardButton.addEventListener('click', () => openLevel(levelIndexOnClick));
-    resultCardTimeoutId = window.setTimeout(() => {
-      resultCard.replaceChildren(...cardContent, cardButton);
-      resultOverlay.hidden = false;
-    }, RESULT_CARD_DELAY_MILLISECONDS);
+  function openLevelList(): void {
+    // The level under the list goes back to its start, otherwise it would be played to its end unseen.
+    openLevel(levelIndex);
+    showLevelListScreen(levelListElement, loadSavedProgress(), LEVEL_DEFINITIONS.length, openLevel);
+  }
+
+  function showWinCard(stars: number): void {
+    const cardTitle = createDiv('card-title');
+    cardTitle.textContent = 'הושלם!';
+    winCard.replaceChildren(createStarsRow(stars), cardTitle);
+
+    const nextLevelIndex = nextLevelIndexAfterWin(levelIndex, LEVEL_DEFINITIONS.length);
+    if (nextLevelIndex === null) {
+      const allLevelsCompletedText = createDiv('all-levels-completed-text');
+      allLevelsCompletedText.textContent = 'סיימתם את כל השלבים!';
+      winCard.append(allLevelsCompletedText);
+    } else {
+      const nextLevelButton = createButton('card-button card-button-primary', 'הבא');
+      nextLevelButton.addEventListener('click', () => openLevel(nextLevelIndex));
+      winCard.append(nextLevelButton);
+    }
+
+    const cardLevelListButton = createButton('card-button', 'שלבים');
+    cardLevelListButton.addEventListener('click', openLevelList);
+    winCard.append(cardLevelListButton);
+    winOverlay.hidden = false;
   }
 
   function handleWin(): void {
-    const stars = starsForInkUsed(gameSimulation.levelDefinition, gameSimulation.inkUsedMeters);
+    const stars = starsForInkUsed(gameSimulation.inkUsedMeters);
     saveLevelResult(levelIndex, stars);
     vibrate(60);
-    const nextLevelIndex = nextLevelIndexAfterWin(levelIndex, LEVEL_DEFINITIONS.length);
-    if (nextLevelIndex === null) {
-      const cardTitle = createCardTitle('סיימתם את כל השלבים!');
-      showResultCardAfterDelay([createStarsRow(stars), cardTitle], 'לשחק מההתחלה', 0);
-    } else {
-      showResultCardAfterDelay([createStarsRow(stars)], 'לשלב הבא', nextLevelIndex);
-    }
+    levelEndTimeoutId = window.setTimeout(() => showWinCard(stars), WIN_CARD_DELAY_MILLISECONDS);
   }
 
   function handleLoss(): void {
-    vibrate([80, 50, 80]);
-    showResultCardAfterDelay([createCardTitle('הדבורים עקצו!')], 'לנסות שוב', levelIndex);
+    vibrate(120);
+    levelEndTimeoutId = window.setTimeout(() => openLevel(levelIndex), RESTART_AFTER_LOSS_DELAY_MILLISECONDS);
   }
 
   function updateHud(): void {
     setTextIfChanged(levelLabel, `שלב ${levelIndex + 1}`);
-    drawingPanel.hidden = gameSimulation.phase !== 'drawing';
-    const remainingInkFraction = 1 - gameSimulation.inkUsedMeters / gameSimulation.levelDefinition.inkLimitMeters;
-    inkMeterFill.style.transform = `scaleX(${Math.max(0, remainingInkFraction)})`;
-    countdown.hidden = gameSimulation.phase !== 'running';
-    setTextIfChanged(countdown, String(Math.ceil(gameSimulation.secondsRemaining)));
+    const remainingInkFraction = Math.max(0, 1 - gameSimulation.inkUsedMeters / INK_LIMIT_METERS);
+    inkBarFill.style.transform = `scaleX(${remainingInkFraction})`;
+    for (const { inkFraction, starElement } of inkStars) {
+      starElement.classList.toggle('ink-star-lost', remainingInkFraction < inkFraction);
+    }
+    stopwatch.hidden = gameSimulation.phase !== 'running';
+    setTextIfChanged(stopwatch, `⏱ ${Math.ceil(gameSimulation.secondsRemaining)}`);
+    drawingHint.hidden = levelIndex !== 0 || gameSimulation.phase !== 'drawing';
   }
 
   function resizeCanvas(): void {
@@ -118,6 +145,7 @@ export function startGameScreen(canvas: HTMLCanvasElement, hudElement: HTMLEleme
     requestAnimationFrame(runFrame);
   }
 
+  levelListButton.addEventListener('click', openLevelList);
   restartButton.addEventListener('click', () => openLevel(levelIndex));
   // A long press while drawing opens the browser menu on Android and cancels the stroke.
   document.addEventListener('contextmenu', (contextMenuEvent) => contextMenuEvent.preventDefault());
@@ -144,30 +172,18 @@ function createGameSimulation(levelIndex: number): GameSimulation {
   return new GameSimulation(levelDefinition, Date.now());
 }
 
-function createHudElement<TagName extends 'div' | 'button'>(
-  tagName: TagName,
-  className: string,
-): HTMLElementTagNameMap[TagName] {
-  const element = document.createElement(tagName);
-  element.className = className;
-  return element;
+function createDiv(className: string): HTMLDivElement {
+  const divElement = document.createElement('div');
+  divElement.className = className;
+  return divElement;
 }
 
-function createCardTitle(titleText: string): HTMLElement {
-  const cardTitle = createHudElement('div', 'card-title');
-  cardTitle.textContent = titleText;
-  return cardTitle;
-}
-
-function createStarsRow(stars: number): HTMLElement {
-  const starsRow = createHudElement('div', 'stars-row');
-  for (let starNumber = 1; starNumber <= MAX_STARS; starNumber += 1) {
-    const isEarned = starNumber <= stars;
-    const star = createHudElement('div', isEarned ? 'star-earned' : 'star-missing');
-    star.textContent = isEarned ? '⭐' : '☆';
-    starsRow.append(star);
-  }
-  return starsRow;
+function createButton(className: string, buttonText: string): HTMLButtonElement {
+  const buttonElement = document.createElement('button');
+  buttonElement.type = 'button';
+  buttonElement.className = className;
+  buttonElement.textContent = buttonText;
+  return buttonElement;
 }
 
 // Runs on every frame: writing the same text again would still make the browser lay the page out again.
@@ -175,7 +191,7 @@ function setTextIfChanged(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
-function vibrate(vibrationPattern: number | number[]): void {
+function vibrate(vibrationMilliseconds: number): void {
   // iOS has no vibration.
-  if ('vibrate' in navigator) navigator.vibrate(vibrationPattern);
+  if ('vibrate' in navigator) navigator.vibrate(vibrationMilliseconds);
 }
