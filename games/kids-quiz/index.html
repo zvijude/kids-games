@@ -2,10 +2,15 @@
 <html lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>חידון לילדים</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#8fd3ff" />
+    <link rel="stylesheet" href="./style.css" />
+    <title>מטפסים לירח</title>
   </head>
-  <body>
-    <p>המשחק בבנייה.</p>
+  <body data-sky="day">
+    <div id="quiz-root"></div>
+    <script type="module" src="./main.ts"></script>
   </body>
 </html>
