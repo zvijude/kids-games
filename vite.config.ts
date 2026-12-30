@@ -5,6 +5,17 @@ export default defineConfig({
   // Relative base: the built game must work from any sub-path of a static host
   // (for example https://user.github.io/pet-game/). An absolute base breaks asset URLs there.
   base: './',
+  build: {
+    rollupOptions: {
+      // One site, several games: each game is a page of its own in games/<game-name>/, built from its own folder.
+      // A game that is missing here is not in the built site at all.
+      input: {
+        saveThePet: 'index.html',
+        gateShooter: 'games/gate-shooter/index.html',
+        kidsQuiz: 'games/kids-quiz/index.html',
+      },
+    },
+  },
   plugins: [
     VitePWA({
       // autoUpdate: a phone that installed the game gets a new build on the next open,

@@ -6,6 +6,18 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "gate-shooter",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["run", "dev", "--port", "5174", "--strictPort"],
+      "port": 5174
+    },
+    {
+      "name": "kids-quiz",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["run", "dev", "--port", "5175", "--strictPort"],
+      "port": 5175
     }
   ]
 }
