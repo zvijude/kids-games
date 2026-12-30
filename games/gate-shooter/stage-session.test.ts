@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { createGoodPlayer } from './bridge-game/scripted-players';
+import { StageSession } from './stage-session';
+
+const FRAME_SECONDS = 1 / 60;
+const alwaysFirstSeed = (): number => 0;
+
+describe('StageSession', () => {
+  it('stands until the first touch', () => {
+    const session = new StageSession(1, alwaysFirstSeed);
+    session.advance(1);
+    expect(session.simulation.phase).toBe('waiting');
+    session.touch();
+    expect(session.simulation.phase).toBe('running');
+  });
+
+  it('moves the squad by the length of the drag', () => {
+    const session = new StageSession(1, alwaysFirstSeed);
+    const startX = session.simulation.squadTargetX;
+    session.dragSquad(1.5);
+    session.dragSquad(-0.5);
+    expect(session.simulation.squadTargetX).toBeCloseTo(startX + 1);
+  });
+
+  it('opens the same stage from its beginning after the restart button', () => {
+    const session = new StageSession(3, alwaysFirstSeed);
+    session.touch();
+    session.advance(5);
+    const { simulation } = session;
+    session.restart();
+    expect(session.simulation).not.toBe(simulation);
+    expect(session.stageNumber).toBe(3);
+    expect(session.simulation.phase).toBe('waiting');
+  });
+
+  it('reports a loss once, and then plays the same stage again by itself', () => {
+    const session = new StageSession(3, alwaysFirstSeed);
+    session.touch();
+    const { simulation } = session;
+    const results: string[] = [];
+    for (let frame = 0; frame < 200 * 60 && session.simulation === simulation; frame++) {
+      const result = session.advance(FRAME_SECONDS);
+      if (result !== null) results.push(result);
+    }
+    expect(results).toEqual(['lost']);
+    expect(session.stageNumber).toBe(3);
+    expect(session.secondsSinceEnd).toBeNull();
+    expect(session.simulation.phase).toBe('running');
+  });
+
+  it('reports a win once, and then plays the next stage by itself', () => {
+    const session = new StageSession(1, alwaysFirstSeed);
+    session.touch();
+    const { simulation } = session;
+    const player = createGoodPlayer(1);
+    const results: string[] = [];
+    for (let frame = 0; frame < 200 * 60 && session.simulation === simulation; frame++) {
+      player(simulation);
+      const result = session.advance(FRAME_SECONDS);
+      if (result !== null) results.push(result);
+    }
+    expect(results).toEqual(['won']);
+    expect(session.stageNumber).toBe(2);
+    expect(session.simulation.phase).toBe('running');
+  });
+});

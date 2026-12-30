@@ -43,6 +43,8 @@ type Brute = {
   bones: { bone: Object3D; scale: readonly [number, number, number] }[];
   abdomen: Object3D;
   arms: Object3D[];
+  /** The bones that are turned by hand after the animation, as the animation itself left them. */
+  animatedTurns: { bone: Object3D; turn: Quaternion }[];
   material: MeshLambertMaterial;
 };
 
@@ -57,9 +59,9 @@ export function createBruteBosses(model: AnimatedModel, count: number): BruteBos
     update({ bosses }) {
       for (let index = 0; index < brutes.length; index++) {
         const brute = brutes[index]!;
-        const boss = bosses[index];
-        brute.root.visible = boss !== undefined;
-        if (boss !== undefined) poseBrute(brute, boss);
+        const boss = bosses[index]!;
+        brute.root.visible = boss.isPresent;
+        if (boss.isPresent) poseBrute(brute, boss);
       }
     },
   };
@@ -80,14 +82,17 @@ function createBrute(model: AnimatedModel): Brute {
   const root = new Group();
   root.add(figure);
   root.scale.setScalar(BRUTE_HEIGHT / STRETCHED_HEIGHT);
+  const abdomen = findBone(figure, 'Abdomen');
+  const arms = [findBone(figure, 'UpperArmL'), findBone(figure, 'UpperArmR')];
   return {
     root,
     mixer,
     walk: mixer.clipAction(findClip(model, 'Walk')).play(),
     fall: mixer.clipAction(findClip(model, 'Death')).play(),
     bones,
-    abdomen: findBone(figure, 'Abdomen'),
-    arms: [findBone(figure, 'UpperArmL'), findBone(figure, 'UpperArmR')],
+    abdomen,
+    arms,
+    animatedTurns: [abdomen, ...arms].map((bone) => ({ bone, turn: bone.quaternion.clone() })),
     material,
   };
 }
@@ -101,14 +106,21 @@ function findBone(figure: Object3D, name: string): Object3D {
 const parentTurn = new Quaternion();
 const localTurn = new Quaternion();
 
-function poseBrute({ root, mixer, walk, fall, bones, abdomen, arms, material }: Brute, boss: BossView): void {
+function poseBrute(
+  { root, mixer, walk, fall, bones, abdomen, arms, animatedTurns, material }: Brute,
+  boss: BossView,
+): void {
   root.position.set(boss.x, 0, boss.z);
   const isFalling = boss.fallSeconds !== null;
   walk.setEffectiveWeight(isFalling ? 0 : 1);
   fall.setEffectiveWeight(isFalling ? 1 : 0);
   walk.time = ((boss.walkSeconds * WALK_CYCLES_PER_SECOND) % 1) * walk.getClip().duration;
   fall.time = Math.min(0.95, (boss.fallSeconds ?? 0) / 1.1) * fall.getClip().duration;
+  // The mixer writes a bone only when its animation moved. On a fast screen some frames come without a step of the game,
+  // and there the turns added below would pile up on those of the frame before.
+  for (const { bone, turn } of animatedTurns) bone.quaternion.copy(turn);
   mixer.update(0);
+  for (const { bone, turn } of animatedTurns) turn.copy(bone.quaternion);
   // The animation writes the pose of every bone, so the stretched body is put back on after it.
   for (const { bone, scale } of bones) bone.scale.set(scale[0], scale[1], scale[2]);
   if (!isFalling) {

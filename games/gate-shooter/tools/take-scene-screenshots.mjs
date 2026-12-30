@@ -1,12 +1,13 @@
 // Takes pictures of the bridge scene the way a phone shows it, without opening a window.
 //
 //   node games/gate-shooter/tools/take-scene-screenshots.mjs <output-directory> [options]
-//     --seconds=2,7.5,14   demo times to freeze and photograph (default: 2,9,16)
-//     --squad-x=-2,4.6     one squad position per time, instead of the position the demo starts with
+//     --stage=4            the stage to photograph (default: 1)
+//     --seconds=2,7.5,14   moments of the stage to freeze and photograph (default: 2,20,45); the good scripted player
+//                          of bridge-game/ plays until then, and at 0 the stage still waits for its first touch
 //     --screen=412x915     size of the screen in CSS pixels (default: 375x812)
-//     --query=a=b&c=d      extra query parameters for the page
 //     --url=https://..     photographs this deployed page instead of the local source
-//     --measure            also runs the scene freely for a few seconds and prints its frame time
+//     --measure            also starts the stage live with one touch and prints the frame time of its first seconds;
+//                          only with the local source
 //
 // It serves the site with vite inside this process and drives the headless shell that Playwright already installed
 // over the DevTools protocol. Everything it starts is stopped at the end, also after a failure.
@@ -23,7 +24,7 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 
 const [outputDirectory, ...optionArguments] = process.argv.slice(2);
 if (outputDirectory === undefined || outputDirectory.startsWith('--')) {
-  console.error('Usage: node take-scene-screenshots.mjs <output-directory> [--seconds=..] [--squad-x=..] [--measure]');
+  console.error('Usage: node take-scene-screenshots.mjs <output-directory> [--stage=..] [--seconds=..] [--measure]');
   process.exit(2);
 }
 const options = new Map(
@@ -32,9 +33,8 @@ const options = new Map(
     return separator < 0 ? [argument.slice(2), ''] : [argument.slice(2, separator), argument.slice(separator + 1)];
   }),
 );
-const secondsList = (options.get('seconds') ?? '2,9,16').split(',').filter((text) => text !== '');
-const squadXList = (options.get('squad-x') ?? '').split(',').filter((text) => text !== '');
-const extraQuery = options.get('query') ?? '';
+const stageNumber = options.get('stage') ?? '1';
+const secondsList = (options.get('seconds') ?? '2,20,45').split(',').filter((text) => text !== '');
 const [screenWidth, screenHeight] = (options.get('screen') ?? '375x812').split('x').map(Number);
 const SCREEN = { width: screenWidth, height: screenHeight, deviceScaleFactor: 2, mobile: true };
 
@@ -121,7 +121,7 @@ async function evaluate(page, expression) {
   return result.value;
 }
 
-/** The scene writes its state on the html element: see bridge-scene/scene-status.ts. */
+/** The page marks its first drawn frame on the html element: see markSceneReady in bridge-screen.ts. */
 async function openScene(page, url) {
   await page.send('Page.navigate', { url });
   const deadline = Date.now() + READY_TIMEOUT_MS;
@@ -165,21 +165,21 @@ async function withBrowser(extraFlags, work) {
   }
 }
 
-const server = await createServer({ root: repositoryRoot, logLevel: 'error', server: { host: '127.0.0.1', port: 5391 } });
+const server = await createServer({
+  root: repositoryRoot,
+  logLevel: 'error',
+  // hmr off: a file saved during the run would open the page again in the middle of a picture.
+  server: { host: '127.0.0.1', port: 5391, hmr: false },
+});
 try {
   await server.listen();
   // --url photographs a deployed page instead: only there do the asset paths under the site's sub-folder show.
   const pageAddress = options.get('url') ?? `${server.resolvedUrls.local[0]}games/gate-shooter/index.html`;
-  const addressWith = (parameters) =>
-    `${pageAddress}?${['look', ...parameters, extraQuery].filter((part) => part !== '').join('&')}`;
   mkdirSync(outputDirectory, { recursive: true });
 
   await withBrowser([], async (page) => {
     for (const [index, seconds] of secondsList.entries()) {
-      const squadX = squadXList[index];
-      const parameters = [`seconds=${seconds}`];
-      if (squadX !== undefined) parameters.push(`squadX=${squadX}`);
-      await openScene(page, addressWith(parameters));
+      await openScene(page, `${pageAddress}?stage=${stageNumber}&seconds=${seconds}`);
       if (index === 0) {
         const graphicsCard = await evaluate(
           page,
@@ -189,7 +189,7 @@ try {
         console.log('graphics card:', graphicsCard);
       }
       const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-      const file = path.join(outputDirectory, `scene-${seconds.replace('.', '_')}.png`);
+      const file = path.join(outputDirectory, `stage-${stageNumber}-${seconds.replace('.', '_')}.png`);
       writeFileSync(file, Buffer.from(data, 'base64'));
       console.log(file, JSON.stringify(await evaluate(page, '({ ...document.documentElement.dataset })')));
     }
@@ -198,7 +198,16 @@ try {
   if (options.has('measure')) {
     // Without the frame rate limit, so that the time shown is the time a frame takes and not the screen's rate.
     await withBrowser(['--disable-frame-rate-limit', '--disable-gpu-vsync'], async (page) => {
-      await openScene(page, addressWith([]));
+      await openScene(page, pageAddress);
+      // The game opens at the saved stage, so the stage to measure is saved first.
+      await evaluate(
+        page,
+        `import('/games/gate-shooter/shooter-saved-progress.ts').then((module) => module.saveStageReached(${stageNumber}))`,
+      );
+      await openScene(page, pageAddress);
+      const middle = { x: Math.round(screenWidth / 2), y: Math.round(screenHeight / 2) };
+      await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [middle] });
+      await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await new Promise((resolve) => setTimeout(resolve, 3000));
       const measured = await evaluate(
         page,
@@ -221,6 +230,7 @@ try {
     });
   }
 } finally {
-  await server.close();
+  // A run on a busy computer once hung after its last picture; nothing is lost by leaving before the server closed.
+  await Promise.race([server.close(), new Promise((resolve) => setTimeout(resolve, 3000))]);
 }
 process.exit(process.exitCode ?? 0);

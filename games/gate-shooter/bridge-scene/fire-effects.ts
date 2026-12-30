@@ -12,9 +12,16 @@ import {
   type Texture,
   type Vector3,
 } from 'three';
-import { EXPLOSION_SECONDS, type BridgeWorldView } from './bridge-world-view';
+import {
+  EXPLOSION_CAPACITY,
+  EXPLOSION_SECONDS,
+  SQUAD_CAPACITY,
+  TRACER_CAPACITY,
+  type BridgeWorldView,
+  type HelicopterView,
+} from './bridge-world-view';
+import { HELICOPTER_GUN_Y } from './helicopter-figure';
 
-const CAPACITY = 1500;
 const FLOATS_PER_QUAD = 13;
 
 /** The kinds of quads that the fragment shader knows how to draw. */
@@ -38,6 +45,17 @@ const TRACER_LENGTH = 1.65;
 const TRACER_WIDTH = 0.38;
 const GROWTH_GLOW_SECONDS = 0.6;
 const GROWTH_RAYS = 16;
+
+/** One shot of the helicopter crosses the air in this time, as two bright streaks from its nose to the target. */
+const HELICOPTER_SHOT_SECONDS = 0.16;
+const HELICOPTER_NOSE = 1.9;
+const HELICOPTER_STREAK = { width: 0.5, length: 3 };
+const HELICOPTER_QUADS = 5;
+
+const QUADS_PER_EXPLOSION = 1 + FIREBALLS_PER_EXPLOSION + SMOKES_PER_EXPLOSION + SPARKS_PER_EXPLOSION;
+/** All that the view can hold at one moment, so nothing is ever left out. */
+const CAPACITY =
+  EXPLOSION_CAPACITY * QUADS_PER_EXPLOSION + TRACER_CAPACITY + SQUAD_CAPACITY + 1 + GROWTH_RAYS + HELICOPTER_QUADS;
 
 export type FireEffects = { mesh: Mesh; update(view: BridgeWorldView): void };
 
@@ -76,7 +94,6 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
     kind: number, x: number, y: number, z: number, rightX: number, rightY: number, rightZ: number,
     upX: number, upY: number, upZ: number, age: number, variety: number, strength: number,
   ): void {
-    if (count === CAPACITY) return;
     let offset = count * FLOATS_PER_QUAD;
     values[offset++] = x;
     values[offset++] = y;
@@ -170,10 +187,37 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
     }
   }
 
+  function addHelicopterShot({ x, z, targetX, targetZ, secondsSinceShot }: HelicopterView): void {
+    const age = secondsSinceShot / HELICOPTER_SHOT_SECONDS;
+    if (age >= 1) return;
+    const distance = Math.hypot(targetX - x, HELICOPTER_GUN_Y, targetZ - z);
+    const forwardX = (targetX - x) / distance;
+    const forwardY = -HELICOPTER_GUN_Y / distance;
+    const forwardZ = (targetZ - z) / distance;
+    // Along its flight, and as wide as possible for the camera.
+    const acrossX = forwardY * towardCamera.z - forwardZ * towardCamera.y;
+    const acrossY = forwardZ * towardCamera.x - forwardX * towardCamera.z;
+    const acrossZ = forwardX * towardCamera.y - forwardY * towardCamera.x;
+    const acrossLength = Math.hypot(acrossX, acrossY, acrossZ) + 0.001;
+    const width = HELICOPTER_STREAK.width / 2 / acrossLength;
+    const length = HELICOPTER_STREAK.length / 2;
+    const flight = HELICOPTER_NOSE + (distance - HELICOPTER_NOSE) * age;
+    for (const side of [-1, 1]) {
+      const aside = (side * 0.45) / acrossLength;
+      add(STREAK, x + forwardX * flight + acrossX * aside, HELICOPTER_GUN_Y + forwardY * flight + acrossY * aside,
+        z + forwardZ * flight + acrossZ * aside, acrossX * width, acrossY * width, acrossZ * width,
+        forwardX * length, forwardY * length, forwardZ * length, 0, 0, 1);
+    }
+    addFacing(MUZZLE_FLASH, x + forwardX * HELICOPTER_NOSE, HELICOPTER_GUN_Y + forwardY * HELICOPTER_NOSE,
+      z + forwardZ * HELICOPTER_NOSE, 1.3 * (1 - age * 0.6), age * 3, age, 0.4, 1 - age * 0.6);
+    addOnRoad(targetX, targetZ, 1.8, 0.5, 1 - age);
+    addFacing(MUZZLE_FLASH, targetX, 0.8, targetZ, 0.9 * (1 - age * 0.5), age * 5, age, 0.7, 1 - age);
+  }
+
   const layers = [addSmoke, addFireballs, addSparks];
   return {
     mesh,
-    update({ explosions, tracers, squad }) {
+    update({ explosions, tracers, squad, helicopter }) {
       count = 0;
       // Drawn in this order: what is added later covers what came before.
       for (let slot = 0; slot < explosions.capacity; slot++) {
@@ -206,6 +250,7 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
         const variety = fraction(soldier * 0.618);
         addFacing(MUZZLE_FLASH, x, y, z, 0.64 * (1 - age * 0.6), variety * 6.28, age, variety, 1 - age * 0.6);
       }
+      if (helicopter.isActive) addHelicopterShot(helicopter);
       const growth = squad.secondsSinceGrowth / GROWTH_GLOW_SECONDS;
       if (growth < 1 && squad.count > 0) addGrowthLight(squad.x[0]!, squad.z[0]!, growth);
       geometry.instanceCount = count;

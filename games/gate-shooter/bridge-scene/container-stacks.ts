@@ -1,34 +1,44 @@
 import {
   BoxGeometry,
   BufferAttribute,
-  BufferGeometry,
   Color,
   CustomBlending,
   CylinderGeometry,
   DynamicDrawUsage,
+  Euler,
   Group,
   InstancedMesh,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshLambertMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
   PlaneGeometry,
+  Quaternion,
   ShaderMaterial,
   TorusGeometry,
+  Vector3,
+  type BufferGeometry,
   type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CONTAINER_SIZE } from './bridge-layout';
-import type { BridgeWorldView, ContainerCargo } from './bridge-world-view';
+import { CONTAINER_SIZE, WATER_Y } from './bridge-layout';
+import type { BridgeWorldView, ContainerCargo, ContainerView, SquadView } from './bridge-world-view';
+import { createHelicopterFigure } from './helicopter-figure';
 import { mergeModel, paintGeometry } from './scene-models';
 
 /** The model is a container seen from its long, ribbed side. Several of them in a row make one long container. */
 const SECTIONS = 4;
+const SECTION_LENGTH = CONTAINER_SIZE.length / SECTIONS;
 const RING_RADIUS = 1.75;
 const RING_WALL_HEIGHT = 1.2;
 /** The cargo and its ring stand on the front part of the container's roof. */
 const CARGO_FROM_FRONT = 3.1;
+const CARGO_ABOVE_ROOF = 0.75;
+const MINIGUN_SCALE = 1.05;
+const BURST_SECONDS = 0.6;
+const MINIGUN_THROW_SECONDS = 0.8;
 
 export type ContainerStacks = { root: Group; update(view: BridgeWorldView, seconds: number): void };
 
@@ -48,41 +58,119 @@ export function createContainerStacks(
   sections.receiveShadow = true;
   sections.frustumCulled = false;
   const rings = createRings(capacity);
-  const helicopter = createHelicopter(helicopterModel);
-  const cargoes: Record<ContainerCargo, Object3D> = { minigun: createMinigun(), helicopter: helicopter.root };
-  root.add(sections, rings.mesh, cargoes.minigun, cargoes.helicopter);
+  const minigun = createMinigun();
+  const helicopter = createHelicopterFigure(helicopterModel);
+  root.add(sections, rings.mesh, minigun, helicopter.root);
 
+  const place = new Vector3();
+  const turn = new Euler();
+  const rotation = new Quaternion();
+  const size = new Vector3();
   const matrix = new Matrix4();
   const tint = new Color();
+
+  function addSection(brightness: number, scale: number): void {
+    matrix.compose(place, rotation.setFromEuler(turn), size.setScalar(scale));
+    sections.setMatrixAt(sections.count, matrix);
+    sections.setColorAt(sections.count, tint.setScalar(brightness));
+    sections.count += 1;
+  }
+
+  function standCargo(cargo: ContainerCargo, x: number, y: number, z: number, seconds: number): void {
+    if (cargo === 'helicopter') {
+      helicopter.park(x, y, z, seconds);
+      return;
+    }
+    minigun.visible = true;
+    minigun.position.set(x, y, z);
+    minigun.scale.setScalar(MINIGUN_SCALE);
+  }
+
+  function addWhole({ x, frontZ, secondsSinceHit, cargo }: ContainerView, seconds: number): void {
+    const kick = Math.max(0, 1 - secondsSinceHit / 0.09);
+    turn.set(0, 0, 0);
+    for (let section = 0; section < SECTIONS; section++) {
+      place.set(x, 0, frontZ - (section + 0.5) * SECTION_LENGTH - kick * 0.05);
+      addSection(1 + kick * 0.14, 1);
+    }
+    const cargoZ = frontZ - CARGO_FROM_FRONT;
+    matrix.makeTranslation(x, CONTAINER_SIZE.height + 0.05, cargoZ);
+    rings.mesh.setMatrixAt(rings.mesh.count++, matrix);
+    standCargo(cargo, x, CONTAINER_SIZE.height + CARGO_ABOVE_ROOF + Math.sin(seconds * 2.1) * 0.12, cargoZ, seconds);
+  }
+
+  /** The sections are thrown apart, turn over and shrink to nothing. */
+  function addBurst({ x, frontZ }: ContainerView, brokenSeconds: number): void {
+    const age = brokenSeconds / BURST_SECONDS;
+    if (age >= 1) return;
+    for (let section = 0; section < SECTIONS; section++) {
+      const side = section % 2 === 0 ? -1 : 1;
+      const back = section + 0.5;
+      place.set(
+        x + side * brokenSeconds * 4,
+        brokenSeconds * (9 + section) - 11 * brokenSeconds * brokenSeconds,
+        frontZ - back * SECTION_LENGTH - (back - SECTIONS / 2) * brokenSeconds * 3,
+      );
+      turn.set(brokenSeconds * (2 + section), 0, -side * brokenSeconds * 5);
+      addSection(1.25, 1 - age * age);
+    }
+  }
+
+  /** The gun that was won leaps from the container to the squad. */
+  function throwMinigun({ x, frontZ }: ContainerView, brokenSeconds: number, squad: SquadView): void {
+    const way = brokenSeconds / MINIGUN_THROW_SECONDS;
+    if (way >= 1 || squad.count === 0) return;
+    const fromZ = frontZ - CARGO_FROM_FRONT;
+    minigun.visible = true;
+    minigun.position.set(
+      x + (squad.x[0]! - x) * way,
+      (CONTAINER_SIZE.height + CARGO_ABOVE_ROOF) * (1 - way) + 1.5 * way + Math.sin(way * Math.PI) * 3,
+      fromZ + (squad.z[0]! - fromZ) * way,
+    );
+    minigun.scale.setScalar(MINIGUN_SCALE * (1 + Math.sin(way * Math.PI) * 0.35) * (1 - way ** 6));
+  }
+
+  /** It is pushed over the outer rail, tips to the left and falls to the water together with its cargo. */
+  function addSinking({ x, frontZ, cargo }: ContainerView, sinkSeconds: number, seconds: number): void {
+    const fallSeconds = Math.max(0, sinkSeconds - 0.45);
+    const tip = MathUtils.smoothstep(sinkSeconds, 0.25, 1) * 1.3;
+    const leftX = x - MathUtils.smoothstep(sinkSeconds, 0, 0.7) * 3.6 - fallSeconds * 1.5;
+    const y = MathUtils.smoothstep(sinkSeconds, 0, 0.35) * 0.9 - 11 * fallSeconds * fallSeconds;
+    if (y < WATER_Y - CONTAINER_SIZE.width) return;
+    turn.set(0, 0, tip);
+    for (let section = 0; section < SECTIONS; section++) {
+      place.set(leftX, y, frontZ - (section + 0.5) * SECTION_LENGTH);
+      addSection(1, 1);
+    }
+    const roof = CONTAINER_SIZE.height + CARGO_ABOVE_ROOF;
+    standCargo(cargo, leftX - Math.sin(tip) * roof, y + Math.cos(tip) * roof, frontZ - CARGO_FROM_FRONT, seconds);
+  }
+
   return {
     root,
-    update({ containers }, seconds) {
-      cargoes.minigun.visible = false;
-      cargoes.helicopter.visible = false;
-      sections.count = containers.length * SECTIONS;
-      rings.mesh.count = containers.length;
-      const sectionLength = CONTAINER_SIZE.length / SECTIONS;
-      for (let index = 0; index < containers.length; index++) {
-        const container = containers[index]!;
-        const kick = Math.max(0, 1 - container.secondsSinceHit / 0.09);
-        tint.setScalar(1 + kick * 0.14);
-        for (let section = 0; section < SECTIONS; section++) {
-          const z = container.frontZ - (section + 0.5) * sectionLength - kick * 0.05;
-          sections.setMatrixAt(index * SECTIONS + section, matrix.makeTranslation(container.x, 0, z));
-          sections.setColorAt(index * SECTIONS + section, tint);
+    update({ containers, helicopter: flight, squad }, seconds) {
+      minigun.visible = false;
+      helicopter.root.visible = false;
+      sections.count = 0;
+      rings.mesh.count = 0;
+      let helicopterClimb = 1;
+      for (const container of containers) {
+        if (!container.isPresent) continue;
+        if (container.brokenSeconds !== null) {
+          addBurst(container, container.brokenSeconds);
+          if (container.cargo === 'minigun') throwMinigun(container, container.brokenSeconds, squad);
+          else helicopterClimb = container.brokenSeconds;
+        } else if (container.sinkSeconds !== null) {
+          addSinking(container, container.sinkSeconds, seconds);
+        } else {
+          addWhole(container, seconds);
         }
-        const cargoZ = container.frontZ - CARGO_FROM_FRONT;
-        rings.mesh.setMatrixAt(index, matrix.makeTranslation(container.x, CONTAINER_SIZE.height + 0.05, cargoZ));
-        const cargo = cargoes[container.cargo];
-        cargo.visible = true;
-        const hover = Math.sin(seconds * 2.1 + index * 1.7) * 0.12;
-        cargo.position.set(container.x, CONTAINER_SIZE.height + 0.75 + hover, cargoZ);
       }
+      if (flight.isActive) helicopter.fly(flight, helicopterClimb, seconds);
       sections.instanceMatrix.needsUpdate = true;
       if (sections.instanceColor !== null) sections.instanceColor.needsUpdate = true;
       rings.mesh.instanceMatrix.needsUpdate = true;
       rings.setSeconds(seconds);
-      helicopter.rotor.rotation.y = seconds * 17;
     },
   };
 }
@@ -135,64 +223,9 @@ function createMinigun(): Mesh {
   block(cyan, [0.16, 0.5, 0.16], 0.95, 0.65, 0);
   block(pale, [0.85, 0.16, 0.2], 0.65, 0.9, 0);
   const mesh = new Mesh(mergeGeometries(parts), new MeshLambertMaterial({ vertexColors: true, emissive: '#06222e' }));
-  mesh.scale.setScalar(1.05);
   mesh.rotation.set(0, 0.22, 0.05);
   mesh.castShadow = true;
   return mesh;
-}
-
-function createHelicopter(model: Object3D): { root: Group; rotor: Object3D } {
-  const blade = '#26405e';
-  const whole = mergeModel(model, (material) => {
-    if (material === 'Material.001') return '#38b4ff';
-    if (material === 'Material.003') return '#d5f3ff';
-    if (material === 'Material.004') return '#1b4f86';
-    return blade;
-  });
-  whole.computeBoundingBox();
-  const { min, max } = whole.boundingBox!;
-  const { body, rotor } = splitOffRotor(whole, max.y - (max.y - min.y) * 0.2);
-  rotor.computeBoundingBox();
-  const mast = rotor.boundingBox!;
-  // The three blades are not symmetric, so the middle of their box is not where the mast is; along x it is.
-  const mastZ = mast.max.z - (mast.max.x - mast.min.x) / Math.sqrt(3);
-  const material = new MeshLambertMaterial({ vertexColors: true, emissive: '#041c30' });
-  const bodyMesh = new Mesh(body.translate(0, -min.y, -mastZ), material);
-  const rotorMesh = new Mesh(rotor.translate(0, -min.y, -mastZ), material);
-  // Thicker than the model: from high above, a slim body all but disappears under its blades.
-  bodyMesh.scale.set(1.75, 1.5, 1.05);
-  rotorMesh.scale.set(0.95, 1.5, 0.95);
-  bodyMesh.castShadow = true;
-  rotorMesh.castShadow = true;
-  const root = new Group();
-  root.add(bodyMesh, rotorMesh);
-  root.rotation.y = -0.95;
-  root.scale.setScalar(1.05);
-  return { root, rotor: rotorMesh };
-}
-
-function splitOffRotor(whole: BufferGeometry, aboveY: number): { body: BufferGeometry; rotor: BufferGeometry } {
-  const position = whole.getAttribute('position');
-  const rotorVertices: number[] = [];
-  const bodyVertices: number[] = [];
-  for (let first = 0; first < position.count; first += 3) {
-    const isRotor = [0, 1, 2].every((corner) => position.getY(first + corner) > aboveY);
-    (isRotor ? rotorVertices : bodyVertices).push(first, first + 1, first + 2);
-  }
-  return { body: pickVertices(whole, bodyVertices), rotor: pickVertices(whole, rotorVertices) };
-}
-
-function pickVertices(source: BufferGeometry, vertices: number[]): BufferGeometry {
-  const picked = new BufferGeometry();
-  for (const name of ['position', 'normal', 'color']) {
-    const from = source.getAttribute(name);
-    const values = new Float32Array(vertices.length * 3);
-    for (const [index, vertex] of vertices.entries()) {
-      values.set([from.getX(vertex), from.getY(vertex), from.getZ(vertex)], index * 3);
-    }
-    picked.setAttribute(name, new BufferAttribute(values, 3));
-  }
-  return picked;
 }
 
 /** The glowing circle under each cargo: a disc on the roof and a wall of light that fades upward. */

@@ -1,13 +1,10 @@
-import { startShooterScreen } from './shooter-screen';
+import { startBridgeScreen } from './bridge-screen';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#shooter-canvas');
 const hudElement = document.querySelector<HTMLElement>('#shooter-hud');
 if (canvas === null || hudElement === null) {
   throw new Error('index.html must contain #shooter-canvas and #shooter-hud');
 }
-if (new URLSearchParams(window.location.search).has('look')) {
-  // Loaded only here: the scene brings three.js with it, which the game itself must not download.
-  void import('./bridge-scene/start-bridge-scene').then(({ startBridgeScene }) => startBridgeScene(canvas, hudElement));
-} else {
-  startShooterScreen(canvas, hudElement);
-}
+// A direct import, and not one after the page opened: the loading line is in index.html and is painted before any of
+// this arrives, so splitting the code would only add a round trip before the scene.
+void startBridgeScreen(canvas, hudElement);

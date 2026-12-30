@@ -1,0 +1,81 @@
+import { LEFT_LANE, RIGHT_LANE } from '../bridge-scene/bridge-layout';
+import { BridgeSimulation } from './bridge-simulation';
+import {
+  createFixedPlacePlayer,
+  createGoodPlayer,
+  createGrowThenFightPlayer,
+  createIdlePlayer,
+  createLaneAlternatingPlayer,
+  createSweepingPlayer,
+  type ScriptedPlayer,
+} from './scripted-players';
+
+/** The seeds that the screen picks from, so what is played is exactly what is proven here. */
+export const PLAYED_SEEDS: readonly number[] = Array.from({ length: 20 }, (_, index) => index + 1);
+
+export const LONGEST_STAGE_SECONDS = 120;
+
+type NamedPlayer = { name: string; create: (seed: number) => ScriptedPlayer };
+
+export const LAZY_PLAYERS: readonly NamedPlayer[] = [
+  { name: 'never touches', create: createIdlePlayer },
+  ...fixedPlaces().map((x) => ({ name: `stays at ${x.toFixed(1)}`, create: () => createFixedPlacePlayer(x) })),
+  ...[1.5, 3, 6].map((seconds) => ({
+    name: `alternates every ${seconds} s`,
+    create: () => createLaneAlternatingPlayer(seconds),
+  })),
+  ...[5, 10, 20, 30].map((seconds) => ({
+    name: `grows ${seconds} s then fights`,
+    create: (seed: number) => createGrowThenFightPlayer(seconds, seed),
+  })),
+  { name: 'sweeps slowly', create: () => createSweepingPlayer(8) },
+];
+
+export type StagePlaythrough = {
+  phase: 'won' | 'lost' | 'unfinished';
+  lossCause: string | null;
+  seconds: number;
+  mostSoldiers: number;
+  soldiersLeft: number;
+  brokenContainers: number;
+};
+
+export function playBridgeStage(stageNumber: number, seed: number, player: ScriptedPlayer): StagePlaythrough {
+  const simulation = new BridgeSimulation(stageNumber, seed);
+  simulation.start();
+  let steps = 0;
+  let mostSoldiers = 0;
+  while (simulation.phase === 'running' && steps < LONGEST_STAGE_SECONDS * 60) {
+    player(simulation);
+    simulation.step(1 / 60);
+    mostSoldiers = Math.max(mostSoldiers, simulation.squadCount);
+    steps += 1;
+  }
+  const { phase, lossCause, view } = simulation;
+  return {
+    phase: phase === 'won' || phase === 'lost' ? phase : 'unfinished',
+    lossCause,
+    seconds: steps / 60,
+    mostSoldiers,
+    soldiersLeft: simulation.squadCount,
+    brokenContainers: view.containers.filter(({ brokenSeconds }) => brokenSeconds !== null).length,
+  };
+}
+
+export function playAllSeeds(stageNumber: number, createPlayer: (seed: number) => ScriptedPlayer): StagePlaythrough[] {
+  return PLAYED_SEEDS.map((seed) => playBridgeStage(stageNumber, seed, createPlayer(seed)));
+}
+
+export function winRate(playthroughs: readonly StagePlaythrough[]): number {
+  return playthroughs.filter(({ phase }) => phase === 'won').length / playthroughs.length;
+}
+
+export function playGoodPlayer(stageNumber: number): StagePlaythrough[] {
+  return playAllSeeds(stageNumber, createGoodPlayer);
+}
+
+function fixedPlaces(): number[] {
+  const places: number[] = [];
+  for (let x = LEFT_LANE.minX; x < RIGHT_LANE.maxX; x += 0.5) places.push(x);
+  return [...places, RIGHT_LANE.maxX];
+}

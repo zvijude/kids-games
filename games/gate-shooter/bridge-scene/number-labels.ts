@@ -89,12 +89,13 @@ export function createNumberLabels(cameraUp: Vector3, cameraPosition: Vector3): 
     update({ containers, bosses }) {
       count = 0;
       for (const container of containers) {
+        if (!container.isPresent || container.brokenSeconds !== null || container.sinkSeconds !== null) continue;
         const pop = 1 + Math.max(0, 1 - container.secondsSinceHit / 0.12) * 0.1;
         const y = CONTAINER_SIZE.height * 0.52;
         writeNumber(container.remainingHits, container.x, y, container.frontZ + 0.12, CONTAINER_NUMBER_HEIGHT * pop, 1, 0);
       }
       for (const boss of bosses) {
-        if (boss.fallSeconds !== null) continue;
+        if (!boss.isPresent || boss.fallSeconds !== null) continue;
         // Moved toward the camera along its own line of sight, so that it stays over the head and nothing hides it.
         towardCamera.set(boss.x, BRUTE_HEIGHT + 0.5, boss.z).sub(cameraPosition).setLength(-3);
         const x = boss.x + towardCamera.x;

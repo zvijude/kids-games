@@ -12,7 +12,15 @@ import {
 } from 'three';
 import { BRIDGE_NEAR_Z, HIDDEN_FAR_Z, LEFT_LANE, RIGHT_LANE, SQUAD_Z, SUN_DIRECTION } from './bridge-layout';
 import { createBridgeStructure } from './bridge-structure';
-import type { BridgeWorldView } from './bridge-world-view';
+import {
+  BOSS_CAPACITY,
+  CONTAINER_CAPACITY,
+  FALLEN_ZOMBIE_CAPACITY,
+  PANEL_CAPACITY,
+  SQUAD_CAPACITY,
+  ZOMBIE_CAPACITY,
+  type BridgeWorldView,
+} from './bridge-world-view';
 import { createBruteBosses } from './brute-bosses';
 import { createContainerStacks } from './container-stacks';
 import { createFireEffects } from './fire-effects';
@@ -37,7 +45,10 @@ const SHADOW_MAP = { width: 1024, height: 4096 };
 const TALLEST_THING = 7;
 
 export type BridgeRenderer = {
-  /** Draws one frame. `seconds` moves what lives by itself: the water, the rings and the rotor. */
+  /**
+   * Draws one frame. `seconds` moves what lives by itself: the water, the rings and the rotor. The view of another
+   * simulation may be passed at any moment, and nothing of the one before it stays on the screen.
+   */
   draw(view: BridgeWorldView, seconds: number): void;
   resize(cssWidth: number, cssHeight: number): void;
   /** How far the road under the squad moves for one CSS pixel of the screen. */
@@ -45,11 +56,7 @@ export type BridgeRenderer = {
   drawCalls(): number;
 };
 
-export function createBridgeRenderer(
-  canvas: HTMLCanvasElement,
-  models: SceneModels,
-  view: BridgeWorldView,
-): BridgeRenderer {
+export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneModels): BridgeRenderer {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio));
   renderer.shadowMap.enabled = true;
@@ -71,11 +78,11 @@ export function createBridgeRenderer(
   const elevationOfSquad = Math.atan2(CAMERA_HEIGHT - 1.1, CAMERA_Z - SQUAD_Z);
   const noise = createNoiseTexture();
   const water = createWaterSurface(noise);
-  const horde = createZombieHorde(renderer, models.zombie, view.zombies.count, view.fallenZombies.capacity);
-  const squad = createSoldierSquad(renderer, models.soldier, view.squad.x.length, { z: CAMERA_Z, elevationOfSquad });
-  const brutes = createBruteBosses(models.zombie, view.bosses.length);
-  const containers = createContainerStacks(models.container, models.helicopter, view.containers.length);
-  const panels = createPanelQueue(view.panels.capacity);
+  const horde = createZombieHorde(renderer, models.zombie, ZOMBIE_CAPACITY, FALLEN_ZOMBIE_CAPACITY);
+  const squad = createSoldierSquad(renderer, models.soldier, SQUAD_CAPACITY, { z: CAMERA_Z, elevationOfSquad });
+  const brutes = createBruteBosses(models.zombie, BOSS_CAPACITY);
+  const containers = createContainerStacks(models.container, models.helicopter, CONTAINER_CAPACITY);
+  const panels = createPanelQueue(PANEL_CAPACITY);
   const fire = createFireEffects(noise, cameraUp, towardCamera);
   const labels = createNumberLabels(cameraUp, camera.position);
   scene.add(

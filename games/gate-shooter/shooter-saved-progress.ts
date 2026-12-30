@@ -1,5 +1,5 @@
 // The key names the rules of the game: a stage reached under easier rules must not open under harder ones.
-const SAVED_PROGRESS_STORAGE_KEY = 'gate-shooter-progress-rules-1';
+const SAVED_PROGRESS_STORAGE_KEY = 'gate-shooter-progress-rules-2';
 
 /** Stages are numbered from 1. */
 export type ShooterSavedProgress = { highestStageReached: number };

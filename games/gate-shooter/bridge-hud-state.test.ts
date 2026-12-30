@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { bridgeHudStateOf } from './bridge-hud-state';
+
+describe('bridgeHudStateOf', () => {
+  it('shows the drag hint only until the first touch', () => {
+    const simulation = { phase: 'waiting', lossCause: null, squadCount: 8 } as const;
+    expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: null, simulation })).toEqual({
+      stageNumber: 2,
+      soldierCount: 8,
+      isDragHintShown: true,
+      isWinCardShown: false,
+      lossLine: null,
+    });
+    const running = { ...simulation, phase: 'running' } as const;
+    expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: null, simulation: running }).isDragHintShown).toBe(false);
+  });
+
+  it('shows the fall of the brute before the win card', () => {
+    const simulation = { phase: 'won', lossCause: null, squadCount: 21 } as const;
+    expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: 0.2, simulation }).isWinCardShown).toBe(false);
+    expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: 1, simulation }).isWinCardShown).toBe(true);
+  });
+
+  it('names the cause of a loss at once', () => {
+    const simulation = { phase: 'lost', lossCause: 'boss', squadCount: 21 } as const;
+    expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: 0, simulation }).lossLine).toBe('הענק הגיע אליכם');
+  });
+});

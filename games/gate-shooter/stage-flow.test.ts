@@ -3,8 +3,9 @@ import {
   continuationAfterStage,
   doesStageStartByItself,
   lossLineText,
+  pickLayoutSeed,
   stageNumberToOpen,
-  WIN_CARD_DELAY_MILLISECONDS,
+  WIN_CARD_DELAY_SECONDS,
 } from './stage-flow';
 
 describe('stageNumberToOpen', () => {
@@ -31,27 +32,34 @@ describe('continuationAfterStage', () => {
     expect(continuationAfterStage(4, 'won')).toEqual({
       stageNumber: 5,
       openingReason: 'previousStageWon',
-      afterMilliseconds: 3000,
+      afterSeconds: 3,
     });
   });
 
-  it('plays the same stage again a second and a half after a loss', () => {
+  it('plays the same stage again two seconds after a loss', () => {
     expect(continuationAfterStage(4, 'lost')).toEqual({
       stageNumber: 4,
       openingReason: 'sameStageLost',
-      afterMilliseconds: 1500,
+      afterSeconds: 2,
     });
   });
 
   it('leaves time to press the button of the win card before the next stage opens by itself', () => {
-    expect(continuationAfterStage(1, 'won').afterMilliseconds - WIN_CARD_DELAY_MILLISECONDS).toBeGreaterThan(2000);
+    expect(continuationAfterStage(1, 'won').afterSeconds - WIN_CARD_DELAY_SECONDS).toBeGreaterThan(2);
   });
 });
 
 describe('lossLineText', () => {
   it('says what ended the stage', () => {
-    expect(lossLineText('army')).toBe('הצבא הגיע אליכם');
-    expect(lossLineText('boss')).toBe('הבוס הגיע אליכם');
-    expect(lossLineText('gate')).toBe('השער השאיר אתכם בלי חיילים');
+    expect(lossLineText('horde')).toBe('הזומבים הפילו את כל החיילים');
+    expect(lossLineText('boss')).toBe('הענק הגיע אליכם');
+  });
+});
+
+describe('pickLayoutSeed', () => {
+  it('gives only the seeds from 1 to 20', () => {
+    expect(pickLayoutSeed(() => 0)).toBe(1);
+    expect(pickLayoutSeed(() => 0.5)).toBe(11);
+    expect(pickLayoutSeed(() => 0.999999)).toBe(20);
   });
 });

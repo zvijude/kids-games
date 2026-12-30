@@ -1,7 +1,7 @@
 import type { WebGLRenderer } from 'three';
 import { clone as cloneWithSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { LEFT_LANE } from './bridge-layout';
-import { FALLEN_ZOMBIE_SECONDS,type BridgeWorldView } from './bridge-world-view';
+import { DIVIDER_NEAR_Z, LEFT_LANE } from './bridge-layout';
+import { FALLEN_ZOMBIE_SECONDS, type BridgeWorldView } from './bridge-world-view';
 import { CharacterCrowd, photographCharacter } from './character-sprites';
 import { findClip, forEachMesh, standardMaterialOf, type AnimatedModel } from './scene-models';
 import { paintZombieSkin } from './zombie-skin';
@@ -12,6 +12,8 @@ const HEADINGS = [-0.38, 0.04, 0.42];
 /** The angles at which the camera sees the bridge, from its far end to just in front of the squad. */
 const ELEVATIONS = [0.33, 0.45, 0.6, 0.78];
 const ZOMBIE_SCALE = 1.36;
+const PICTURES_PER_ZOMBIE = 4;
+const KNOT_WIDTH = 1.1;
 
 export type ZombieHorde = { crowd: CharacterCrowd; update(view: BridgeWorldView): void };
 
@@ -47,7 +49,7 @@ export function createZombieHorde(
     middle: { y: 0.62, z: 0 },
     picturePixels: 128,
   });
-  const crowd = new CharacterCrowd(sheet, zombieCapacity + fallenCapacity, 0.55);
+  const crowd = new CharacterCrowd(sheet, (zombieCapacity + fallenCapacity) * PICTURES_PER_ZOMBIE, 0.55);
 
   function addZombie(x: number, y: number, z: number, variety: number, pose: number, brightness: number): void {
     const heading = Math.floor(variety * 97) % HEADINGS.length;
@@ -56,13 +58,29 @@ export function createZombieHorde(
     crowd.add(x, y, z, scale, pose, heading, brightness * (0.98 + 0.34 * ((variety * 61) % 1)));
   }
 
+  /**
+   * One zombie of the game is drawn as a small knot of them: the horde the user approved is a dense carpet, and the game
+   * is balanced for fewer. The others trail behind it, so none of them reaches the squad or a container before it does.
+   */
+  function addKnot(x: number, y: number, z: number, variety: number, pose: number, brightness: number): void {
+    for (let member = 0; member < PICTURES_PER_ZOMBIE; member++) {
+      const own = (variety + member * 0.317) % 1;
+      const asideX = member === 0 ? 0 : ((own * 13) % 1) - 0.5;
+      const behindZ = member === 0 ? 0 : 0.25 + member * 0.3 + ((own * 29) % 1) * 0.3;
+      const knotX = Math.max(LEFT_LANE.minX + 0.3, x + asideX * KNOT_WIDTH);
+      // Nearer than the rail between the lanes the deck is one, and the horde may stand on all of it.
+      const keptX = z < DIVIDER_NEAR_Z ? Math.min(LEFT_LANE.maxX - 0.3, knotX) : knotX;
+      addZombie(keptX, y, z - behindZ, own, (pose < WALK_POSES ? (pose + member * 3) % WALK_POSES : pose), brightness);
+    }
+  }
+
   return {
     crowd,
     update({ zombies, fallenZombies }) {
       crowd.begin();
       for (let index = 0; index < zombies.count; index++) {
         const pose = Math.floor(zombies.stride[index]! * WALK_POSES) % WALK_POSES;
-        addZombie(zombies.x[index]!, 0, zombies.z[index]!, zombies.variety[index]!, pose, 1);
+        addKnot(zombies.x[index]!, 0, zombies.z[index]!, zombies.variety[index]!, pose, 1);
       }
       for (let slot = 0; slot < fallenZombies.capacity; slot++) {
         const age = fallenZombies.ageSeconds[slot]! / FALLEN_ZOMBIE_SECONDS;
@@ -72,10 +90,9 @@ export function createZombieHorde(
         const flight = Math.min(1, age * 1.6);
         const y = Math.sin(flight * Math.PI) * (0.7 + variety * 1.1) - Math.max(0, age - 0.7) * 2.4;
         const z = fallenZombies.z[slot]! - flight * (0.6 + variety * 1.2);
-        // Kept off the rail between the lanes, which it would otherwise fall through.
-        const x = Math.min(LEFT_LANE.maxX - 0.3,fallenZombies.x[slot]! + (variety - 0.5) * flight * 1.2);
+        const thrownX = fallenZombies.x[slot]! + (variety - 0.5) * flight * 1.2;
         const pose = WALK_POSES + Math.min(FALL_POSES - 1, Math.floor(age * 1.7 * FALL_POSES));
-        addZombie(x, y, z, variety, pose, 1.05);
+        addKnot(thrownX, y, z, variety, pose, 1.05);
       }
       crowd.end();
     },

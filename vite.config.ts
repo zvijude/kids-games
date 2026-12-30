@@ -52,7 +52,13 @@ export default defineConfig({
       // autoUpdate turns these on by itself only when injectRegister is left at its default.
       // navigateFallback off: its default answers every unknown address in the site with the chooser's page,
       // which at a game's depth has broken style and links.
-      workbox: { skipWaiting: true, clientsClaim: true, navigateFallback: null },
+      // globPatterns: the default leaves out the models, without which the bridge game does not open offline.
+      workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        navigateFallback: null,
+        globPatterns: ['**/*.{js,css,html,png,glb}'],
+      },
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
         name: 'המשחקים',

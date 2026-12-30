@@ -1,18 +1,21 @@
-import type { LossCause } from './shooter-simulation';
+import type { LossCause } from './bridge-game/bridge-simulation';
 import type { ShooterSavedProgress } from './shooter-saved-progress';
 
-/** Counted from the win: the end of the boss is seen first, and the card comes over it. */
-export const WIN_CARD_DELAY_MILLISECONDS = 700;
+/** Counted from the win: the end of the brute is seen first, and the card comes over it. */
+export const WIN_CARD_DELAY_SECONDS = 0.7;
 
-const NEXT_STAGE_AFTER_WIN_MILLISECONDS = 3000;
-const RESTART_AFTER_LOSS_MILLISECONDS = 1500;
+const NEXT_STAGE_AFTER_WIN_SECONDS = 3;
+const RESTART_AFTER_LOSS_SECONDS = 2;
+
+/** The layouts of every stage that the headless players proved to be fair: bridge-game/ tests exactly these seeds. */
+const PROVEN_LAYOUT_SEEDS = 20;
 
 const LOSS_LINE_BY_CAUSE: Record<LossCause, string> = {
-  army: 'הצבא הגיע אליכם',
-  boss: 'הבוס הגיע אליכם',
-  gate: 'השער השאיר אתכם בלי חיילים',
+  horde: 'הזומבים הפילו את כל החיילים',
+  boss: 'הענק הגיע אליכם',
 };
 
+export type StageResult = 'won' | 'lost';
 export type StageOpeningReason = 'pageLoad' | 'restartButton' | 'previousStageWon' | 'sameStageLost';
 
 /** What the game does by itself when a stage ends. */
@@ -20,7 +23,7 @@ export type StageContinuation = {
   stageNumber: number;
   openingReason: StageOpeningReason;
   /** Counted from the moment the stage was won or lost. */
-  afterMilliseconds: number;
+  afterSeconds: number;
 };
 
 export function stageNumberToOpen(savedProgress: ShooterSavedProgress): number {
@@ -32,21 +35,26 @@ export function doesStageStartByItself(openingReason: StageOpeningReason): boole
   return openingReason === 'previousStageWon' || openingReason === 'sameStageLost';
 }
 
-export function continuationAfterStage(endedStageNumber: number, result: 'won' | 'lost'): StageContinuation {
+export function continuationAfterStage(endedStageNumber: number, result: StageResult): StageContinuation {
   if (result === 'won') {
     return {
       stageNumber: endedStageNumber + 1,
       openingReason: 'previousStageWon',
-      afterMilliseconds: NEXT_STAGE_AFTER_WIN_MILLISECONDS,
+      afterSeconds: NEXT_STAGE_AFTER_WIN_SECONDS,
     };
   }
   return {
     stageNumber: endedStageNumber,
     openingReason: 'sameStageLost',
-    afterMilliseconds: RESTART_AFTER_LOSS_MILLISECONDS,
+    afterSeconds: RESTART_AFTER_LOSS_SECONDS,
   };
 }
 
 export function lossLineText(lossCause: LossCause): string {
   return LOSS_LINE_BY_CAUSE[lossCause];
+}
+
+/** `random` gives numbers in [0, 1). */
+export function pickLayoutSeed(random: () => number): number {
+  return 1 + Math.floor(random() * PROVEN_LAYOUT_SEEDS);
 }
