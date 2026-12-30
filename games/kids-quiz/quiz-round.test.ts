@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LADDER } from './ladder';
 import { pickRoundQuestions } from './question-picking';
 import type { Question, QuestionsByDifficulty } from './question';
-import { isLongPicture, rightAnswersText, skyOfStep } from './quiz-flow';
+import { isLongPicture, praiseText, rightAnswersText, skyOfStep } from './quiz-flow';
 import {
   answerInSlot,
   canUseLifeline,
@@ -161,6 +161,12 @@ describe('lifelines', () => {
 describe('small decisions', () => {
   it('darkens the sky on the way up', () => {
     expect([0, 3, 7].map(skyOfStep)).toEqual(['day', 'evening', 'night']);
+  });
+
+  it('has a different praise for each question', () => {
+    const praises = LADDER.map((_, stepIndex) => praiseText(stepIndex));
+    expect(praises.slice(0, 2)).toEqual(['יפה!', 'יפה מאוד!']);
+    expect(new Set(praises).size).toBe(LADDER.length);
   });
 
   it('draws a counting picture small', () => {

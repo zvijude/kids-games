@@ -4,10 +4,30 @@ import type { Difficulty } from './question';
 
 /** The beat between the touch and the reveal. */
 export const SUSPENSE_MILLISECONDS = 900;
-export const RIGHT_ANSWER_SHOWN_MILLISECONDS = 1300;
+/** The praise is on the screen for most of this time. */
+export const RIGHT_ANSWER_SHOWN_MILLISECONDS = 2200;
 /** Long enough for the adult to read the right answer out to the child. */
 export const WRONG_ANSWER_SHOWN_MILLISECONDS = 2500;
-export const LADDER_SHOWN_MILLISECONDS = 3000;
+/** The fade out of a question. The animation `question-leave` in style.css takes as long. */
+export const QUESTION_LEAVING_MILLISECONDS = 300;
+
+/** Grows with the question, one for each step of the ladder. */
+const PRAISE_BY_STEP: readonly string[] = [
+  'יפה!',
+  'יפה מאוד!',
+  'כל הכבוד!',
+  'מצוין!',
+  'אלופים!',
+  'וואו, אתם ממש טובים!',
+  'איזה תותחים!',
+  'מדהים!',
+  'אתם גאונים!',
+  'אלופי העולם!',
+];
+
+export function praiseText(stepIndex: number): string {
+  return PRAISE_BY_STEP[stepIndex] ?? 'יפה!';
+}
 
 export type Sky = 'day' | 'evening' | 'night';
 

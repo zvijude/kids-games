@@ -21,15 +21,43 @@ body {
   font-family: 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
 }
 
-body[data-sky='day'] {
-  background: linear-gradient(#7cc8ff, #d4f1ff 70%, #c9ee9d);
+/* The sky's colours are registered so that the move from day to evening to night is gradual. */
+@property --sky-top {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #7cc8ff;
+}
+
+@property --sky-middle {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #d4f1ff;
+}
+
+@property --sky-bottom {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #c9ee9d;
+}
+
+body {
+  background: linear-gradient(var(--sky-top), var(--sky-middle) 62%, var(--sky-bottom));
+  transition:
+    --sky-top 900ms,
+    --sky-middle 900ms,
+    --sky-bottom 900ms;
 }
 
 body[data-sky='evening'] {
-  background: linear-gradient(#4a4fb0, #b07ac9 55%, #ffc48a);
+  --sky-top: #4a4fb0;
+  --sky-middle: #b07ac9;
+  --sky-bottom: #ffc48a;
 }
 
 body[data-sky='night'] {
+  --sky-top: #0d1140;
+  --sky-middle: #202562;
+  --sky-bottom: #2b2f73;
   background:
     radial-gradient(2px 2px at 12% 8%, #ffffff 50%, transparent 52%),
     radial-gradient(2px 2px at 78% 14%, #ffffff 50%, transparent 52%),
@@ -37,7 +65,7 @@ body[data-sky='night'] {
     radial-gradient(2px 2px at 90% 46%, #ffffff 50%, transparent 52%),
     radial-gradient(1.5px 1.5px at 6% 52%, #ffffff 50%, transparent 52%),
     radial-gradient(2px 2px at 62% 92%, #ffffff 50%, transparent 52%),
-    linear-gradient(#0d1140, #2b2f73);
+    linear-gradient(var(--sky-top), var(--sky-middle) 62%, var(--sky-bottom));
 }
 
 #quiz-root {
@@ -403,62 +431,92 @@ body[data-sky='evening'] .question-message {
   opacity: 1;
 }
 
-/* Ladder */
+/* Praise: big words over the question after a right answer. */
 
-.ladder-screen {
-  justify-content: center;
-}
-
-.ladder {
+.praise {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  max-width: 340px;
-  max-height: 560px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ladder-row {
-  display: grid;
-  flex: 1;
-  grid-template-columns: 56px 48px 1fr;
   align-items: center;
-  min-height: 0;
-  padding: 0 10px;
-  border-radius: 14px;
-  background: rgb(255 255 255 / 80%);
-  font-size: 19px;
-  font-weight: 700;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  pointer-events: none;
+  /* The delay leaves the green answer to be seen first. */
+  animation: praise-pop 450ms cubic-bezier(0.2, 1.6, 0.4, 1) 350ms backwards;
 }
 
-.ladder-row-passed {
-  background: #c6f2d5;
+.praise-stars {
+  font-size: 48px;
+  line-height: 1.1;
 }
 
-.ladder-row-current {
+.praise-word {
+  max-width: 100%;
+  padding: 16px 22px;
+  border: 5px solid #ffffff;
+  border-radius: 36px;
   background: #ffc83d;
-  font-size: 23px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 30%);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  transform: rotate(-3deg);
 }
 
-.ladder-picture,
-.ladder-climber {
-  font-size: 28px;
-  line-height: 1;
-}
-
-.ladder-row-current .ladder-climber {
-  animation: climber-arrives 700ms ease-out;
-}
-
-/* The climber comes up from the row below. */
-@keyframes climber-arrives {
+@keyframes praise-pop {
   from {
-    transform: translateY(44px);
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+/* From one question to the next: the old one fades out, the new one rises into place piece by piece. */
+
+.screen-leaving .question-card,
+.screen-leaving .answer-grid,
+.screen-leaving .question-message,
+.screen-leaving .praise {
+  /* 300ms is QUESTION_LEAVING_MILLISECONDS. */
+  animation: question-leave 300ms ease-in forwards;
+}
+
+.screen-entering .question-card,
+.screen-entering .answer-button {
+  animation: question-enter 420ms ease-out backwards;
+}
+
+.screen-entering .answer-button:nth-child(1) {
+  animation-delay: 80ms;
+}
+
+.screen-entering .answer-button:nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.screen-entering .answer-button:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+.screen-entering .answer-button:nth-child(4) {
+  animation-delay: 260ms;
+}
+
+@keyframes question-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes question-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
   }
 }
 

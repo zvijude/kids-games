@@ -4,7 +4,8 @@ import { pickRoundQuestions } from './question-picking';
 import type { AgeGroup } from './question';
 import {
   isLongPicture,
-  LADDER_SHOWN_MILLISECONDS,
+  praiseText,
+  QUESTION_LEAVING_MILLISECONDS,
   rightAnswersText,
   RIGHT_ANSWER_SHOWN_MILLISECONDS,
   skyOfStep,
@@ -98,6 +99,27 @@ export function startQuizScreen(rootElement: HTMLElement): void {
   function showNewQuestion(round: Round): void {
     markQuestionSeen(currentQuestion(round).id);
     showQuestion(round, '');
+    // Only a new question arrives with an animation: the same question drawn again stays still.
+    rootElement.firstElementChild?.classList.add('screen-entering');
+  }
+
+  /** After the reveal: the question fades out before the next one arrives, and the last one leads to the end. */
+  function goOn(revealedRound: Round): void {
+    if (isRoundOver(revealedRound)) {
+      showEnd(revealedRound);
+      return;
+    }
+    rootElement.firstElementChild?.classList.add('screen-leaving');
+    schedule(QUESTION_LEAVING_MILLISECONDS, () => showNewQuestion(nextStep(revealedRound, Math.random)));
+  }
+
+  function showPraise(stepIndex: number): void {
+    rootElement.firstElementChild?.append(
+      element('div', 'praise', [
+        element('span', 'praise-stars', ['🌟⭐🌟']),
+        element('span', 'praise-word', [praiseText(stepIndex)]),
+      ]),
+    );
   }
 
   function showQuestion(round: Round, message: string): void {
@@ -112,7 +134,6 @@ export function startQuizScreen(rootElement: HTMLElement): void {
       lifelineElement.classList.toggle('lifeline-inflated', lifeline === 'balloon' && round.isBalloonInflated);
       return lifelineElement;
     });
-    const targetStep = LADDER[round.stepIndex];
     const homeButton = button('round-button', () => showLeaveQuestion(round), ['🏠']);
     // While an answer is being revealed a timer drives the screen, and leaving would drop it.
     homeButton.disabled = round.phase !== 'choosing';
@@ -122,7 +143,7 @@ export function startQuizScreen(rootElement: HTMLElement): void {
         element('header', 'question-header', [
           homeButton,
           element('div', 'step-label', [`שאלה ${round.stepIndex + 1} מתוך ${LADDER.length}`]),
-          element('div', 'step-target', [targetStep?.picture ?? '']),
+          element('div', 'step-target', [LADDER[round.stepIndex] ?? '']),
         ]),
         element('section', 'question-card', [currentQuestion(round).text]),
         element('div', 'answer-grid', answerButtons),
@@ -171,47 +192,20 @@ export function startQuizScreen(rootElement: HTMLElement): void {
       switch (revealedRound.phase) {
         case 'right':
           playSound('right');
-          showQuestion(revealedRound, 'נכון!');
-          schedule(RIGHT_ANSWER_SHOWN_MILLISECONDS, () => {
-            if (isRoundOver(revealedRound)) showEnd(revealedRound);
-            else showLadder(revealedRound);
-          });
+          showQuestion(revealedRound, '');
+          showPraise(revealedRound.stepIndex);
+          schedule(RIGHT_ANSWER_SHOWN_MILLISECONDS, () => goOn(revealedRound));
           break;
         case 'wrong':
           playSound('wrong');
           showQuestion(revealedRound, 'זו לא התשובה');
-          schedule(WRONG_ANSWER_SHOWN_MILLISECONDS, () => {
-            if (isRoundOver(revealedRound)) showEnd(revealedRound);
-            else showNewQuestion(nextStep(revealedRound, Math.random));
-          });
+          schedule(WRONG_ANSWER_SHOWN_MILLISECONDS, () => goOn(revealedRound));
           break;
         default:
           playSound('lifeline');
           showQuestion(revealedRound, 'הבלון הציל אתכם! נסו שוב');
       }
     });
-  }
-
-  function showLadder(round: Round): void {
-    const goOn = () => showNewQuestion(nextStep(round, Math.random));
-    const rows = LADDER.map((step, stepIndex) => {
-      const row = element('li', 'ladder-row', [
-        element('span', 'ladder-climber', stepIndex === round.stepIndex ? [CLIMBER_PICTURE] : []),
-        element('span', 'ladder-picture', [step.picture]),
-        element('span', 'ladder-name', [step.name]),
-      ]);
-      row.classList.toggle('ladder-row-passed', stepIndex < round.stepIndex);
-      row.classList.toggle('ladder-row-current', stepIndex === round.stepIndex);
-      return row;
-    });
-    show(
-      element('main', 'screen ladder-screen', [
-        element('ol', 'ladder', rows.reverse()),
-        button('main-button', goOn, ['ממשיכים']),
-      ]),
-      skyOfStep(round.stepIndex),
-    );
-    schedule(LADDER_SHOWN_MILLISECONDS, goOn);
   }
 
   function showEnd(round: Round): void {
