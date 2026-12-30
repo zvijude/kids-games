@@ -18,9 +18,14 @@ export function levelIndexToOpen(savedProgress: SavedProgress, levelCount: numbe
   return Math.min(savedProgress.starsByLevelIndex.length, levelCount - 1);
 }
 
-/** A level is unlocked when all the levels before it are completed. */
+// Level 21, the first of the levels whose bees shove the line. It opens a series with rules of its own, so it can be
+// played without completing levels 1 to 20 first. A win on it is saved only once those are completed: the saved stars
+// are a list without gaps.
+export const FIRST_STRONG_BEE_LEVEL_INDEX = 20;
+
+/** A level is unlocked when all the levels before it are completed. The first strong-bee level is always unlocked. */
 export function isLevelUnlocked(savedProgress: SavedProgress, levelIndex: number): boolean {
-  return levelIndex <= savedProgress.starsByLevelIndex.length;
+  return levelIndex === FIRST_STRONG_BEE_LEVEL_INDEX || levelIndex <= savedProgress.starsByLevelIndex.length;
 }
 
 /** What hurt the first hurt pet, or an empty text while no pet is hurt. */

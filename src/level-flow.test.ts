@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HurtCause } from './game-simulation';
 import {
+  FIRST_STRONG_BEE_LEVEL_INDEX,
   isLevelUnlocked,
   levelIndexToOpen,
   lossBannerText,
@@ -41,6 +42,11 @@ describe('isLevelUnlocked', () => {
       true,
       false,
     ]);
+  });
+
+  it('unlocks the first strong-bee level when nothing is completed, and keeps the level after it locked', () => {
+    expect(isLevelUnlocked({ starsByLevelIndex: [] }, FIRST_STRONG_BEE_LEVEL_INDEX)).toBe(true);
+    expect(isLevelUnlocked({ starsByLevelIndex: [] }, FIRST_STRONG_BEE_LEVEL_INDEX + 1)).toBe(false);
   });
 });
 

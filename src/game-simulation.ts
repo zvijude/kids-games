@@ -671,7 +671,7 @@ export class GameSimulation {
     });
     body.createFixture({
       shape: new Circle(BEE_RADIUS_METERS),
-      density: BEE_DENSITY,
+      density: this.levelDefinition.beeDensity ?? BEE_DENSITY,
       friction: BEE_FRICTION,
       restitution: BEE_RESTITUTION,
       filterCategoryBits: BEE_COLLISION_CATEGORY,
