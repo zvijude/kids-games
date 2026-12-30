@@ -1,0 +1,302 @@
+import {
+  CustomBlending,
+  DynamicDrawUsage,
+  InstancedBufferGeometry,
+  InstancedInterleavedBuffer,
+  InterleavedBufferAttribute,
+  Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  PlaneGeometry,
+  ShaderMaterial,
+  type Texture,
+  type Vector3,
+} from 'three';
+import { EXPLOSION_SECONDS, type BridgeWorldView } from './bridge-world-view';
+
+const CAPACITY = 1500;
+const FLOATS_PER_QUAD = 13;
+
+/** The kinds of quads that the fragment shader knows how to draw. */
+const STREAK = 0;
+const MUZZLE_FLASH = 1;
+const FIREBALL = 2;
+const SMOKE = 3;
+const SPARK = 4;
+const GROUND_GLOW = 5;
+
+const FIREBALLS_PER_EXPLOSION = 5;
+const SMOKES_PER_EXPLOSION = 5;
+const SPARKS_PER_EXPLOSION = 9;
+const GRAVITY = 11;
+
+const MUZZLE = { x: 0.3, y: 1.35, z: -1.5 };
+const FLASH_SECONDS = 0.085;
+const FLASH_NEARER = 1.4;
+const TRACER_Y = 1.3;
+const TRACER_LENGTH = 1.65;
+const TRACER_WIDTH = 0.38;
+const GROWTH_GLOW_SECONDS = 0.6;
+const GROWTH_RAYS = 16;
+
+export type FireEffects = { mesh: Mesh; update(view: BridgeWorldView): void };
+
+/** Tracers, muzzle flashes, fireballs, smoke, sparks and the light they throw on the road, all in one draw. */
+export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamera: Vector3): FireEffects {
+  const quad = new PlaneGeometry(2, 2);
+  const geometry = new InstancedBufferGeometry();
+  geometry.setIndex(quad.getIndex());
+  geometry.setAttribute('position', quad.getAttribute('position'));
+  const values = new Float32Array(CAPACITY * FLOATS_PER_QUAD);
+  const buffer = new InstancedInterleavedBuffer(values, FLOATS_PER_QUAD).setUsage(DynamicDrawUsage);
+  geometry.setAttribute('center', new InterleavedBufferAttribute(buffer, 3, 0));
+  geometry.setAttribute('rightward', new InterleavedBufferAttribute(buffer, 3, 3));
+  geometry.setAttribute('upward', new InterleavedBufferAttribute(buffer, 3, 6));
+  geometry.setAttribute('style', new InterleavedBufferAttribute(buffer, 4, 9));
+  const mesh = new Mesh(
+    geometry,
+    new ShaderMaterial({
+      uniforms: { noise: { value: noise } },
+      vertexShader: VERTEX_SHADER,
+      fragmentShader: FRAGMENT_SHADER,
+      transparent: true,
+      depthWrite: false,
+      side: 2,
+      // Colour is added in full and what is behind is dimmed by alpha: one draw can hold both light and smoke.
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 2;
+
+  let count = 0;
+  function add(
+    kind: number, x: number, y: number, z: number, rightX: number, rightY: number, rightZ: number,
+    upX: number, upY: number, upZ: number, age: number, variety: number, strength: number,
+  ): void {
+    if (count === CAPACITY) return;
+    let offset = count * FLOATS_PER_QUAD;
+    values[offset++] = x;
+    values[offset++] = y;
+    values[offset++] = z;
+    values[offset++] = rightX;
+    values[offset++] = rightY;
+    values[offset++] = rightZ;
+    values[offset++] = upX;
+    values[offset++] = upY;
+    values[offset++] = upZ;
+    values[offset++] = kind;
+    values[offset++] = age;
+    values[offset++] = variety;
+    values[offset] = strength;
+    count += 1;
+  }
+
+  /** A quad that faces the camera, turned by `angle` on the screen. */
+  function addFacing(
+    kind: number, x: number, y: number, z: number, size: number, angle: number,
+    age: number, variety: number, strength: number,
+  ): void {
+    const cosine = Math.cos(angle) * size;
+    const sine = Math.sin(angle) * size;
+    add(kind, x, y, z, cosine, cameraUp.y * sine, cameraUp.z * sine,
+      -sine, cameraUp.y * cosine, cameraUp.z * cosine, age, variety, strength);
+  }
+
+  function addOnRoad(x: number, z: number, radius: number, variety: number, strength: number): void {
+    add(GROUND_GLOW, x, 0.05, z, radius, 0, 0, 0, 0, -radius, 0, variety, strength);
+  }
+
+  function addSmoke(x: number, y: number, z: number, radius: number, age: number, variety: number): void {
+    for (let puff = 0; puff < SMOKES_PER_EXPLOSION; puff++) {
+      const chance = fraction(variety * 71.3 + puff * 0.381);
+      const angle = puff * 1.257 + variety * 9;
+      const spread = radius * (0.25 + 0.85 * Math.sqrt(age)) * (0.6 + chance * 0.6);
+      const puffZ = z - Math.sin(angle) * spread * 0.8;
+      const size = radius * (0.5 + 0.5 * age) * (0.7 + chance * 0.6);
+      addFacing(SMOKE, x + Math.cos(angle) * spread, y + 0.25 + age * 1.1 + chance * 0.4, puffZ, size, angle, age, chance, 1);
+    }
+  }
+
+  function addFireballs(x: number, y: number, z: number, radius: number, age: number, variety: number): void {
+    for (let ball = 0; ball < FIREBALLS_PER_EXPLOSION; ball++) {
+      const chance = fraction(variety * 37.7 + ball * 0.618);
+      const angle = ball * 2.4 + variety * 20;
+      const spread = ball === 0 ? 0 : radius * (0.2 + 0.55 * Math.sqrt(age)) * (0.6 + chance * 0.7);
+      const size = radius * (ball === 0 ? 0.95 : 0.4 + chance * 0.35) * (0.55 + 0.75 * Math.sqrt(age));
+      // The balls do not burn out together.
+      const ballAge = Math.min(1, age * (0.9 + chance * 0.5));
+      addFacing(FIREBALL, x + Math.cos(angle) * spread, y + chance * 0.4 * radius, z - Math.sin(angle) * spread * 0.8,
+        size, angle, ballAge, chance, 1);
+    }
+  }
+
+  function addSparks(x: number, y: number, z: number, radius: number, age: number, variety: number): void {
+    const seconds = age * EXPLOSION_SECONDS;
+    for (let spark = 0; spark < SPARKS_PER_EXPLOSION; spark++) {
+      const chance = fraction(variety * 53.1 + spark * 0.754);
+      const angle = spark * 0.698 + variety * 30;
+      const speed = (2.5 + chance * 4.5) * (0.5 + radius * 0.6);
+      const velocityX = Math.cos(angle) * speed;
+      const velocityZ = Math.sin(angle) * speed;
+      const velocityY = 3 + chance * 4 - GRAVITY * seconds;
+      const sparkY = y + (3 + chance * 4) * seconds - (GRAVITY / 2) * seconds * seconds;
+      if (sparkY < 0) continue;
+      // Along its flight, and as wide as possible for the camera.
+      const acrossX = velocityY * towardCamera.z - velocityZ * towardCamera.y;
+      const acrossY = velocityZ * towardCamera.x - velocityX * towardCamera.z;
+      const acrossZ = velocityX * towardCamera.y - velocityY * towardCamera.x;
+      const width = (0.05 + chance * 0.05) / (Math.hypot(acrossX, acrossY, acrossZ) + 0.001);
+      const length = 0.045;
+      add(SPARK, x + velocityX * seconds, sparkY, z + velocityZ * seconds,
+        acrossX * width, acrossY * width, acrossZ * width,
+        velocityX * length, velocityY * length, velocityZ * length, age, chance, 1);
+    }
+  }
+
+  /** Golden light that rises around the squad when a soldier joins it. */
+  function addGrowthLight(x: number, z: number, growth: number): void {
+    const fade = 1 - growth;
+    addOnRoad(x, z, 3.6 + growth * 1.4, 0.5, fade);
+    for (let ray = 0; ray < GROWTH_RAYS; ray++) {
+      const chance = fraction(ray * 0.618);
+      const angle = (ray / GROWTH_RAYS) * Math.PI * 2;
+      const distance = 2.2 + chance * 0.7;
+      const height = (0.7 + chance * 0.9) * (0.5 + growth);
+      add(STREAK, x + Math.cos(angle) * distance, height + growth * 2.2, z + Math.sin(angle) * distance,
+        0.24 * fade, 0, 0, 0, height, 0, growth, chance, 1);
+    }
+  }
+
+  const layers = [addSmoke, addFireballs, addSparks];
+  return {
+    mesh,
+    update({ explosions, tracers, squad }) {
+      count = 0;
+      // Drawn in this order: what is added later covers what came before.
+      for (let slot = 0; slot < explosions.capacity; slot++) {
+        const age = explosions.ageSeconds[slot]! / EXPLOSION_SECONDS;
+        if (age >= 1) continue;
+        const radius = explosions.radius[slot]!;
+        const fade = (1 - age) * (1 - age);
+        addOnRoad(explosions.x[slot]!, explosions.z[slot]!, radius * 2.6, explosions.variety[slot]!, fade * 0.85);
+      }
+      for (const addPart of layers) {
+        for (let slot = 0; slot < explosions.capacity; slot++) {
+          const age = explosions.ageSeconds[slot]! / EXPLOSION_SECONDS;
+          if (age >= 1) continue;
+          addPart(explosions.x[slot]!, explosions.y[slot]!, explosions.z[slot]!, explosions.radius[slot]!, age,
+            explosions.variety[slot]!);
+        }
+      }
+      for (let slot = 0; slot < tracers.capacity; slot++) {
+        if (tracers.active[slot] === 0) continue;
+        add(STREAK, tracers.x[slot]!, TRACER_Y, tracers.z[slot]!, TRACER_WIDTH / 2, 0, 0, 0, 0, -TRACER_LENGTH / 2,
+          0, 0, 1);
+      }
+      for (let soldier = 0; soldier < squad.count; soldier++) {
+        const age = squad.secondsSinceShot[soldier]! / FLASH_SECONDS;
+        if (age >= 1) continue;
+        // Drawn nearer to the camera than it is, or the helmets of the next row would hide most of the flashes.
+        const x = squad.x[soldier]! + MUZZLE.x + towardCamera.x * FLASH_NEARER;
+        const y = MUZZLE.y + towardCamera.y * FLASH_NEARER;
+        const z = squad.z[soldier]! + MUZZLE.z + towardCamera.z * FLASH_NEARER;
+        const variety = fraction(soldier * 0.618);
+        addFacing(MUZZLE_FLASH, x, y, z, 0.64 * (1 - age * 0.6), variety * 6.28, age, variety, 1 - age * 0.6);
+      }
+      const growth = squad.secondsSinceGrowth / GROWTH_GLOW_SECONDS;
+      if (growth < 1 && squad.count > 0) addGrowthLight(squad.x[0]!, squad.z[0]!, growth);
+      geometry.instanceCount = count;
+      buffer.clearUpdateRanges();
+      buffer.addUpdateRange(0, count * FLOATS_PER_QUAD);
+      buffer.needsUpdate = true;
+    },
+  };
+}
+
+function fraction(value: number): number {
+  return value - Math.floor(value);
+}
+
+const VERTEX_SHADER = /* glsl */ `
+  attribute vec3 center;
+  attribute vec3 rightward;
+  attribute vec3 upward;
+  attribute vec4 style;
+  varying vec2 vPlace;
+  flat varying vec4 vStyle;
+  void main() {
+    vPlace = position.xy;
+    vStyle = style;
+    gl_Position = projectionMatrix * viewMatrix * vec4(center + rightward * position.x + upward * position.y, 1.0);
+  }
+`;
+
+const FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D noise;
+  varying vec2 vPlace;
+  flat varying vec4 vStyle;
+
+  // The colours here are the ones the screen shows, not amounts of light: they are multiplied by the coverage, and only
+  // screen colours blend to a clean edge that way.
+  vec3 fireColor(float heat) {
+    vec3 color = mix(vec3(0.62, 0.16, 0.03), vec3(1.0, 0.45, 0.06), smoothstep(0.05, 0.3, heat));
+    color = mix(color, vec3(1.0, 0.76, 0.16), smoothstep(0.28, 0.55, heat));
+    return mix(color, vec3(1.0, 0.97, 0.72), smoothstep(0.55, 0.95, heat));
+  }
+
+  void main() {
+    float kind = vStyle.x;
+    float age = vStyle.y;
+    float variety = vStyle.z;
+    float strength = vStyle.w;
+    float distance = length(vPlace);
+    vec3 color = vec3(0.0);
+    float cover = 0.0;
+
+    if (kind < 0.5) {
+      // A streak is thin at its tail and round and bright at its head.
+      float along = vPlace.y * 0.5 + 0.5;
+      float width = mix(0.25, 0.8, along);
+      float across = abs(vPlace.x) / width;
+      float body = (1.0 - smoothstep(0.35, 1.0, across)) * smoothstep(0.0, 0.3, along) * (1.0 - smoothstep(0.9, 1.0, along));
+      float core = (1.0 - smoothstep(0.0, 0.55, across)) * smoothstep(0.35, 0.8, along);
+      color = mix(vec3(1.0, 0.66, 0.05), vec3(1.0, 0.95, 0.45), core) * body;
+      cover = body * 0.95;
+    } else if (kind < 1.5) {
+      float angle = atan(vPlace.y, vPlace.x);
+      float star = 0.42 + 0.34 * pow(abs(cos(angle * 2.0 + variety * 6.0)), 5.0) + 0.16 * abs(cos(angle * 3.5));
+      float body = 1.0 - smoothstep(star * 0.45, star, distance);
+      float halo = pow(max(0.0, 1.0 - distance), 2.0);
+      color = mix(vec3(1.0, 0.62, 0.08), vec3(1.0, 0.95, 0.58), body) * body + vec3(1.0, 0.50, 0.08) * halo * 0.6 * strength;
+      cover = body * 0.95;
+    } else if (kind < 2.5) {
+      if (distance > 1.0) discard;
+      vec4 cloud = texture2D(noise, vPlace * 0.2 + vec2(variety, variety * 3.7 - age * 0.12));
+      float body = 0.92 - distance + (cloud.r * 0.65 + cloud.g * 0.35 - 0.5) * 1.25 - age * 0.75;
+      float edge = smoothstep(0.02, 0.14, body) * (1.0 - smoothstep(0.92, 1.0, distance));
+      color = fireColor(body * 0.95 + (1.0 - age) * 0.28) * edge * 1.15;
+      cover = edge * 0.9;
+    } else if (kind < 3.5) {
+      if (distance > 1.0) discard;
+      vec4 cloud = texture2D(noise, vPlace * 0.16 + vec2(variety * 2.3, variety));
+      float body = 0.85 - distance + (cloud.b * 0.6 + cloud.a * 0.4 - 0.5) * 1.1 - age * 0.35;
+      float edge = smoothstep(0.0, 0.42, body) * (1.0 - smoothstep(0.35, 1.0, age)) * smoothstep(0.0, 0.12, age);
+      float lit = 0.68 + 0.32 * clamp(body * 1.6, 0.0, 1.0);
+      color = mix(vec3(1.0, 0.93, 0.76), vec3(0.96, 0.88, 0.78), smoothstep(0.1, 0.6, age)) * lit * edge * 0.85;
+      cover = edge * 0.85;
+    } else if (kind < 4.5) {
+      float body = 1.0 - smoothstep(0.3, 1.0, distance);
+      float fade = 1.0 - smoothstep(0.55, 1.0, age);
+      color = mix(vec3(1.0, 0.75, 0.22), vec3(1.0, 0.25, 0.02), age) * body * fade;
+      cover = body * fade * 0.8;
+    } else {
+      float body = pow(max(0.0, 1.0 - distance), 1.8);
+      color = vec3(1.0, 0.52, 0.10) * body * strength;
+      cover = body * strength * 0.6;
+    }
+    gl_FragColor = vec4(color, cover);
+  }
+`;

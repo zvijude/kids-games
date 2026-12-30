@@ -1,0 +1,83 @@
+import type { WebGLRenderer } from 'three';
+import { clone as cloneWithSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { LEFT_LANE } from './bridge-layout';
+import { FALLEN_ZOMBIE_SECONDS,type BridgeWorldView } from './bridge-world-view';
+import { CharacterCrowd, photographCharacter } from './character-sprites';
+import { findClip, forEachMesh, standardMaterialOf, type AnimatedModel } from './scene-models';
+import { paintZombieSkin } from './zombie-skin';
+
+const WALK_POSES = 10;
+const FALL_POSES = 6;
+const HEADINGS = [-0.38, 0.04, 0.42];
+/** The angles at which the camera sees the bridge, from its far end to just in front of the squad. */
+const ELEVATIONS = [0.33, 0.45, 0.6, 0.78];
+const ZOMBIE_SCALE = 1.36;
+
+export type ZombieHorde = { crowd: CharacterCrowd; update(view: BridgeWorldView): void };
+
+export function createZombieHorde(
+  renderer: WebGLRenderer,
+  model: AnimatedModel,
+  zombieCapacity: number,
+  fallenCapacity: number,
+): ZombieHorde {
+  // A copy, because the giant brutes are made of the same model.
+  const figure = cloneWithSkeleton(model.figure);
+  forEachMesh(figure, (mesh) => {
+    const material = standardMaterialOf(mesh).clone();
+    mesh.material = material;
+    material.map = paintZombieSkin(material.map, { skin: [232, 12, 10], trousers: [120, 10, 18] });
+    material.metalness = 0;
+    material.roughness = 0.5;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+  });
+  const walk = findClip(model, 'Walk');
+  const fall = findClip(model, 'Death');
+  const sheet = photographCharacter(renderer, {
+    figure,
+    poses: [
+      ...Array.from({ length: WALK_POSES }, (_, index) => ({ clip: walk, position: index / WALK_POSES })),
+      ...Array.from({ length: FALL_POSES }, (_, index) => ({ clip: fall, position: 0.12 + index * 0.13 })),
+    ],
+    elevations: ELEVATIONS,
+    headings: HEADINGS,
+    pictureSize: 2,
+    middle: { y: 0.62, z: 0 },
+    picturePixels: 128,
+  });
+  const crowd = new CharacterCrowd(sheet, zombieCapacity + fallenCapacity, 0.55);
+
+  function addZombie(x: number, y: number, z: number, variety: number, pose: number, brightness: number): void {
+    const heading = Math.floor(variety * 97) % HEADINGS.length;
+    const mirror = Math.floor(variety * 211) % 2 === 0 ? 1 : -1;
+    const scale = ZOMBIE_SCALE * (0.93 + 0.16 * ((variety * 37) % 1)) * mirror;
+    crowd.add(x, y, z, scale, pose, heading, brightness * (0.98 + 0.34 * ((variety * 61) % 1)));
+  }
+
+  return {
+    crowd,
+    update({ zombies, fallenZombies }) {
+      crowd.begin();
+      for (let index = 0; index < zombies.count; index++) {
+        const pose = Math.floor(zombies.stride[index]! * WALK_POSES) % WALK_POSES;
+        addZombie(zombies.x[index]!, 0, zombies.z[index]!, zombies.variety[index]!, pose, 1);
+      }
+      for (let slot = 0; slot < fallenZombies.capacity; slot++) {
+        const age = fallenZombies.ageSeconds[slot]! / FALLEN_ZOMBIE_SECONDS;
+        if (age >= 1) continue;
+        const variety = fallenZombies.variety[slot]!;
+        // Thrown up and back by the hit, and it sinks into the road at the end instead of vanishing.
+        const flight = Math.min(1, age * 1.6);
+        const y = Math.sin(flight * Math.PI) * (0.7 + variety * 1.1) - Math.max(0, age - 0.7) * 2.4;
+        const z = fallenZombies.z[slot]! - flight * (0.6 + variety * 1.2);
+        // Kept off the rail between the lanes, which it would otherwise fall through.
+        const x = Math.min(LEFT_LANE.maxX - 0.3,fallenZombies.x[slot]! + (variety - 0.5) * flight * 1.2);
+        const pose = WALK_POSES + Math.min(FALL_POSES - 1, Math.floor(age * 1.7 * FALL_POSES));
+        addZombie(x, y, z, variety, pose, 1.05);
+      }
+      crowd.end();
+    },
+  };
+}

@@ -5,4 +5,9 @@ const hudElement = document.querySelector<HTMLElement>('#shooter-hud');
 if (canvas === null || hudElement === null) {
   throw new Error('index.html must contain #shooter-canvas and #shooter-hud');
 }
-startShooterScreen(canvas, hudElement);
+if (new URLSearchParams(window.location.search).has('look')) {
+  // Loaded only here: the scene brings three.js with it, which the game itself must not download.
+  void import('./bridge-scene/start-bridge-scene').then(({ startBridgeScene }) => startBridgeScene(canvas, hudElement));
+} else {
+  startShooterScreen(canvas, hudElement);
+}
