@@ -1,18 +1,25 @@
+import { LEVEL_DEFINITIONS } from './all-levels';
 import { renderGameFrame } from './game-renderer';
-import { GameSimulation, INK_LIMIT_METERS, type GamePhase } from './game-simulation';
-import { LEVEL_DEFINITIONS } from './level-definitions';
-import { levelIndexToOpen, nextLevelIndexAfterWin } from './level-flow';
+import { GameSimulation, type GamePhase } from './game-simulation';
+import { levelIndexToOpen, lossBannerText, nextLevelIndexAfterWin, winCardSide } from './level-flow';
 import { createStarsRow, showLevelListScreen } from './level-list-screen';
 import { attachPointerInput } from './pointer-input';
 import { loadSavedProgress, saveLevelResult } from './saved-progress';
-import { starsForInkUsed } from './star-rating';
-import { computeWorldView } from './world-view';
+import {
+  starsForInkUsed,
+  THREE_STAR_REMAINING_INK_FRACTION,
+  TWO_STAR_REMAINING_INK_FRACTION,
+} from './star-rating';
+import { computeWorldView, worldToScreen } from './world-view';
 
 const MAX_FRAME_SECONDS = 0.1;
 const WIN_CARD_DELAY_MILLISECONDS = 600;
-const RESTART_AFTER_LOSS_DELAY_MILLISECONDS = 1200;
-/** Where the stars sit on the ink bar, as the fraction of ink left below which each one is lost. */
-const INK_STAR_FRACTIONS = [0.17, 0.5, 0.83];
+const RESTART_AFTER_LOSS_DELAY_MILLISECONDS = 900;
+/**
+ * Where the stars sit on the ink bar, as the fraction of ink left below which each one is lost.
+ * The first is at the empty end and is never lost: every win earns it.
+ */
+const INK_STAR_FRACTIONS = [0, TWO_STAR_REMAINING_INK_FRACTION, THREE_STAR_REMAINING_INK_FRACTION];
 
 export function startGameScreen(
   canvas: HTMLCanvasElement,
@@ -44,12 +51,12 @@ export function startGameScreen(
   const drawingHint = createDiv('drawing-hint');
   drawingHint.textContent = 'ציירו קו שיגן על הכלב';
 
+  const lossBanner = createDiv('loss-banner');
+  lossBanner.hidden = true;
   const winCard = createDiv('win-card');
-  const winOverlay = createDiv('win-overlay');
-  winOverlay.hidden = true;
-  winOverlay.append(winCard);
+  winCard.hidden = true;
 
-  hudElement.append(topBar, inkBar, stopwatch, drawingHint, winOverlay);
+  hudElement.append(topBar, inkBar, stopwatch, drawingHint, lossBanner, winCard);
 
   let levelIndex = levelIndexToOpen(loadSavedProgress(), LEVEL_DEFINITIONS.length);
   let gameSimulation = createGameSimulation(levelIndex);
@@ -61,7 +68,8 @@ export function startGameScreen(
   function openLevel(newLevelIndex: number): void {
     // A restart in the moment after the end of a level must not show the old card or restart once more.
     window.clearTimeout(levelEndTimeoutId);
-    winOverlay.hidden = true;
+    winCard.hidden = true;
+    lossBanner.hidden = true;
     levelIndex = newLevelIndex;
     gameSimulation = createGameSimulation(newLevelIndex);
     handledPhase = gameSimulation.phase;
@@ -76,8 +84,11 @@ export function startGameScreen(
   function showWinCard(stars: number): void {
     const cardTitle = createDiv('card-title');
     cardTitle.textContent = 'הושלם!';
-    winCard.replaceChildren(createStarsRow(stars), cardTitle);
+    const cardHeader = createDiv('card-header');
+    cardHeader.append(cardTitle, createStarsRow(stars));
+    winCard.replaceChildren(cardHeader);
 
+    const cardButtons = createDiv('card-buttons');
     const nextLevelIndex = nextLevelIndexAfterWin(levelIndex, LEVEL_DEFINITIONS.length);
     if (nextLevelIndex === null) {
       const allLevelsCompletedText = createDiv('all-levels-completed-text');
@@ -86,35 +97,55 @@ export function startGameScreen(
     } else {
       const nextLevelButton = createButton('card-button card-button-primary', 'הבא');
       nextLevelButton.addEventListener('click', () => openLevel(nextLevelIndex));
-      winCard.append(nextLevelButton);
+      cardButtons.append(nextLevelButton);
     }
 
+    const playAgainButton = createButton('card-button', 'שוב');
+    playAgainButton.addEventListener('click', () => openLevel(levelIndex));
     const cardLevelListButton = createButton('card-button', 'שלבים');
     cardLevelListButton.addEventListener('click', openLevelList);
-    winCard.append(cardLevelListButton);
-    winOverlay.hidden = false;
+    cardButtons.append(playAgainButton, cardLevelListButton);
+    winCard.append(cardButtons);
+
+    const petScreenHeights = gameSimulation
+      .petSnapshots()
+      .map((petSnapshot) => worldToScreen(worldView, petSnapshot).y);
+    winCard.classList.toggle('win-card-top', winCardSide(petScreenHeights, canvas.clientHeight) === 'top');
+    winCard.hidden = false;
   }
 
   function handleWin(): void {
-    const stars = starsForInkUsed(gameSimulation.inkUsedMeters);
+    const stars = starsForInkUsed(gameSimulation.levelDefinition, gameSimulation.inkUsedMeters);
     saveLevelResult(levelIndex, stars);
     vibrate(60);
     levelEndTimeoutId = window.setTimeout(() => showWinCard(stars), WIN_CARD_DELAY_MILLISECONDS);
   }
 
   function handleLoss(): void {
-    vibrate(120);
     levelEndTimeoutId = window.setTimeout(() => openLevel(levelIndex), RESTART_AFTER_LOSS_DELAY_MILLISECONDS);
+  }
+
+  /** The level is lost only a second after a pet is hurt, but the player is told at once. */
+  function showLossBannerOnHurt(): void {
+    // Once shown it stays as it is: another pet that is hurt later is not what lost the level.
+    if (!lossBanner.hidden) return;
+    const bannerText = lossBannerText(gameSimulation.petSnapshots());
+    if (bannerText === '') return;
+    lossBanner.textContent = bannerText;
+    lossBanner.hidden = false;
+    vibrate(120);
   }
 
   function updateHud(): void {
     setTextIfChanged(levelLabel, `שלב ${levelIndex + 1}`);
-    const remainingInkFraction = Math.max(0, 1 - gameSimulation.inkUsedMeters / INK_LIMIT_METERS);
+    const { inkLimitMeters } = gameSimulation.levelDefinition;
+    const remainingInkFraction = Math.max(0, 1 - gameSimulation.inkUsedMeters / inkLimitMeters);
     inkBarFill.style.transform = `scaleX(${remainingInkFraction})`;
     for (const { inkFraction, starElement } of inkStars) {
       starElement.classList.toggle('ink-star-lost', remainingInkFraction < inkFraction);
     }
-    stopwatch.hidden = gameSimulation.phase !== 'running';
+    // The banner takes the place of the stopwatch, which is frozen by then.
+    stopwatch.hidden = gameSimulation.phase !== 'running' || !lossBanner.hidden;
     setTextIfChanged(stopwatch, `⏱ ${Math.ceil(gameSimulation.secondsRemaining)}`);
     drawingHint.hidden = levelIndex !== 0 || gameSimulation.phase !== 'drawing';
   }
@@ -140,8 +171,9 @@ export function startGameScreen(
       if (handledPhase === 'won') handleWin();
       if (handledPhase === 'lost') handleLoss();
     }
+    showLossBannerOnHurt();
     updateHud();
-    renderGameFrame(context, worldView, gameSimulation);
+    renderGameFrame(context, worldView, gameSimulation, getBlockedFingerPoint(), frameMilliseconds / 1000);
     requestAnimationFrame(runFrame);
   }
 
@@ -151,10 +183,11 @@ export function startGameScreen(
   document.addEventListener('contextmenu', (contextMenuEvent) => contextMenuEvent.preventDefault());
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('orientationchange', resizeCanvas);
-  attachPointerInput(
+  const getBlockedFingerPoint = attachPointerInput(
     canvas,
     () => worldView,
     () => gameSimulation,
+    () => inkBar.getBoundingClientRect().bottom,
   );
   resizeCanvas();
   requestAnimationFrame(runFrame);

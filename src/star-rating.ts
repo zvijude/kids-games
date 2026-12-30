@@ -1,9 +1,11 @@
-import { INK_LIMIT_METERS } from './game-simulation';
+import type { LevelDefinition } from './level-definitions';
 
-// Ink is one global budget: the stars depend on the fraction of it still unused, as on the real game's ink bar.
-export function starsForInkUsed(inkUsedMeters: number): 1 | 2 | 3 {
-  const remainingInkFraction = 1 - inkUsedMeters / INK_LIMIT_METERS;
-  if (remainingInkFraction >= 0.83) return 3;
-  if (remainingInkFraction >= 0.5) return 2;
+export const THREE_STAR_REMAINING_INK_FRACTION = 0.5;
+export const TWO_STAR_REMAINING_INK_FRACTION = 0.25;
+
+export function starsForInkUsed(levelDefinition: LevelDefinition, inkUsedMeters: number): 1 | 2 | 3 {
+  const remainingInkFraction = 1 - inkUsedMeters / levelDefinition.inkLimitMeters;
+  if (remainingInkFraction >= THREE_STAR_REMAINING_INK_FRACTION) return 3;
+  if (remainingInkFraction >= TWO_STAR_REMAINING_INK_FRACTION) return 2;
   return 1;
 }

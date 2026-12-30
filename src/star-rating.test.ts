@@ -1,18 +1,34 @@
-import { expect, test } from 'vitest';
-import { INK_LIMIT_METERS } from './game-simulation';
+import { describe, expect, test } from 'vitest';
+import type { LevelDefinition } from './level-definitions';
 import { starsForInkUsed } from './star-rating';
 
-test('at least 83% of the ink left earns 3 stars', () => {
-  expect(starsForInkUsed(0)).toBe(3);
-  expect(starsForInkUsed(INK_LIMIT_METERS * 0.169)).toBe(3);
-});
+function levelWithInkLimit(inkLimitMeters: number): LevelDefinition {
+  return {
+    petStarts: [],
+    terrainPolygons: [],
+    spikeStrips: [],
+    looseBoxes: [],
+    lavaPools: [],
+    lavaDrippers: [],
+    boulders: [],
+    bombs: [],
+    sawBlades: [],
+    beeHives: [],
+    inkLimitMeters,
+  };
+}
 
-test('at least half of the ink left earns 2 stars', () => {
-  expect(starsForInkUsed(INK_LIMIT_METERS * 0.171)).toBe(2);
-  expect(starsForInkUsed(INK_LIMIT_METERS * 0.5)).toBe(2);
-});
+describe.each([8, 20])('with an ink limit of %i meters', (inkLimitMeters) => {
+  const levelDefinition = levelWithInkLimit(inkLimitMeters);
 
-test('less than half of the ink left earns 1 star', () => {
-  expect(starsForInkUsed(INK_LIMIT_METERS * 0.501)).toBe(1);
-  expect(starsForInkUsed(INK_LIMIT_METERS)).toBe(1);
+  test.each([
+    { usedFraction: 0, stars: 3 },
+    { usedFraction: 0.5, stars: 3 },
+    { usedFraction: 0.51, stars: 2 },
+    { usedFraction: 0.75, stars: 2 },
+    { usedFraction: 0.76, stars: 1 },
+    { usedFraction: 1, stars: 1 },
+  ])('using $usedFraction of the ink earns $stars stars', ({ usedFraction, stars }) => {
+    expect(starsForInkUsed(levelDefinition, inkLimitMeters * usedFraction)).toBe(stars);
+  });
 });

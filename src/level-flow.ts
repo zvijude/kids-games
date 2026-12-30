@@ -1,4 +1,16 @@
+import type { HurtCause, PetSnapshot } from './game-simulation';
 import type { SavedProgress } from './saved-progress';
+
+const LOSS_BANNER_TEXT_BY_HURT_CAUSE: Record<HurtCause, string> = {
+  bee: 'הדבורים עקצו!',
+  spikes: "אאוץ', קוצים!",
+  lava: 'לבה!',
+  boulder: 'הסלע פגע!',
+  bomb: 'בום!',
+  sawBlade: 'המסור פגע!',
+  fell: 'הכלב נפל!',
+};
+const LOWER_SCREEN_PART_FRACTION = 0.45;
 
 /** The first level not completed yet, or the last level when all are completed. */
 export function levelIndexToOpen(savedProgress: SavedProgress, levelCount: number): number {
@@ -8,6 +20,20 @@ export function levelIndexToOpen(savedProgress: SavedProgress, levelCount: numbe
 /** A level is unlocked when all the levels before it are completed. */
 export function isLevelUnlocked(savedProgress: SavedProgress, levelIndex: number): boolean {
   return levelIndex <= savedProgress.starsByLevelIndex.length;
+}
+
+/** What hurt the first hurt pet, or an empty text while no pet is hurt. */
+export function lossBannerText(petSnapshots: PetSnapshot[]): string {
+  for (const { hurtCause } of petSnapshots) {
+    if (hurtCause !== null) return LOSS_BANNER_TEXT_BY_HURT_CAUSE[hurtCause];
+  }
+  return '';
+}
+
+/** The side of the screen where the win card does not hide a pet. Heights are in pixels from the top of the screen. */
+export function winCardSide(petScreenHeights: number[], screenHeight: number): 'top' | 'bottom' {
+  const lowerPartTop = screenHeight * (1 - LOWER_SCREEN_PART_FRACTION);
+  return petScreenHeights.some((petScreenHeight) => petScreenHeight > lowerPartTop) ? 'top' : 'bottom';
 }
 
 /** null means the level that was won is the last one. */

@@ -3,8 +3,11 @@ import {
   WORLD_HEIGHT_METERS,
   WORLD_WIDTH_METERS,
   type BeeHive,
+  type LavaDripper,
+  type LavaPool,
   type LevelDefinition,
   type LooseBox,
+  type SawBlade,
   type SpikeStrip,
   type WorldPoint,
 } from './level-definitions';
@@ -13,8 +16,12 @@ export const PET_RADIUS_METERS = 0.6;
 export const BEE_RADIUS_METERS = 0.24;
 export const BEE_HIVE_RADIUS_METERS = 0.55;
 export const DRAWN_LINE_THICKNESS_METERS = 0.2;
-export const INK_LIMIT_METERS = 45;
-export const SURVIVE_SECONDS = 7;
+export const SURVIVE_SECONDS = 10;
+export const LAVA_DROP_RADIUS_METERS = 0.16;
+export const BOMB_RADIUS_METERS = 0.38;
+export const BOMB_BLAST_RADIUS_METERS = 2.2;
+// A shorter stroke is an accidental tap, which must not start the run.
+export const MINIMUM_RELEASE_STROKE_METERS = 0.5;
 
 const STEPS_PER_SECOND = 60;
 const FIXED_STEP_SECONDS = 1 / STEPS_PER_SECOND;
@@ -25,7 +32,6 @@ const LONGEST_FRAME_SECONDS = 0.1;
 // Measured from the real game.
 const GRAVITY_METERS_PER_SECOND_SQUARED = 4;
 const DRAWN_LINE_GRAVITY_SCALE = 2;
-const STEPS_FROM_HURT_TO_LOSS = 2.5 * STEPS_PER_SECOND;
 const PET_DENSITY = 1;
 const PET_FRICTION = 0.2;
 const DRAWN_LINE_DENSITY = 1;
@@ -45,11 +51,30 @@ const BEE_DENSITY = 0.4;
 const BEE_FRICTION = 0.2;
 const BEE_AIM_JITTER_RADIANS = 0.8;
 const BEE_SPAWN_DISTANCE_FROM_HIVE_CENTER_METERS = 0.25;
+const STEPS_FROM_HURT_TO_LOSS = 1 * STEPS_PER_SECOND;
+const LAVA_DROP_DENSITY = 1;
+const LAVA_DROP_FRICTION = 0.2;
+const BOULDER_DENSITY = 3;
+const BOULDER_FRICTION = 0.6;
+const BOMB_DENSITY = 1;
+const BOMB_FRICTION = 0.4;
+// At the bomb's center. A pet that touches the bomb gets a bit more than half of it: about 4 m/s, a 2 m throw.
+const BOMB_BLAST_IMPULSE = 8;
+const EXPLOSION_VISIBLE_STEPS = 0.4 * STEPS_PER_SECOND;
+const SAW_BLADE_FRICTION = 0.2;
+const SAW_BLADE_SPIN_RADIANS_PER_SECOND = 8;
 
 const BOUNDARY_WALL_THICKNESS_METERS = 2;
 
+const BEE_COLLISION_CATEGORY = 0x0002;
+const LAVA_DROP_COLLISION_CATEGORY = 0x0004;
+const COLLIDES_WITH_ALL_BUT_BEES_AND_LAVA_DROPS = 0xffff & ~BEE_COLLISION_CATEGORY & ~LAVA_DROP_COLLISION_CATEGORY;
+
 export type GamePhase = 'drawing' | 'running' | 'won' | 'lost';
-export type PetSnapshot = { x: number; y: number; angleRadians: number; isHurt: boolean };
+// 'lava' is a pool or a drop; 'fell' is leaving the bottom of the world.
+export type HurtCause = 'bee' | 'spikes' | 'lava' | 'boulder' | 'bomb' | 'sawBlade' | 'fell';
+// The first cause that hurt this pet; null while it is unhurt.
+export type PetSnapshot = { x: number; y: number; angleRadians: number; hurtCause: HurtCause | null };
 export type BeeSnapshot = { x: number; y: number; velocityX: number; velocityY: number };
 export type LooseBoxSnapshot = {
   centerX: number;
@@ -58,10 +83,22 @@ export type LooseBoxSnapshot = {
   height: number;
   angleRadians: number;
 };
+export type LavaDropSnapshot = { x: number; y: number };
+export type BoulderSnapshot = { x: number; y: number; radius: number; angleRadians: number };
+// Unexploded bombs only.
+export type BombSnapshot = { x: number; y: number; angleRadians: number; secondsUntilExplosion: number };
+// Listed for 0.4 seconds after a blast.
+export type ExplosionSnapshot = { x: number; y: number; ageSeconds: number };
+export type SawBladeSnapshot = { x: number; y: number; radius: number; angleRadians: number };
 
-type Pet = { body: Body; isHurt: boolean };
+type Pet = { body: Body; hurtCause: HurtCause | null };
 type Bee = { body: Body; targetPet: Pet; spawnedAtStep: number };
 type LooseBoxPiece = { body: Body; width: number; height: number };
+type RollingBoulder = { body: Body; radius: number };
+type LiveBomb = { body: Body; fuseSeconds: number };
+type Explosion = { x: number; y: number; explodedAtStep: number };
+type MovingSawBlade = { body: Body; sawBlade: SawBlade };
+type DrawingObstacleCircle = { x: number; y: number; radius: number };
 
 export class GameSimulation {
   readonly levelDefinition: LevelDefinition;
@@ -69,9 +106,18 @@ export class GameSimulation {
   private readonly world: World;
   private readonly pets: Pet[];
   private readonly looseBoxPieces: LooseBoxPiece[];
-  private readonly spikeBodies: Body[];
+  private readonly rollingBoulders: RollingBoulder[];
+  private readonly movingSawBlades: MovingSawBlade[];
   private readonly polygonsThatBlockDrawing: WorldPoint[][];
-  private readonly bees: Bee[] = [];
+  private readonly circlesThatBlockDrawing: DrawingObstacleCircle[];
+  private readonly hurtCauseByDeadlyBody = new Map<Body, HurtCause>();
+  private readonly bodiesThatStopBlast = new Set<Body>();
+  private readonly lavaDropBodies = new Set<Body>();
+  // Collected during a physics step, in which the engine forbids destroying a body.
+  private readonly touchedLavaDropBodies = new Set<Body>();
+  private readonly explosions: Explosion[] = [];
+  private liveBombs: LiveBomb[];
+  private bees: Bee[] = [];
   private drawnPoints: WorldPoint[] = [];
   private drawnLineBody: Body | null = null;
   private currentPhase: GamePhase = 'drawing';
@@ -87,12 +133,14 @@ export class GameSimulation {
 
     this.createBoundaryWalls();
     for (const terrainPolygon of levelDefinition.terrainPolygons) {
-      this.world.createBody({ type: 'static' }).createFixture({
+      const body = this.world.createBody({ type: 'static' });
+      body.createFixture({
         shape: new Polygon(terrainPolygon.map((vertex) => new Vec2(vertex.x, vertex.y))),
         friction: TERRAIN_FRICTION,
       });
+      this.bodiesThatStopBlast.add(body);
     }
-    this.spikeBodies = levelDefinition.spikeStrips.map((spikeStrip) => {
+    for (const spikeStrip of levelDefinition.spikeStrips) {
       const body = this.world.createBody({
         type: 'static',
         position: new Vec2(spikeStrip.centerX, spikeStrip.centerY),
@@ -102,8 +150,8 @@ export class GameSimulation {
         shape: new Box(spikeStrip.width / 2, spikeStrip.height / 2),
         friction: TERRAIN_FRICTION,
       });
-      return body;
-    });
+      this.hurtCauseByDeadlyBody.set(body, 'spikes');
+    }
     this.looseBoxPieces = levelDefinition.looseBoxes.map((looseBox) => {
       const body = this.world.createBody({
         type: 'dynamic',
@@ -115,7 +163,38 @@ export class GameSimulation {
         density: LOOSE_BOX_DENSITY,
         friction: LOOSE_BOX_FRICTION,
       });
+      this.bodiesThatStopBlast.add(body);
       return { body, width: looseBox.width, height: looseBox.height };
+    });
+    this.rollingBoulders = levelDefinition.boulders.map((boulder) => {
+      const body = this.world.createBody({ type: 'dynamic', position: new Vec2(boulder.x, boulder.y) });
+      body.createFixture({
+        shape: new Circle(boulder.radius),
+        density: BOULDER_DENSITY,
+        friction: BOULDER_FRICTION,
+      });
+      this.hurtCauseByDeadlyBody.set(body, 'boulder');
+      this.bodiesThatStopBlast.add(body);
+      return { body, radius: boulder.radius };
+    });
+    this.liveBombs = levelDefinition.bombs.map((bomb) => {
+      const body = this.world.createBody({ type: 'dynamic', position: new Vec2(bomb.x, bomb.y) });
+      body.createFixture({
+        shape: new Circle(BOMB_RADIUS_METERS),
+        density: BOMB_DENSITY,
+        friction: BOMB_FRICTION,
+      });
+      return { body, fuseSeconds: bomb.fuseSeconds };
+    });
+    this.movingSawBlades = levelDefinition.sawBlades.map((sawBlade) => {
+      const body = this.world.createBody({
+        type: 'kinematic',
+        position: new Vec2(sawBlade.fromX, sawBlade.fromY),
+        angularVelocity: SAW_BLADE_SPIN_RADIANS_PER_SECOND,
+      });
+      body.createFixture({ shape: new Circle(sawBlade.radius), friction: SAW_BLADE_FRICTION });
+      this.hurtCauseByDeadlyBody.set(body, 'sawBlade');
+      return { body, sawBlade };
     });
     this.pets = levelDefinition.petStarts.map((petStart) => {
       const body = this.world.createBody({ type: 'dynamic', position: new Vec2(petStart.x, petStart.y) });
@@ -124,12 +203,19 @@ export class GameSimulation {
         density: PET_DENSITY,
         friction: PET_FRICTION,
       });
-      return { body, isHurt: false };
+      return { body, hurtCause: null };
     });
     this.polygonsThatBlockDrawing = [
       ...levelDefinition.terrainPolygons,
       ...levelDefinition.spikeStrips.map(cornersOfBox),
       ...levelDefinition.looseBoxes.map(cornersOfBox),
+    ];
+    this.circlesThatBlockDrawing = [
+      ...levelDefinition.petStarts.map(({ x, y }) => ({ x, y, radius: PET_RADIUS_METERS })),
+      ...levelDefinition.beeHives.map(({ x, y }) => ({ x, y, radius: BEE_HIVE_RADIUS_METERS })),
+      ...levelDefinition.boulders,
+      ...levelDefinition.bombs.map(({ x, y }) => ({ x, y, radius: BOMB_RADIUS_METERS })),
+      ...levelDefinition.sawBlades.map(({ fromX, fromY, radius }) => ({ x: fromX, y: fromY, radius })),
     ];
 
     this.world.on('begin-contact', (contact) => {
@@ -137,6 +223,8 @@ export class GameSimulation {
       const bodyB = contact.getFixtureB().getBody();
       this.hurtPetIfTouchedByDeadlyBody(bodyA, bodyB);
       this.hurtPetIfTouchedByDeadlyBody(bodyB, bodyA);
+      if (this.lavaDropBodies.has(bodyA)) this.touchedLavaDropBodies.add(bodyA);
+      if (this.lavaDropBodies.has(bodyB)) this.touchedLavaDropBodies.add(bodyB);
     });
   }
 
@@ -144,8 +232,9 @@ export class GameSimulation {
     return this.currentPhase;
   }
 
+  // Frozen from the moment a pet is hurt: from then on the level can only be lost.
   get secondsRemaining(): number {
-    return (STEPS_TO_SURVIVE - this.completedSteps) / STEPS_PER_SECOND;
+    return (STEPS_TO_SURVIVE - (this.firstHurtAtStep ?? this.completedSteps)) / STEPS_PER_SECOND;
   }
 
   get inkUsedMeters(): number {
@@ -159,7 +248,7 @@ export class GameSimulation {
     const previousPoint = this.drawnPoints.at(-1);
     const addedMeters = previousPoint ? distanceBetweenPoints(previousPoint, point) : 0;
     if (previousPoint && addedMeters < MINIMUM_DRAWN_POINT_DISTANCE_METERS) return false;
-    if (this.drawnLengthMeters + addedMeters > INK_LIMIT_METERS) return false;
+    if (this.drawnLengthMeters + addedMeters > this.levelDefinition.inkLimitMeters) return false;
     if (this.isSegmentBlocked(previousPoint ?? point, point)) return false;
 
     this.drawnPoints.push({ x: point.x, y: point.y });
@@ -167,11 +256,25 @@ export class GameSimulation {
     return true;
   }
 
-  // Runs even with no line: in the real game, lifting the finger always releases the bees.
+  get canReleaseStroke(): boolean {
+    return this.currentPhase === 'drawing' && this.drawnLengthMeters >= MINIMUM_RELEASE_STROKE_METERS;
+  }
+
+  cancelDrawing(): void {
+    if (this.currentPhase !== 'drawing') return;
+    this.drawnPoints = [];
+    this.drawnLengthMeters = 0;
+  }
+
+  // Runs with any stroke, even none. The screen checks canReleaseStroke first and cancels a stroke that is too short.
   finishDrawing(): void {
     if (this.currentPhase !== 'drawing') return;
-    if (this.drawnPoints.length >= 2) this.drawnLineBody = this.createDrawnLineBody();
-    else this.drawnPoints = [];
+    if (this.drawnPoints.length >= 2) {
+      this.drawnLineBody = this.createDrawnLineBody();
+      this.bodiesThatStopBlast.add(this.drawnLineBody);
+    } else {
+      this.drawnPoints = [];
+    }
     this.currentPhase = 'running';
   }
 
@@ -187,7 +290,7 @@ export class GameSimulation {
   petSnapshots(): PetSnapshot[] {
     return this.pets.map((pet) => {
       const position = pet.body.getPosition();
-      return { x: position.x, y: position.y, angleRadians: pet.body.getAngle(), isHurt: pet.isHurt };
+      return { x: position.x, y: position.y, angleRadians: pet.body.getAngle(), hurtCause: pet.hurtCause };
     });
   }
 
@@ -206,6 +309,49 @@ export class GameSimulation {
     });
   }
 
+  lavaDropSnapshots(): LavaDropSnapshot[] {
+    return [...this.lavaDropBodies].map((body) => {
+      const position = body.getPosition();
+      return { x: position.x, y: position.y };
+    });
+  }
+
+  boulderSnapshots(): BoulderSnapshot[] {
+    return this.rollingBoulders.map(({ body, radius }) => {
+      const position = body.getPosition();
+      return { x: position.x, y: position.y, radius, angleRadians: body.getAngle() };
+    });
+  }
+
+  bombSnapshots(): BombSnapshot[] {
+    return this.liveBombs.map(({ body, fuseSeconds }) => {
+      const position = body.getPosition();
+      return {
+        x: position.x,
+        y: position.y,
+        angleRadians: body.getAngle(),
+        secondsUntilExplosion: fuseSeconds - this.completedSteps / STEPS_PER_SECOND,
+      };
+    });
+  }
+
+  explosionSnapshots(): ExplosionSnapshot[] {
+    return this.explosions
+      .filter(({ explodedAtStep }) => this.completedSteps - explodedAtStep < EXPLOSION_VISIBLE_STEPS)
+      .map(({ x, y, explodedAtStep }) => ({
+        x,
+        y,
+        ageSeconds: (this.completedSteps - explodedAtStep) / STEPS_PER_SECOND,
+      }));
+  }
+
+  sawBladeSnapshots(): SawBladeSnapshot[] {
+    return this.movingSawBlades.map(({ body, sawBlade }) => {
+      const position = body.getPosition();
+      return { x: position.x, y: position.y, radius: sawBlade.radius, angleRadians: body.getAngle() };
+    });
+  }
+
   drawnLineWorldPoints(): WorldPoint[] {
     const drawnLineBody = this.drawnLineBody;
     return this.drawnPoints.map((drawnPoint) => {
@@ -218,28 +364,153 @@ export class GameSimulation {
   private advanceOneFixedStep(): void {
     this.spawnDueBees();
     this.aimDueBees();
+    this.spawnDueLavaDrops();
+    this.steerSawBlades();
     this.world.step(FIXED_STEP_SECONDS);
     this.completedSteps += 1;
+    this.removeFinishedLavaDrops();
+    this.hurtPetsInLavaPools();
+    this.explodeDueBombs();
 
-    if (this.pets.some((pet) => pet.body.getPosition().y > WORLD_HEIGHT_METERS + 1)) {
+    const fallenPets = this.pets.filter((pet) => isBelowWorld(pet.body));
+    for (const fallenPet of fallenPets) this.hurtPet(fallenPet, 'fell');
+    if (fallenPets.length > 0) {
       this.currentPhase = 'lost';
+    } else if (this.firstHurtAtStep !== null) {
+      if (this.completedSteps - this.firstHurtAtStep >= STEPS_FROM_HURT_TO_LOSS) this.currentPhase = 'lost';
     } else if (this.completedSteps >= STEPS_TO_SURVIVE) {
-      // Checked before the hurt: in the real game a stung pet wins when the timer runs out first.
       this.currentPhase = 'won';
-    } else if (
-      this.firstHurtAtStep !== null &&
-      this.completedSteps - this.firstHurtAtStep >= STEPS_FROM_HURT_TO_LOSS
-    ) {
-      this.currentPhase = 'lost';
     }
   }
 
   private hurtPetIfTouchedByDeadlyBody(petBody: Body, deadlyBody: Body): void {
+    const hurtCause = this.hurtCauseByDeadlyBody.get(deadlyBody);
+    if (!hurtCause) return;
     const touchedPet = this.pets.find((pet) => pet.body === petBody);
-    if (!touchedPet) return;
-    if (!this.spikeBodies.includes(deadlyBody) && !this.bees.some((bee) => bee.body === deadlyBody)) return;
-    touchedPet.isHurt = true;
+    if (touchedPet) this.hurtPet(touchedPet, hurtCause);
+  }
+
+  private hurtPet(pet: Pet, hurtCause: HurtCause): void {
+    pet.hurtCause ??= hurtCause;
     this.firstHurtAtStep ??= this.completedSteps;
+  }
+
+  private hurtPetsInLavaPools(): void {
+    for (const pet of this.pets) {
+      const petPosition = pet.body.getPosition();
+      if (this.levelDefinition.lavaPools.some((lavaPool) => doesPetOverlapLavaPool(petPosition, lavaPool))) {
+        this.hurtPet(pet, 'lava');
+      }
+    }
+  }
+
+  private spawnDueLavaDrops(): void {
+    for (const lavaDripper of this.levelDefinition.lavaDrippers) {
+      const stepsSinceFirstDrop = this.completedSteps - stepsInSeconds(lavaDripper.firstDropSeconds);
+      if (stepsSinceFirstDrop >= 0 && stepsSinceFirstDrop % stepsInSeconds(lavaDripper.intervalSeconds) === 0) {
+        this.spawnLavaDrop(lavaDripper);
+      }
+    }
+  }
+
+  private spawnLavaDrop(lavaDripper: LavaDripper): void {
+    // A bullet, so that a fast drop is stopped at the top of a roof and never reaches the pet right under it.
+    const body = this.world.createBody({
+      type: 'dynamic',
+      position: new Vec2(lavaDripper.x, lavaDripper.y),
+      bullet: true,
+    });
+    body.createFixture({
+      shape: new Circle(LAVA_DROP_RADIUS_METERS),
+      density: LAVA_DROP_DENSITY,
+      friction: LAVA_DROP_FRICTION,
+      filterCategoryBits: LAVA_DROP_COLLISION_CATEGORY,
+      filterMaskBits: COLLIDES_WITH_ALL_BUT_BEES_AND_LAVA_DROPS,
+    });
+    this.lavaDropBodies.add(body);
+    this.hurtCauseByDeadlyBody.set(body, 'lava');
+  }
+
+  private removeFinishedLavaDrops(): void {
+    for (const body of this.lavaDropBodies) {
+      if (!this.touchedLavaDropBodies.has(body) && !isBelowWorld(body)) continue;
+      this.lavaDropBodies.delete(body);
+      this.hurtCauseByDeadlyBody.delete(body);
+      this.world.destroyBody(body);
+    }
+    this.touchedLavaDropBodies.clear();
+  }
+
+  // The velocity is taken from the planned position of the next step, so rounding never moves a blade off its path.
+  private steerSawBlades(): void {
+    const secondsAfterStep = (this.completedSteps + 1) / STEPS_PER_SECOND;
+    for (const { body, sawBlade } of this.movingSawBlades) {
+      const position = body.getPosition();
+      const nextPosition = sawBladePositionAt(sawBlade, secondsAfterStep);
+      body.setLinearVelocity(
+        new Vec2(
+          (nextPosition.x - position.x) * STEPS_PER_SECOND,
+          (nextPosition.y - position.y) * STEPS_PER_SECOND,
+        ),
+      );
+    }
+  }
+
+  private explodeDueBombs(): void {
+    const dueBombs = this.liveBombs.filter(({ fuseSeconds }) => this.completedSteps >= stepsInSeconds(fuseSeconds));
+    for (const dueBomb of dueBombs) this.explodeBomb(dueBomb);
+  }
+
+  private explodeBomb(explodingBomb: LiveBomb): void {
+    const bombPosition = explodingBomb.body.getPosition();
+    const blastCenter: WorldPoint = { x: bombPosition.x, y: bombPosition.y };
+    this.liveBombs = this.liveBombs.filter((liveBomb) => liveBomb !== explodingBomb);
+    this.world.destroyBody(explodingBomb.body);
+    this.explosions.push({ ...blastCenter, explodedAtStep: this.completedSteps });
+
+    for (const pet of this.pets) {
+      const petPosition = pet.body.getPosition();
+      if (distanceBetweenPoints(blastCenter, petPosition) >= BOMB_BLAST_RADIUS_METERS) continue;
+      if (!this.isBlastStoppedBetween(blastCenter, petPosition)) this.hurtPet(pet, 'bomb');
+    }
+
+    const beesInBlast = this.bees.filter(
+      (bee) => distanceBetweenPoints(blastCenter, bee.body.getPosition()) < BOMB_BLAST_RADIUS_METERS,
+    );
+    this.bees = this.bees.filter((bee) => !beesInBlast.includes(bee));
+    for (const { body } of beesInBlast) {
+      this.hurtCauseByDeadlyBody.delete(body);
+      this.world.destroyBody(body);
+    }
+
+    const thrownBodies = [
+      ...this.pets.map((pet) => pet.body),
+      ...this.looseBoxPieces.map((looseBoxPiece) => looseBoxPiece.body),
+      ...this.rollingBoulders.map((rollingBoulder) => rollingBoulder.body),
+      ...this.liveBombs.map((liveBomb) => liveBomb.body),
+      ...this.lavaDropBodies,
+    ];
+    for (const body of thrownBodies) applyBlastImpulse(body, body.getWorldCenter(), blastCenter);
+    if (this.drawnLineBody) {
+      // The center of a bent line can be far from the line itself, so the blast hits its nearest point.
+      const nearestLinePoint = nearestPointOnPath(blastCenter, this.drawnLineWorldPoints());
+      applyBlastImpulse(this.drawnLineBody, nearestLinePoint, blastCenter);
+    }
+  }
+
+  private isBlastStoppedBetween(blastCenter: WorldPoint, petPosition: WorldPoint): boolean {
+    let isStopped = false;
+    this.world.rayCast(
+      new Vec2(blastCenter.x, blastCenter.y),
+      new Vec2(petPosition.x, petPosition.y),
+      (fixture) => {
+        // The engine's return codes: -1 ignores this fixture and goes on, 0 ends the ray.
+        if (!this.bodiesThatStopBlast.has(fixture.getBody())) return -1;
+        isStopped = true;
+        return 0;
+      },
+    );
+    return isStopped;
   }
 
   private createBoundaryWalls(): void {
@@ -289,9 +560,10 @@ export class GameSimulation {
 
   private spawnDueBees(): void {
     for (const beeHive of this.levelDefinition.beeHives) {
+      const stepsSinceRelease = this.completedSteps - stepsInSeconds(beeHive.releaseSeconds);
       const stepsBetweenSpawns = (BEE_SPAWN_SECONDS * STEPS_PER_SECOND) / beeHive.beeCount;
       for (let beeIndex = 0; beeIndex < beeHive.beeCount; beeIndex += 1) {
-        if (Math.floor(beeIndex * stepsBetweenSpawns) === this.completedSteps) this.spawnBee(beeHive);
+        if (Math.floor(beeIndex * stepsBetweenSpawns) === stepsSinceRelease) this.spawnBee(beeHive);
       }
     }
   }
@@ -315,7 +587,9 @@ export class GameSimulation {
       density: BEE_DENSITY,
       friction: BEE_FRICTION,
       restitution: BEE_RESTITUTION,
+      filterCategoryBits: BEE_COLLISION_CATEGORY,
     });
+    this.hurtCauseByDeadlyBody.set(body, 'bee');
     this.bees.push({ body, targetPet, spawnedAtStep: this.completedSteps });
   }
 
@@ -338,13 +612,8 @@ export class GameSimulation {
   private isSegmentBlocked(segmentStart: WorldPoint, segmentEnd: WorldPoint): boolean {
     const halfThickness = DRAWN_LINE_THICKNESS_METERS / 2;
     return (
-      this.levelDefinition.petStarts.some(
-        (petStart) =>
-          distanceFromPointToSegment(petStart, segmentStart, segmentEnd) < PET_RADIUS_METERS + halfThickness,
-      ) ||
-      this.levelDefinition.beeHives.some(
-        (beeHive) =>
-          distanceFromPointToSegment(beeHive, segmentStart, segmentEnd) < BEE_HIVE_RADIUS_METERS + halfThickness,
+      this.circlesThatBlockDrawing.some(
+        (circle) => distanceFromPointToSegment(circle, segmentStart, segmentEnd) < circle.radius + halfThickness,
       ) ||
       this.polygonsThatBlockDrawing.some(
         (polygon) => distanceFromSegmentToConvexPolygon(polygon, segmentStart, segmentEnd) < halfThickness,
@@ -354,7 +623,7 @@ export class GameSimulation {
 }
 
 // mulberry32: Math.random has no seed, and a run must repeat exactly for the same seed.
-function createSeededRandom(randomSeed: number): () => number {
+export function createSeededRandom(randomSeed: number): () => number {
   let state = randomSeed | 0;
   return () => {
     state = (state + 0x6d2b79f5) | 0;
@@ -362,6 +631,44 @@ function createSeededRandom(randomSeed: number): () => number {
     mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+function stepsInSeconds(seconds: number): number {
+  return Math.round(seconds * STEPS_PER_SECOND);
+}
+
+function isBelowWorld(body: Body): boolean {
+  return body.getPosition().y > WORLD_HEIGHT_METERS + 1;
+}
+
+function doesPetOverlapLavaPool(petPosition: WorldPoint, lavaPool: LavaPool): boolean {
+  const horizontalGap = Math.max(0, Math.abs(petPosition.x - lavaPool.centerX) - lavaPool.width / 2);
+  const verticalGap = Math.max(0, Math.abs(petPosition.y - lavaPool.centerY) - lavaPool.height / 2);
+  return Math.hypot(horizontalGap, verticalGap) < PET_RADIUS_METERS;
+}
+
+function sawBladePositionAt(sawBlade: SawBlade, seconds: number): WorldPoint {
+  const roundTripFraction = (seconds / sawBlade.periodSeconds) % 1;
+  const fractionOfWayToFarEnd = 1 - Math.abs(1 - 2 * roundTripFraction);
+  return {
+    x: sawBlade.fromX + (sawBlade.toX - sawBlade.fromX) * fractionOfWayToFarEnd,
+    y: sawBlade.fromY + (sawBlade.toY - sawBlade.fromY) * fractionOfWayToFarEnd,
+  };
+}
+
+function applyBlastImpulse(body: Body, hitPoint: WorldPoint, blastCenter: WorldPoint): void {
+  const distance = distanceBetweenPoints(blastCenter, hitPoint);
+  // At distance 0 there is no outward direction.
+  if (distance === 0 || distance >= BOMB_BLAST_RADIUS_METERS) return;
+  const impulse = BOMB_BLAST_IMPULSE * (1 - distance / BOMB_BLAST_RADIUS_METERS);
+  body.applyLinearImpulse(
+    new Vec2(
+      ((hitPoint.x - blastCenter.x) / distance) * impulse,
+      ((hitPoint.y - blastCenter.y) / distance) * impulse,
+    ),
+    new Vec2(hitPoint.x, hitPoint.y),
+    true,
+  );
 }
 
 function cornersOfBox(box: SpikeStrip | LooseBox): WorldPoint[] {
@@ -385,17 +692,34 @@ function distanceBetweenPoints(firstPoint: WorldPoint, secondPoint: WorldPoint):
   return Math.hypot(secondPoint.x - firstPoint.x, secondPoint.y - firstPoint.y);
 }
 
-function distanceFromPointToSegment(point: WorldPoint, segmentStart: WorldPoint, segmentEnd: WorldPoint): number {
+function nearestPointOnSegment(point: WorldPoint, segmentStart: WorldPoint, segmentEnd: WorldPoint): WorldPoint {
   const segmentX = segmentEnd.x - segmentStart.x;
   const segmentY = segmentEnd.y - segmentStart.y;
   const squaredLength = segmentX * segmentX + segmentY * segmentY;
-  if (squaredLength === 0) return distanceBetweenPoints(point, segmentStart);
+  if (squaredLength === 0) return segmentStart;
   const projection = ((point.x - segmentStart.x) * segmentX + (point.y - segmentStart.y) * segmentY) / squaredLength;
   const nearestFraction = Math.min(1, Math.max(0, projection));
-  return distanceBetweenPoints(point, {
+  return {
     x: segmentStart.x + segmentX * nearestFraction,
     y: segmentStart.y + segmentY * nearestFraction,
-  });
+  };
+}
+
+function nearestPointOnPath(point: WorldPoint, pathPoints: WorldPoint[]): WorldPoint {
+  let nearestPoint: WorldPoint = { x: Infinity, y: Infinity };
+  let previousPathPoint: WorldPoint | null = null;
+  for (const pathPoint of pathPoints) {
+    const candidatePoint = nearestPointOnSegment(point, previousPathPoint ?? pathPoint, pathPoint);
+    if (distanceBetweenPoints(point, candidatePoint) < distanceBetweenPoints(point, nearestPoint)) {
+      nearestPoint = candidatePoint;
+    }
+    previousPathPoint = pathPoint;
+  }
+  return nearestPoint;
+}
+
+function distanceFromPointToSegment(point: WorldPoint, segmentStart: WorldPoint, segmentEnd: WorldPoint): number {
+  return distanceBetweenPoints(point, nearestPointOnSegment(point, segmentStart, segmentEnd));
 }
 
 function distanceFromSegmentToConvexPolygon(

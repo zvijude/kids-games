@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isLevelUnlocked, levelIndexToOpen, nextLevelIndexAfterWin } from './level-flow';
+import type { HurtCause } from './game-simulation';
+import {
+  isLevelUnlocked,
+  levelIndexToOpen,
+  lossBannerText,
+  nextLevelIndexAfterWin,
+  winCardSide,
+} from './level-flow';
 
 describe('levelIndexToOpen', () => {
   it('opens the first level when nothing is completed', () => {
@@ -33,6 +40,45 @@ describe('isLevelUnlocked', () => {
       true,
       false,
     ]);
+  });
+});
+
+describe('lossBannerText', () => {
+  const petPose = { x: 4, y: 12, angleRadians: 0 };
+
+  it.each<[HurtCause, string]>([
+    ['bee', 'הדבורים עקצו!'],
+    ['spikes', "אאוץ', קוצים!"],
+    ['lava', 'לבה!'],
+    ['boulder', 'הסלע פגע!'],
+    ['bomb', 'בום!'],
+    ['sawBlade', 'המסור פגע!'],
+    ['fell', 'הכלב נפל!'],
+  ])('names the cause %s', (hurtCause, expectedText) => {
+    expect(lossBannerText([{ ...petPose, hurtCause }])).toBe(expectedText);
+  });
+
+  it('skips a pet that is not hurt', () => {
+    expect(
+      lossBannerText([
+        { ...petPose, hurtCause: null },
+        { ...petPose, hurtCause: 'lava' },
+      ]),
+    ).toBe('לבה!');
+  });
+
+  it('is empty while no pet is hurt', () => {
+    expect(lossBannerText([{ ...petPose, hurtCause: null }])).toBe('');
+  });
+});
+
+describe('winCardSide', () => {
+  it('puts the card at the bottom when all the pets are in the upper part of the screen', () => {
+    expect(winCardSide([200, 540], 1000)).toBe('bottom');
+  });
+
+  it('puts the card at the top when any pet is in the lower 45% of the screen', () => {
+    expect(winCardSide([200, 560], 1000)).toBe('top');
   });
 });
 

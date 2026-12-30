@@ -23,7 +23,8 @@ body {
   -webkit-tap-highlight-color: transparent;
   background: #ffffff;
   color: #1c1c1c;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* No text may be heavier than 700: above it Windows takes Segoe UI Black, which has no Hebrew letters. */
+  font-family: 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
 }
 
 #game-canvas {
@@ -75,7 +76,7 @@ button:active:enabled {
 
 .level-label {
   font-size: 24px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .round-button {
@@ -120,7 +121,7 @@ button:active:enabled {
 
 .stopwatch {
   font-size: 32px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -131,28 +132,48 @@ button:active:enabled {
   text-align: center;
 }
 
-.win-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgb(0 0 0 / 25%);
+.loss-banner {
+  padding: 12px 28px;
+  border-radius: 20px;
+  background: #d92626;
+  color: #ffffff;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
+  animation: loss-banner-appear 220ms ease-out;
 }
 
+@keyframes loss-banner-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* A low sheet and not a centered card, so that the player still sees how the level was won. */
 .win-card {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  inset-inline: 12px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  width: min(100%, 320px);
-  padding: 28px 24px;
-  border-radius: 28px;
+  gap: 12px;
+  max-width: 440px;
+  margin-inline: auto;
+  padding: 16px;
+  border-radius: 24px;
   background: #ffffff;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
+  box-shadow: 0 6px 28px rgb(0 0 0 / 30%);
   pointer-events: auto;
   animation: win-card-appear 220ms ease-out;
+}
+
+/* In the flow of the hud, right under the ink bar: for a pet that ends where the card at the bottom would hide it. */
+.win-card-top {
+  position: static;
+  width: 100%;
 }
 
 @keyframes win-card-appear {
@@ -162,10 +183,15 @@ button:active:enabled {
   }
 }
 
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .card-title {
-  font-size: 30px;
-  font-weight: 800;
-  text-align: center;
+  font-size: 28px;
+  font-weight: 700;
 }
 
 .all-levels-completed-text {
@@ -181,24 +207,39 @@ button:active:enabled {
 }
 
 .win-card .stars-row {
-  gap: 8px;
-  font-size: 52px;
+  gap: 6px;
+  font-size: 36px;
+}
+
+.star-earned {
+  color: #f5b301;
+  text-shadow:
+    1px 0 #6b4a00,
+    -1px 0 #6b4a00,
+    0 1px #6b4a00,
+    0 -1px #6b4a00;
 }
 
 .star-missing {
-  opacity: 0.3;
+  color: #cfcfcf;
+}
+
+.card-buttons {
+  display: flex;
+  gap: 8px;
 }
 
 .card-button {
-  width: 100%;
-  min-height: 56px;
-  padding: 0 24px;
-  border-radius: 18px;
+  flex: 1;
+  min-height: 52px;
+  padding: 0 8px;
+  border-radius: 16px;
   background: #ececec;
-  font-size: 22px;
+  font-size: 20px;
 }
 
 .card-button-primary {
+  flex: 1.6;
   background: #ffc83d;
 }
 
@@ -209,16 +250,33 @@ button:active:enabled {
   overscroll-behavior: contain;
   /* The page blocks every touch gesture; the list needs the vertical scroll back. */
   touch-action: pan-y;
-  padding: calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px)
-    calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 16px);
+  padding: 0 calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 24px)
+    calc(env(safe-area-inset-left) + 16px);
+  background: #ffffff;
+}
+
+/* Stays in view while the list scrolls, so the way back to the game is always there. */
+.level-list-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 12px) 0 12px;
   background: #ffffff;
 }
 
 .level-list-title {
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 28px;
-  font-weight: 800;
-  text-align: center;
+  font-weight: 700;
+}
+
+.level-list-close-button {
+  background: #ececec;
 }
 
 .level-grid {
@@ -233,10 +291,8 @@ button:active:enabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
   aspect-ratio: 1;
-  padding: 0;
+  padding: 6px;
   border-radius: 20px;
   background: #ffc83d;
   /* The buttons' default would let a pinch that starts on a tile zoom the page. */
@@ -250,12 +306,22 @@ button:active:enabled {
 }
 
 .level-tile-number {
+  /* Takes the height that the bottom row leaves, and centers the number in it. */
+  margin: auto;
   font-size: 32px;
   line-height: 1;
 }
 
 .level-tile .stars-row,
 .level-tile-lock {
-  font-size: 20px;
+  align-self: stretch;
+  padding: 4px 0;
+  font-size: 22px;
   line-height: 1;
+}
+
+.level-tile .stars-row {
+  gap: 2px;
+  border-radius: 14px;
+  background: #ffffff;
 }

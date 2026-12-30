@@ -3,6 +3,7 @@ import type { SavedProgress } from './saved-progress';
 
 const MAX_STARS = 3;
 
+/** Closing the list shows the level under it again; the caller has already returned that level to its start. */
 export function showLevelListScreen(
   levelListElement: HTMLElement,
   savedProgress: SavedProgress,
@@ -12,6 +13,19 @@ export function showLevelListScreen(
   const levelListTitle = document.createElement('h1');
   levelListTitle.className = 'level-list-title';
   levelListTitle.textContent = 'שלבים';
+
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'round-button level-list-close-button';
+  closeButton.textContent = '✕';
+  closeButton.setAttribute('aria-label', 'חזרה למשחק');
+  closeButton.addEventListener('click', () => {
+    levelListElement.hidden = true;
+  });
+
+  const levelListHeader = document.createElement('div');
+  levelListHeader.className = 'level-list-header';
+  levelListHeader.append(levelListTitle, closeButton);
 
   const levelGrid = document.createElement('div');
   levelGrid.className = 'level-grid';
@@ -24,7 +38,7 @@ export function showLevelListScreen(
     levelGrid.append(levelTile);
   }
 
-  levelListElement.replaceChildren(levelListTitle, levelGrid);
+  levelListElement.replaceChildren(levelListHeader, levelGrid);
   levelListElement.hidden = false;
   levelGrid.children[levelIndexToOpen(savedProgress, levelCount)]?.scrollIntoView({ block: 'center' });
 }
@@ -56,7 +70,7 @@ export function createStarsRow(stars: number): HTMLElement {
     const isEarned = starNumber <= stars;
     const star = document.createElement('div');
     star.className = isEarned ? 'star-earned' : 'star-missing';
-    star.textContent = isEarned ? '⭐' : '☆';
+    star.textContent = '★';
     starsRow.append(star);
   }
   return starsRow;
