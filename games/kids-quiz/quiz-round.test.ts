@@ -2,18 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { LADDER } from './ladder';
 import { pickRoundQuestions } from './question-picking';
 import type { Question, QuestionsByDifficulty } from './question';
-import { endTexts, isLongPicture, skyOfStep } from './quiz-flow';
+import { isLongPicture, rightAnswersText, skyOfStep } from './quiz-flow';
 import {
   answerInSlot,
   canUseLifeline,
+  chooseAnswer,
   currentQuestion,
-  isRoundWon,
-  keptStepCount,
-  lockAnswer,
+  isRoundOver,
   nextStep,
   revealAnswer,
   rightSlot,
-  selectAnswer,
   startRound,
   useLifeline,
   type Round,
@@ -54,7 +52,7 @@ function wrongSlot(round: Round): number {
 }
 
 function answered(round: Round, slot: number): Round {
-  return revealAnswer(lockAnswer(selectAnswer(round, slot)));
+  return revealAnswer(chooseAnswer(round, slot));
 }
 
 function climbed(stepCount: number): Round {
@@ -99,30 +97,29 @@ describe('a round', () => {
     expect(answered(round, wrongSlot(round)).phase).toBe('wrong');
   });
 
-  it('lets the choice change until it is made final', () => {
-    const round = selectAnswer(selectAnswer(newRound(), 1), 2);
-    expect(round.selectedSlot).toBe(2);
-    expect(selectAnswer(lockAnswer(round), 3).selectedSlot).toBe(2);
-    expect(lockAnswer(newRound()).phase).toBe('choosing');
+  it('takes the first touch as the answer', () => {
+    const chosen = chooseAnswer(newRound(), 1);
+    expect(chosen.phase).toBe('locked');
+    expect(chooseAnswer(chosen, 2).chosenSlot).toBe(1);
   });
 
-  it('is won on the tenth right answer', () => {
+  it('goes on to the next question after a wrong answer', () => {
+    const round = newRound();
+    const next = nextStep(answered(round, wrongSlot(round)), randomSource());
+    expect(next.stepIndex).toBe(1);
+    expect(next.phase).toBe('choosing');
+    expect(next.rightAnswerCount).toBe(0);
+  });
+
+  it('ends after the tenth question and counts the right answers', () => {
     const last = climbed(LADDER.length - 1);
-    const won = answered(last, rightSlot(last));
-    expect(isRoundWon(won)).toBe(true);
-    expect(keptStepCount(won)).toBe(LADDER.length);
-    expect(endTexts(won).title).toBe('הגעתם לירח!');
-    expect(nextStep(won, randomSource())).toBe(won);
-  });
-
-  it('keeps the highest safe step on a wrong answer', () => {
-    const keptAfter = (stepCount: number) => {
-      const round = climbed(stepCount);
-      return keptStepCount(answered(round, wrongSlot(round)));
-    };
-    expect([0, 2, 3, 6, 7, 9].map(keptAfter)).toEqual([0, 0, 3, 3, 7, 7]);
-    const round = climbed(4);
-    expect(endTexts(answered(round, wrongSlot(round))).lines).toEqual(['התשובה הנכונה: right', 'נשארתם על הגג']);
+    const allRight = answered(last, rightSlot(last));
+    expect(isRoundOver(allRight)).toBe(true);
+    expect(rightAnswersText(allRight)).toBe('עניתם נכון על כל 10 השאלות');
+    expect(nextStep(allRight, randomSource())).toBe(allRight);
+    const lastWrong = answered(last, wrongSlot(last));
+    expect(isRoundOver(lastWrong)).toBe(true);
+    expect(rightAnswersText(lastWrong)).toBe('עניתם נכון על 9 מתוך 10 שאלות');
   });
 });
 

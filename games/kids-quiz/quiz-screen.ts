@@ -3,9 +3,9 @@ import { QUESTION_BANK } from './question-bank';
 import { pickRoundQuestions } from './question-picking';
 import type { AgeGroup } from './question';
 import {
-  endTexts,
   isLongPicture,
   LADDER_SHOWN_MILLISECONDS,
+  rightAnswersText,
   RIGHT_ANSWER_SHOWN_MILLISECONDS,
   skyOfStep,
   SUSPENSE_MILLISECONDS,
@@ -14,13 +14,12 @@ import {
 import {
   answerInSlot,
   canUseLifeline,
+  chooseAnswer,
   currentQuestion,
-  isRoundWon,
-  lockAnswer,
+  isRoundOver,
   nextStep,
   revealAnswer,
   rightSlot,
-  selectAnswer,
   startRound,
   useLifeline,
   type Lifeline,
@@ -113,10 +112,6 @@ export function startQuizScreen(rootElement: HTMLElement): void {
       lifelineElement.classList.toggle('lifeline-inflated', lifeline === 'balloon' && round.isBalloonInflated);
       return lifelineElement;
     });
-    const confirmButton = button('main-button confirm-button', () => finishAnswer(lockAnswer(round)), [
-      'זו התשובה!',
-    ]);
-    confirmButton.disabled = round.phase !== 'choosing' || round.selectedSlot === null;
     const targetStep = LADDER[round.stepIndex];
     const homeButton = button('round-button', () => showLeaveQuestion(round), ['🏠']);
     // While an answer is being revealed a timer drives the screen, and leaving would drop it.
@@ -133,7 +128,6 @@ export function startQuizScreen(rootElement: HTMLElement): void {
         element('div', 'answer-grid', answerButtons),
         element('p', 'question-message', [message]),
         element('div', 'lifelines', lifelineButtons),
-        confirmButton,
       ]),
       skyOfStep(round.stepIndex),
     );
@@ -143,10 +137,7 @@ export function startQuizScreen(rootElement: HTMLElement): void {
     const { text, picture } = answerInSlot(round, slot);
     const answerElement = button(
       `answer-button answer-slot-${slot}`,
-      () => {
-        playSound('select');
-        showQuestion(selectAnswer(round, slot), '');
-      },
+      () => finishAnswer(chooseAnswer(round, slot)),
       [
         picture === null
           ? slotShape(slot)
@@ -155,11 +146,11 @@ export function startQuizScreen(rootElement: HTMLElement): void {
       ],
     );
     const isRevealed = round.phase === 'right' || round.phase === 'wrong';
-    answerElement.classList.toggle('answer-selected', round.selectedSlot === slot);
-    answerElement.classList.toggle('answer-locked', round.phase === 'locked' && round.selectedSlot === slot);
+    answerElement.classList.toggle('answer-selected', round.chosenSlot === slot);
+    answerElement.classList.toggle('answer-locked', round.phase === 'locked' && round.chosenSlot === slot);
     answerElement.classList.toggle('answer-removed', round.removedSlots.includes(slot));
     answerElement.classList.toggle('answer-right', isRevealed && rightSlot(round) === slot);
-    answerElement.classList.toggle('answer-wrong', round.phase === 'wrong' && round.selectedSlot === slot);
+    answerElement.classList.toggle('answer-wrong', round.phase === 'wrong' && round.chosenSlot === slot);
     answerElement.classList.toggle('answer-dimmed', isRevealed && rightSlot(round) !== slot);
     answerElement.disabled = round.phase !== 'choosing' || round.removedSlots.includes(slot);
     return answerElement;
@@ -182,14 +173,17 @@ export function startQuizScreen(rootElement: HTMLElement): void {
           playSound('right');
           showQuestion(revealedRound, 'נכון!');
           schedule(RIGHT_ANSWER_SHOWN_MILLISECONDS, () => {
-            if (isRoundWon(revealedRound)) showEnd(revealedRound);
+            if (isRoundOver(revealedRound)) showEnd(revealedRound);
             else showLadder(revealedRound);
           });
           break;
         case 'wrong':
           playSound('wrong');
           showQuestion(revealedRound, 'זו לא התשובה');
-          schedule(WRONG_ANSWER_SHOWN_MILLISECONDS, () => showEnd(revealedRound));
+          schedule(WRONG_ANSWER_SHOWN_MILLISECONDS, () => {
+            if (isRoundOver(revealedRound)) showEnd(revealedRound);
+            else showNewQuestion(nextStep(revealedRound, Math.random));
+          });
           break;
         default:
           playSound('lifeline');
@@ -205,7 +199,6 @@ export function startQuizScreen(rootElement: HTMLElement): void {
         element('span', 'ladder-climber', stepIndex === round.stepIndex ? [CLIMBER_PICTURE] : []),
         element('span', 'ladder-picture', [step.picture]),
         element('span', 'ladder-name', [step.name]),
-        element('span', 'ladder-flag', step.keptText !== null ? ['🚩'] : []),
       ]);
       row.classList.toggle('ladder-row-passed', stepIndex < round.stepIndex);
       row.classList.toggle('ladder-row-current', stepIndex === round.stepIndex);
@@ -222,29 +215,25 @@ export function startQuizScreen(rootElement: HTMLElement): void {
   }
 
   function showEnd(round: Round): void {
-    const { picture, title, lines } = endTexts(round);
-    const isWon = isRoundWon(round);
-    if (isWon) playSound('win');
-    const celebration = isWon
-      ? Array.from({ length: 18 }, (_, index) => {
-          const star = element('span', 'falling-star', [index % 3 === 0 ? '🎉' : '⭐']);
-          star.style.insetInlineStart = `${(index * 37) % 95}%`;
-          star.style.animationDelay = `${(index % 9) * 0.3}s`;
-          return star;
-        })
-      : [];
+    playSound('win');
+    const celebration = Array.from({ length: 18 }, (_, index) => {
+      const star = element('span', 'falling-star', [index % 3 === 0 ? '🎉' : '⭐']);
+      star.style.insetInlineStart = `${(index * 37) % 95}%`;
+      star.style.animationDelay = `${(index % 9) * 0.3}s`;
+      return star;
+    });
     show(
       element('main', 'screen end-screen', [
         ...celebration,
         element('div', 'end-card', [
-          element('div', 'end-art', [element('span', '', [picture]), element('span', '', [CLIMBER_PICTURE])]),
-          element('h1', 'end-title', [title]),
-          ...lines.map((line) => element('p', 'end-line', [line])),
+          element('div', 'end-art', [element('span', '', ['🌙']), element('span', '', [CLIMBER_PICTURE])]),
+          element('h1', 'end-title', ['הגעתם לירח!']),
+          element('p', 'end-line', [rightAnswersText(round)]),
           button('main-button', () => startNewRound(ageGroup), ['עוד סיבוב']),
           button('quiet-button', showStart, ['למסך הראשי']),
         ]),
       ]),
-      isWon ? 'night' : skyOfStep(round.stepIndex),
+      'night',
     );
   }
 

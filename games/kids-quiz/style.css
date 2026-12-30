@@ -403,10 +403,6 @@ body[data-sky='evening'] .question-message {
   opacity: 1;
 }
 
-.confirm-button:disabled {
-  visibility: hidden;
-}
-
 /* Ladder */
 
 .ladder-screen {
@@ -430,7 +426,7 @@ body[data-sky='evening'] .question-message {
 .ladder-row {
   display: grid;
   flex: 1;
-  grid-template-columns: 56px 48px 1fr 40px;
+  grid-template-columns: 56px 48px 1fr;
   align-items: center;
   min-height: 0;
   padding: 0 10px;

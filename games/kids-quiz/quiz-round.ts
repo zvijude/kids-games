@@ -1,12 +1,12 @@
-import { difficultyOfStep, LADDER, securedStepCount } from './ladder';
+import { difficultyOfStep, LADDER } from './ladder';
 import { shuffled, type RandomSource, type RoundQuestions } from './question-picking';
 import type { Question } from './question';
 
 export type Lifeline = 'removeTwo' | 'balloon' | 'swap';
 
 /**
- * choosing: the answers can be touched. locked: the answer is final and not yet revealed.
- * right / wrong: revealed. A wrong answer ends the round; a right one on the last step wins it.
+ * choosing: the answers can be touched. locked: one was touched and is not yet revealed.
+ * right / wrong: revealed. Either way the round goes on to the next step, and ends after the last one.
  */
 export type RoundPhase = 'choosing' | 'locked' | 'right' | 'wrong';
 
@@ -15,10 +15,11 @@ export type Round = {
   stepIndex: number;
   /** What stands in each of the four places on the screen: 0 is the right answer, 1 to 3 the wrong ones. */
   answerIndexBySlot: number[];
-  selectedSlot: number | null;
+  chosenSlot: number | null;
   removedSlots: number[];
   usedLifelines: Lifeline[];
   isBalloonInflated: boolean;
+  rightAnswerCount: number;
   phase: RoundPhase;
 };
 
@@ -33,10 +34,11 @@ export function startRound(roundQuestions: RoundQuestions, random: RandomSource)
     roundQuestions,
     stepIndex: 0,
     answerIndexBySlot: shuffledAnswerIndexes(random),
-    selectedSlot: null,
+    chosenSlot: null,
     removedSlots: [],
     usedLifelines: [],
     isBalloonInflated: false,
+    rightAnswerCount: 0,
     phase: 'choosing',
   };
 }
@@ -62,46 +64,39 @@ export function rightSlot(round: Round): number {
   return round.answerIndexBySlot.indexOf(RIGHT_ANSWER_INDEX);
 }
 
-export function selectAnswer(round: Round, slot: number): Round {
+/** One touch is the answer: there is no second step that confirms it. */
+export function chooseAnswer(round: Round, slot: number): Round {
   if (round.phase !== 'choosing' || round.removedSlots.includes(slot)) return round;
-  return { ...round, selectedSlot: slot };
-}
-
-export function lockAnswer(round: Round): Round {
-  if (round.phase !== 'choosing' || round.selectedSlot === null) return round;
-  return { ...round, phase: 'locked' };
+  return { ...round, chosenSlot: slot, phase: 'locked' };
 }
 
 /** With the balloon inflated a wrong answer is taken off the screen and the player chooses again. */
 export function revealAnswer(round: Round): Round {
-  if (round.phase !== 'locked' || round.selectedSlot === null) return round;
-  if (round.selectedSlot === rightSlot(round)) return { ...round, phase: 'right' };
+  if (round.phase !== 'locked' || round.chosenSlot === null) return round;
+  if (round.chosenSlot === rightSlot(round)) {
+    return { ...round, phase: 'right', rightAnswerCount: round.rightAnswerCount + 1 };
+  }
   if (!round.isBalloonInflated) return { ...round, phase: 'wrong' };
   return {
     ...round,
     phase: 'choosing',
     isBalloonInflated: false,
-    removedSlots: [...round.removedSlots, round.selectedSlot],
-    selectedSlot: null,
+    removedSlots: [...round.removedSlots, round.chosenSlot],
+    chosenSlot: null,
   };
 }
 
-export function isRoundWon(round: Round): boolean {
-  return round.phase === 'right' && round.stepIndex === LADDER.length - 1;
-}
-
-/** The steps that are the player's when the round is over: all of them after a win, the last safe one after a loss. */
-export function keptStepCount(round: Round): number {
-  return isRoundWon(round) ? LADDER.length : securedStepCount(round.stepIndex);
+export function isRoundOver(round: Round): boolean {
+  return (round.phase === 'right' || round.phase === 'wrong') && round.stepIndex === LADDER.length - 1;
 }
 
 export function nextStep(round: Round, random: RandomSource): Round {
-  if (round.phase !== 'right' || isRoundWon(round)) return round;
+  if ((round.phase !== 'right' && round.phase !== 'wrong') || isRoundOver(round)) return round;
   return {
     ...round,
     stepIndex: round.stepIndex + 1,
     answerIndexBySlot: shuffledAnswerIndexes(random),
-    selectedSlot: null,
+    chosenSlot: null,
     removedSlots: [],
     isBalloonInflated: false,
     phase: 'choosing',
@@ -125,10 +120,7 @@ export function useLifeline(round: Round, lifeline: Lifeline, random: RandomSour
         (slot) => slot !== rightSlot(round) && !round.removedSlots.includes(slot),
       );
       const newlyRemoved = shuffled(wrongSlotsOnScreen, random).slice(0, 2 - round.removedSlots.length);
-      const removedSlots = [...round.removedSlots, ...newlyRemoved];
-      const selectedSlot =
-        round.selectedSlot === null || removedSlots.includes(round.selectedSlot) ? null : round.selectedSlot;
-      return { ...round, usedLifelines, removedSlots, selectedSlot };
+      return { ...round, usedLifelines, removedSlots: [...round.removedSlots, ...newlyRemoved] };
     }
     case 'swap': {
       const questions = [...round.roundQuestions.questions];
@@ -138,7 +130,6 @@ export function useLifeline(round: Round, lifeline: Lifeline, random: RandomSour
         usedLifelines,
         roundQuestions: { ...round.roundQuestions, questions },
         answerIndexBySlot: shuffledAnswerIndexes(random),
-        selectedSlot: null,
         removedSlots: [],
       };
     }

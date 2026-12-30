@@ -1,10 +1,9 @@
-export type SoundName = 'select' | 'lock' | 'right' | 'wrong' | 'lifeline' | 'win';
+export type SoundName = 'lock'| 'right' | 'wrong' | 'lifeline' | 'win';
 
 type Note = { frequency: number; start: number; duration: number };
 
 // Our own short tunes, made in the browser so that the game ships no sound files. Times are in seconds.
 const NOTES_BY_SOUND: Record<SoundName, Note[]> = {
-  select: [{ frequency: 520, start: 0, duration: 0.09 }],
   lock: [
     { frequency: 300, start: 0, duration: 0.2 },
     { frequency: 340, start: 0.3, duration: 0.2 },
