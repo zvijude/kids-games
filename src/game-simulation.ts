@@ -22,6 +22,24 @@ export const BOMB_RADIUS_METERS = 0.38;
 export const BOMB_BLAST_RADIUS_METERS = 2.2;
 // A shorter stroke is an accidental tap, which must not start the run.
 export const MINIMUM_RELEASE_STROKE_METERS = 0.5;
+// Ink is unlimited for the player. This only stops an endless scribble: every quarter meter adds two shapes to the
+// physics, and thousands of them slow a phone down.
+export const MAXIMUM_STROKE_METERS = 150;
+
+// A run is calm while every pet and every boulder is slower than this.
+export const CALM_SPEED_METERS_PER_SECOND = 0.35;
+// A level with a saw blade or a lava dripper needs a longer calm: one full cycle seen without harm.
+export const EARLY_WIN_CALM_SECONDS = 3;
+export const OVERTIME_WIN_CALM_SECONDS = 0.5;
+export const MAXIMUM_OVERTIME_SECONDS = 6;
+// The run goes on after a pet is hurt, so the player sees it fall and sees a bomb that is about to explode go off.
+export const MINIMUM_LOSS_AFTERMATH_SECONDS = 1;
+export const MAXIMUM_LOSS_AFTERMATH_SECONDS = 4;
+export const LOSS_AFTERMATH_BOMB_FUSE_SECONDS = 3;
+// A run never ends sooner than this after a blast, so no explosion is cut in the middle.
+export const EXPLOSION_AFTERMATH_SECONDS = 0.5;
+// A thrown pet is slow for 0.18 seconds at the top of its flight, which must not count as rest.
+export const HURT_PET_REST_SECONDS = 0.25;
 
 const STEPS_PER_SECOND = 60;
 const FIXED_STEP_SECONDS = 1 / STEPS_PER_SECOND;
@@ -51,7 +69,6 @@ const BEE_DENSITY = 0.4;
 const BEE_FRICTION = 0.2;
 const BEE_AIM_JITTER_RADIANS = 0.8;
 const BEE_SPAWN_DISTANCE_FROM_HIVE_CENTER_METERS = 0.25;
-const STEPS_FROM_HURT_TO_LOSS = 1 * STEPS_PER_SECOND;
 const LAVA_DROP_DENSITY = 1;
 const LAVA_DROP_FRICTION = 0.2;
 const BOULDER_DENSITY = 3;
@@ -63,6 +80,10 @@ const BOMB_BLAST_IMPULSE = 8;
 const EXPLOSION_VISIBLE_STEPS = 0.4 * STEPS_PER_SECOND;
 const SAW_BLADE_FRICTION = 0.2;
 const SAW_BLADE_SPIN_RADIANS_PER_SECOND = 8;
+
+// With continuous collision every touch of a long scribble checks all of its shapes again, and one step can take
+// seconds. Without it nothing gets through the line: the fastest bee moves less in a step than its own radius.
+const LONGEST_STROKE_WITH_CONTINUOUS_COLLISION_METERS = 20;
 
 const BOUNDARY_WALL_THICKNESS_METERS = 2;
 
@@ -91,7 +112,7 @@ export type BombSnapshot = { x: number; y: number; angleRadians: number; seconds
 export type ExplosionSnapshot = { x: number; y: number; ageSeconds: number };
 export type SawBladeSnapshot = { x: number; y: number; radius: number; angleRadians: number };
 
-type Pet = { body: Body; hurtCause: HurtCause | null };
+type Pet = { body: Body; hurtCause: HurtCause | null; lastMovedAtStep: number };
 type Bee = { body: Body; targetPet: Pet; spawnedAtStep: number };
 type LooseBoxPiece = { body: Body; width: number; height: number };
 type RollingBoulder = { body: Body; radius: number };
@@ -125,6 +146,7 @@ export class GameSimulation {
   private completedSteps = 0;
   private unsteppedSeconds = 0;
   private firstHurtAtStep: number | null = null;
+  private lastDisturbedAtStep = 0;
 
   constructor(levelDefinition: LevelDefinition, randomSeed: number) {
     this.levelDefinition = levelDefinition;
@@ -203,7 +225,7 @@ export class GameSimulation {
         density: PET_DENSITY,
         friction: PET_FRICTION,
       });
-      return { body, hurtCause: null };
+      return { body, hurtCause: null, lastMovedAtStep: 0 };
     });
     this.polygonsThatBlockDrawing = [
       ...levelDefinition.terrainPolygons,
@@ -232,9 +254,16 @@ export class GameSimulation {
     return this.currentPhase;
   }
 
-  // Frozen from the moment a pet is hurt: from then on the level can only be lost.
+  // Frozen from the moment a pet is hurt: from then on the level can only be lost. Stays at 0 during overtime.
   get secondsRemaining(): number {
-    return (STEPS_TO_SURVIVE - (this.firstHurtAtStep ?? this.completedSteps)) / STEPS_PER_SECOND;
+    return Math.max(0, STEPS_TO_SURVIVE - (this.firstHurtAtStep ?? this.completedSteps)) / STEPS_PER_SECOND;
+  }
+
+  // The countdown is over and no pet is hurt, but something is still moving or about to happen.
+  get isOvertime(): boolean {
+    return (
+      this.currentPhase === 'running' && this.firstHurtAtStep === null && this.completedSteps >= STEPS_TO_SURVIVE
+    );
   }
 
   get inkUsedMeters(): number {
@@ -248,7 +277,7 @@ export class GameSimulation {
     const previousPoint = this.drawnPoints.at(-1);
     const addedMeters = previousPoint ? distanceBetweenPoints(previousPoint, point) : 0;
     if (previousPoint && addedMeters < MINIMUM_DRAWN_POINT_DISTANCE_METERS) return false;
-    if (this.drawnLengthMeters + addedMeters > this.levelDefinition.inkLimitMeters) return false;
+    if (this.drawnLengthMeters + addedMeters > MAXIMUM_STROKE_METERS) return false;
     if (this.isSegmentBlocked(previousPoint ?? point, point)) return false;
 
     this.drawnPoints.push({ x: point.x, y: point.y });
@@ -272,6 +301,7 @@ export class GameSimulation {
     if (this.drawnPoints.length >= 2) {
       this.drawnLineBody = this.createDrawnLineBody();
       this.bodiesThatStopBlast.add(this.drawnLineBody);
+      this.world.setContinuousPhysics(this.drawnLengthMeters <= LONGEST_STROKE_WITH_CONTINUOUS_COLLISION_METERS);
     } else {
       this.drawnPoints = [];
     }
@@ -374,13 +404,69 @@ export class GameSimulation {
 
     const fallenPets = this.pets.filter((pet) => isBelowWorld(pet.body));
     for (const fallenPet of fallenPets) this.hurtPet(fallenPet, 'fell');
-    if (fallenPets.length > 0) {
-      this.currentPhase = 'lost';
-    } else if (this.firstHurtAtStep !== null) {
-      if (this.completedSteps - this.firstHurtAtStep >= STEPS_FROM_HURT_TO_LOSS) this.currentPhase = 'lost';
-    } else if (this.completedSteps >= STEPS_TO_SURVIVE) {
+    this.recordMovement();
+
+    if (this.firstHurtAtStep !== null) {
+      if (this.isLossAftermathOver(this.firstHurtAtStep)) this.currentPhase = 'lost';
+    } else if (this.isDangerOver()) {
       this.currentPhase = 'won';
     }
+  }
+
+  private recordMovement(): void {
+    for (const pet of this.pets) {
+      if (!isMoving(pet.body)) continue;
+      pet.lastMovedAtStep = this.completedSteps;
+      this.lastDisturbedAtStep = this.completedSteps;
+    }
+    // A boulder that left the world falls forever and is no longer a danger.
+    if (this.rollingBoulders.some(({ body }) => !isBelowWorld(body) && isMoving(body))) {
+      this.lastDisturbedAtStep = this.completedSteps;
+    }
+  }
+
+  private isDangerOver(): boolean {
+    if (this.hasPendingEvent() || this.isExplosionUnderWay()) return false;
+    const calmSteps = this.completedSteps - this.lastDisturbedAtStep;
+    if (calmSteps >= stepsInSeconds(earlyWinCalmSeconds(this.levelDefinition))) return true;
+    const overtimeSteps = this.completedSteps - STEPS_TO_SURVIVE;
+    if (overtimeSteps < 0) return false;
+    return (
+      calmSteps >= stepsInSeconds(OVERTIME_WIN_CALM_SECONDS) || overtimeSteps >= stepsInSeconds(MAXIMUM_OVERTIME_SECONDS)
+    );
+  }
+
+  // An event of step N happens at the start of the step after N completed steps, so at N it is still pending.
+  private hasPendingEvent(): boolean {
+    const { beeHives, lavaDrippers } = this.levelDefinition;
+    return (
+      this.liveBombs.length > 0 ||
+      beeHives.some((beeHive) => stepsInSeconds(beeHive.releaseSeconds) >= this.completedSteps) ||
+      lavaDrippers.some((lavaDripper) => stepsInSeconds(lavaDripper.firstDropSeconds) >= this.completedSteps)
+    );
+  }
+
+  private isExplosionUnderWay(): boolean {
+    return this.explosions.some(
+      ({ explodedAtStep }) => this.completedSteps - explodedAtStep < stepsInSeconds(EXPLOSION_AFTERMATH_SECONDS),
+    );
+  }
+
+  private isLossAftermathOver(firstHurtAtStep: number): boolean {
+    const aftermathSteps = this.completedSteps - firstHurtAtStep;
+    if (aftermathSteps >= stepsInSeconds(MAXIMUM_LOSS_AFTERMATH_SECONDS)) return true;
+    if (aftermathSteps < stepsInSeconds(MINIMUM_LOSS_AFTERMATH_SECONDS)) return false;
+    const isBombAboutToExplode = this.liveBombs.some(
+      ({ fuseSeconds }) =>
+        stepsInSeconds(fuseSeconds) - this.completedSteps <= stepsInSeconds(LOSS_AFTERMATH_BOMB_FUSE_SECONDS),
+    );
+    const isHurtPetMoving = this.pets.some(
+      (pet) =>
+        pet.hurtCause !== null &&
+        !isBelowWorld(pet.body) &&
+        this.completedSteps - pet.lastMovedAtStep < stepsInSeconds(HURT_PET_REST_SECONDS),
+    );
+    return !isBombAboutToExplode && !this.isExplosionUnderWay() && !isHurtPetMoving;
   }
 
   private hurtPetIfTouchedByDeadlyBody(petBody: Body, deadlyBody: Body): void {
@@ -407,6 +493,8 @@ export class GameSimulation {
   private spawnDueLavaDrops(): void {
     for (const lavaDripper of this.levelDefinition.lavaDrippers) {
       const stepsSinceFirstDrop = this.completedSteps - stepsInSeconds(lavaDripper.firstDropSeconds);
+      // Otherwise a calm gathered before the first drop would win while that drop is still in the air.
+      if (stepsSinceFirstDrop === 0) this.lastDisturbedAtStep = this.completedSteps;
       if (stepsSinceFirstDrop >= 0 && stepsSinceFirstDrop % stepsInSeconds(lavaDripper.intervalSeconds) === 0) {
         this.spawnLavaDrop(lavaDripper);
       }
@@ -467,6 +555,7 @@ export class GameSimulation {
     this.liveBombs = this.liveBombs.filter((liveBomb) => liveBomb !== explodingBomb);
     this.world.destroyBody(explodingBomb.body);
     this.explosions.push({ ...blastCenter, explodedAtStep: this.completedSteps });
+    this.lastDisturbedAtStep = this.completedSteps;
 
     for (const pet of this.pets) {
       const petPosition = pet.body.getPosition();
@@ -561,6 +650,7 @@ export class GameSimulation {
   private spawnDueBees(): void {
     for (const beeHive of this.levelDefinition.beeHives) {
       const stepsSinceRelease = this.completedSteps - stepsInSeconds(beeHive.releaseSeconds);
+      if (stepsSinceRelease === 0) this.lastDisturbedAtStep = this.completedSteps;
       const stepsBetweenSpawns = (BEE_SPAWN_SECONDS * STEPS_PER_SECOND) / beeHive.beeCount;
       for (let beeIndex = 0; beeIndex < beeHive.beeCount; beeIndex += 1) {
         if (Math.floor(beeIndex * stepsBetweenSpawns) === stepsSinceRelease) this.spawnBee(beeHive);
@@ -639,6 +729,18 @@ function stepsInSeconds(seconds: number): number {
 
 function isBelowWorld(body: Body): boolean {
   return body.getPosition().y > WORLD_HEIGHT_METERS + 1;
+}
+
+function isMoving(body: Body): boolean {
+  return body.getLinearVelocity().length() >= CALM_SPEED_METERS_PER_SECOND;
+}
+
+function earlyWinCalmSeconds(levelDefinition: LevelDefinition): number {
+  return Math.max(
+    EARLY_WIN_CALM_SECONDS,
+    ...levelDefinition.sawBlades.map((sawBlade) => sawBlade.periodSeconds),
+    ...levelDefinition.lavaDrippers.map((lavaDripper) => lavaDripper.intervalSeconds + 1),
+  );
 }
 
 function doesPetOverlapLavaPool(petPosition: WorldPoint, lavaPool: LavaPool): boolean {

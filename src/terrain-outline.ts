@@ -1,4 +1,4 @@
-import type { TerrainPolygon, WorldPoint } from './level-definitions';
+import type { LavaPool, TerrainPolygon, WorldPoint } from './level-definitions';
 
 /** A piece of a straight edge; start is its left end. */
 export type OutlineSegment = { start: WorldPoint; end: WorldPoint };
@@ -29,7 +29,7 @@ export function toClockwisePolygon(terrainPolygon: TerrainPolygon): TerrainPolyg
   return doubledArea < 0 ? [...terrainPolygon].reverse() : terrainPolygon;
 }
 
-/** A piece too small to look like ground: it is drawn as a peg, without bricks and grass. */
+/** A piece too small to look like ground: it is drawn as a block of stone, without soil and grass. */
 export function isPeg(terrainPolygon: TerrainPolygon): boolean {
   const xs = terrainPolygon.map((vertex) => vertex.x);
   const ys = terrainPolygon.map((vertex) => vertex.y);
@@ -99,6 +99,47 @@ export function findTerrainBottomAbove(terrainPolygons: TerrainPolygon[], point:
   });
   const bottomHeightsAbove = bottomHeights.filter((bottomHeight) => bottomHeight <= point.y);
   return bottomHeightsAbove.length === 0 ? null : Math.max(...bottomHeightsAbove);
+}
+
+/** The nearest top of the terrain straight below the point and its slope, or null when there is only air below it. */
+export function findTerrainTopBelow(
+  terrainPolygons: TerrainPolygon[],
+  point: WorldPoint,
+): { y: number; angleRadians: number } | null {
+  let nearestTop: { y: number; angleRadians: number } | null = null;
+  for (const terrainPolygon of terrainPolygons) {
+    for (const { start, end } of polygonEdges(toClockwisePolygon(terrainPolygon)).filter(isTopEdge)) {
+      if (point.x < start.x || point.x > end.x) continue;
+      const topY = start.y + ((point.x - start.x) / (end.x - start.x)) * (end.y - start.y);
+      if (topY < point.y || (nearestTop !== null && nearestTop.y <= topY)) continue;
+      nearestTop = { y: topY, angleRadians: Math.atan2(end.y - start.y, end.x - start.x) };
+    }
+  }
+  return nearestTop;
+}
+
+/** The floor of a lava pool, where no grass grows. A pool may end exactly at its floor, or a hair above it. */
+export function isUnderLava({ start, end }: OutlineSegment, lavaPools: LavaPool[]): boolean {
+  const middleX = (start.x + end.x) / 2;
+  const middleY = (start.y + end.y) / 2;
+  return lavaPools.some(
+    ({ centerX, centerY, width, height }) =>
+      Math.abs(middleX - centerX) < width / 2 &&
+      middleY > centerY - height / 2 + JOIN_TOLERANCE_METERS &&
+      middleY < centerY + height / 2 + JOIN_TOLERANCE_METERS,
+  );
+}
+
+/** Points at equal distances along the outline, without the sides of the steps in it: no grass grows on a wall. */
+export function pointsAlongOutline(outline: WorldPoint[], spacingMeters: number): WorldPoint[] {
+  return outline.slice(1).flatMap((end, previousPointIndex) => {
+    const start = outline[previousPointIndex];
+    if (start === undefined || !isTopEdge({ start, end })) return [];
+    const spaceCount = Math.max(1, Math.round(Math.hypot(end.x - start.x, end.y - start.y) / spacingMeters));
+    return Array.from({ length: spaceCount }, (_unusedValue, spaceIndex) =>
+      pointAlongSegment({ start, end }, (spaceIndex + 0.5) / spaceCount),
+    );
+  });
 }
 
 function polygonEdges(polygon: TerrainPolygon): OutlineSegment[] {

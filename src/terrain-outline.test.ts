@@ -3,8 +3,11 @@ import type { TerrainPolygon, WorldPoint } from './level-definitions';
 import {
   findExposedTopSegments,
   findTerrainBottomAbove,
+  findTerrainTopBelow,
   isPeg,
+  isUnderLava,
   joinSegmentsIntoOutlines,
+  pointsAlongOutline,
   toClockwisePolygon,
 } from './terrain-outline';
 
@@ -142,5 +145,52 @@ describe('findTerrainBottomAbove', () => {
 
   it('returns null when there is only air above the point', () => {
     expect(findTerrainBottomAbove(ceilingAndGround, { x: 6, y: 6 })).toBeNull();
+  });
+});
+
+describe('findTerrainTopBelow', () => {
+  it('finds the nearest top below the point', () => {
+    const ledgeAndGround = [boxPolygon(0, 12, 9, 17), boxPolygon(2, 8, 4, 8.5)];
+    expect(findTerrainTopBelow(ledgeAndGround, { x: 3, y: 6 })).toEqual({ y: 8, angleRadians: 0 });
+    expect(findTerrainTopBelow(ledgeAndGround, { x: 3, y: 10 })).toEqual({ y: 12, angleRadians: 0 });
+  });
+
+  it('gives the slope under the point', () => {
+    const terrainTop = findTerrainTopBelow([RISING_SLOPE], { x: 5.5, y: 6 });
+    expect(terrainTop?.y).toBeCloseTo(11);
+    expect(terrainTop?.angleRadians).toBeCloseTo(Math.atan2(-2, 3));
+  });
+
+  it('returns null when there is only air below the point', () => {
+    expect(findTerrainTopBelow([boxPolygon(0, 12, 4, 17)], { x: 6, y: 6 })).toBeNull();
+  });
+});
+
+describe('isUnderLava', () => {
+  const lavaPool = { centerX: 4, centerY: 13, width: 2, height: 2 };
+
+  it('is the floor of the pool', () => {
+    expect(isUnderLava({ start: { x: 3, y: 14 }, end: { x: 5, y: 14 } }, [lavaPool])).toBe(true);
+  });
+
+  it('is not the ground beside the pool or at the height of its surface', () => {
+    expect(isUnderLava({ start: { x: 5, y: 12 }, end: { x: 9, y: 12 } }, [lavaPool])).toBe(false);
+    expect(isUnderLava({ start: { x: 3, y: 12 }, end: { x: 5, y: 12 } }, [lavaPool])).toBe(false);
+  });
+});
+
+describe('pointsAlongOutline', () => {
+  it('spreads the points evenly and skips the side of a step', () => {
+    const outlineWithStep = [
+      { x: 0, y: 12 },
+      { x: 1, y: 12 },
+      { x: 1, y: 11.6 },
+      { x: 1.5, y: 11.6 },
+    ];
+    expect(roundedCoordinates(pointsAlongOutline(outlineWithStep, 0.5))).toEqual([
+      [0.25, 12],
+      [0.75, 12],
+      [1.25, 11.6],
+    ]);
   });
 });

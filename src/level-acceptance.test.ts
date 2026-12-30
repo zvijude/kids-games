@@ -23,7 +23,7 @@ const LEVEL_WITH_TWO_PETS: LevelDefinition = {
   bombs: [],
   sawBlades: [],
   beeHives: [{ x: 4.5, y: 4, beeCount: 5, releaseSeconds: 0 }],
-  inkLimitMeters: 12,
+  starInkBudgetMeters: 12,
 };
 const LEVEL_WITH_ONE_PET: LevelDefinition = { ...LEVEL_WITH_TWO_PETS, petStarts: [{ x: 4.5, y: 11.4 }] };
 const LEVEL_WITHOUT_DANGER: LevelDefinition = { ...LEVEL_WITH_ONE_PET, beeHives: [] };
@@ -70,7 +70,7 @@ test('strokeWinRate is the share of won seeds and repeats exactly', () => {
 });
 
 describe('naiveStrokes', () => {
-  test('one pet gets no line and the five strokes', () => {
+  test('one pet gets no line and the seven strokes', () => {
     expect(naiveStrokes(LEVEL_WITH_ONE_PET).map(({ name }) => name)).toEqual([
       'no line',
       'tight arch over dog',
@@ -78,14 +78,31 @@ describe('naiveStrokes', () => {
       'flat roof over dog',
       'wall left of dog',
       'wall right of dog',
+      'heavy arch over dog',
+      'heavy dome over dog',
     ]);
   });
 
-  test('every pet gets its own five strokes', () => {
+  test('every pet gets its own seven strokes', () => {
     const names = naiveStrokes(LEVEL_WITH_TWO_PETS).map(({ name }) => name);
-    expect(names).toHaveLength(11);
+    expect(names).toHaveLength(15);
     expect(names).toContain('tight arch over dog 1');
-    expect(names).toContain('wall right of dog 2');
+    expect(names).toContain('heavy arch over dog 1');
+    expect(names).toContain('heavy dome over dog 2');
+  });
+
+  test('a heavy arch is the tight arch traced 6 times there and back', () => {
+    const strokes = naiveStrokes(LEVEL_WITH_ONE_PET);
+    const strokeLengthMeters = (name: string): number => {
+      const stroke = strokes.find((naiveStroke) => naiveStroke.name === name)?.stroke ?? [];
+      return stroke
+        .slice(1)
+        .reduce((length, point, index) => {
+          const previousPoint = stroke[index] ?? point;
+          return length + Math.hypot(point.x - previousPoint.x, point.y - previousPoint.y);
+        }, 0);
+    };
+    expect(strokeLengthMeters('heavy arch over dog')).toBeCloseTo(12 * strokeLengthMeters('tight arch over dog'), 5);
   });
 
   test('the strokes have the described size around the pet and dense points', () => {
@@ -95,6 +112,8 @@ describe('naiveStrokes', () => {
       { name: 'flat roof over dog', left: -1.2, right: 1.2, top: -1, bottom: -1 },
       { name: 'wall left of dog', left: -0.9, right: -0.9, top: -1.2, bottom: 0.6 },
       { name: 'wall right of dog', left: 0.9, right: 0.9, top: -1.2, bottom: 0.6 },
+      { name: 'heavy arch over dog', left: -1, right: 1, top: -1, bottom: 1.2 },
+      { name: 'heavy dome over dog', left: -1.5, right: 1.5, top: -1.5, bottom: 1.2 },
     ];
     const strokes = naiveStrokes(LEVEL_WITH_ONE_PET);
     for (const { name, left, right, top, bottom } of expectedBounds) {

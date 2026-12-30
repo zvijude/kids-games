@@ -4,7 +4,8 @@ import {
   isLevelUnlocked,
   levelIndexToOpen,
   lossBannerText,
-  nextLevelIndexAfterWin,
+  stopwatchText,
+  winCardOffer,
   winCardSide,
 } from './level-flow';
 
@@ -82,13 +83,27 @@ describe('winCardSide', () => {
   });
 });
 
-describe('nextLevelIndexAfterWin', () => {
-  it('moves to the following level', () => {
-    expect(nextLevelIndexAfterWin(0, 3)).toBe(1);
-    expect(nextLevelIndexAfterWin(1, 3)).toBe(2);
+describe('winCardOffer', () => {
+  it('offers the following level, and moves to it by itself 3 seconds after the win', () => {
+    expect(winCardOffer(1, 3)).toEqual({
+      action: 'openNextLevel',
+      nextLevelIndex: 2,
+      automaticAfterMilliseconds: 3000,
+    });
   });
 
-  it('returns null after the last level', () => {
-    expect(nextLevelIndexAfterWin(2, 3)).toBeNull();
+  it('offers only the level list after the last level, with no automatic move', () => {
+    expect(winCardOffer(2, 3)).toEqual({ action: 'openLevelList' });
+  });
+});
+
+describe('stopwatchText', () => {
+  it('shows whole seconds, and 0 only when the time is over', () => {
+    expect(stopwatchText(10, false)).toBe('⏱ 10');
+    expect(stopwatchText(0.1, false)).toBe('⏱ 1');
+  });
+
+  it('shows no number in overtime', () => {
+    expect(stopwatchText(0, true)).toBe('⏱');
   });
 });

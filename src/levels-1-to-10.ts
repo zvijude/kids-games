@@ -21,7 +21,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [{ x: 7.2, y: 5.6, beeCount: 6, releaseSeconds: 0.3 }],
-    inkLimitMeters: 9.2,
+    starInkBudgetMeters: 9.2,
   },
   // 2: the dog stands beside a step. Solution: one plank leaning from the step to the small block that holds its foot.
   {
@@ -54,51 +54,88 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [{ x: 6.8, y: 5.4, beeCount: 5, releaseSeconds: 0.3 }],
-    inkLimitMeters: 7.2,
+    starInkBudgetMeters: 7.2,
   },
-  // 3: the dog rolls down to a gap over spikes, and the bees live under it. Solution: cork the gap; the dog's weight holds the cork.
+  // 3: the dog rolls down to a gap over a lava lake, which burns it inside a cage too. Solution: a bridge over the gap, on which it rolls to the wall.
   {
     petStarts: [{ x: 1.7, y: 7.56 }],
-    // No floor under the gap: on a floor, a dog inside a closed loop would lie safely on the spikes.
     terrainPolygons: [
       [
         { x: 0, y: 7.6 },
-        { x: 3.9, y: 9 },
-        { x: 3.9, y: 9.6 },
+        { x: 3.6, y: 8.9 },
+        { x: 3.6, y: 9.6 },
         { x: 0, y: 9.6 },
       ],
       [
-        { x: 5.9, y: 9 },
-        { x: 9, y: 8 },
-        { x: 9, y: 9.6 },
-        { x: 5.9, y: 9.6 },
+        { x: 6, y: 9.4 },
+        { x: 6.7, y: 9.4 },
+        { x: 6.7, y: 10.6 },
+        { x: 6, y: 10.6 },
+      ],
+      // The nook before the wall: here the dog comes to rest at once, and the level ends without a wait.
+      [
+        { x: 6.7, y: 9.9 },
+        { x: 8, y: 9.9 },
+        { x: 8, y: 10.6 },
+        { x: 6.7, y: 10.6 },
       ],
       [
-        { x: 4.2, y: 13.2 },
-        { x: 5.7, y: 13.2 },
-        { x: 5.7, y: 13.8 },
-        { x: 4.2, y: 13.8 },
+        { x: 8, y: 7.8 },
+        { x: 9, y: 7.8 },
+        { x: 9, y: 10.6 },
+        { x: 8, y: 10.6 },
+      ],
+      [
+        { x: 0, y: 14.6 },
+        { x: 9, y: 14.6 },
+        { x: 9, y: 17 },
+        { x: 0, y: 17 },
       ],
     ],
-    spikeStrips: [{ centerX: 4.95, centerY: 13, width: 1.5, height: 0.4, angleRadians: 0 }],
+    spikeStrips: [],
     looseBoxes: [],
-    lavaPools: [],
+    lavaPools: [{ centerX: 4.5, centerY: 13.6, width: 9, height: 2 }],
     lavaDrippers: [],
     boulders: [],
     bombs: [],
     sawBlades: [],
-    beeHives: [{ x: 1.4, y: 11.6, beeCount: 4, releaseSeconds: 2.5 }],
-    inkLimitMeters: 7.6,
+    beeHives: [],
+    starInkBudgetMeters: 9,
   },
-  // 4: lava drips into a slot in a hillside, where a straight roof slides away downhill. Solution: a roof with a leg hooked into the slot.
+  // 4: the dog rolls out of a tunnel into a pit under dripping lava, and a loose roof slides away downhill. Solution: a roof with a leg hooked into the crack above the pit.
   {
-    petStarts: [{ x: 4.2, y: 11.4 }],
+    petStarts: [{ x: 1.65, y: 10.6 }],
+    // The tunnel is too tight to draw in: a cap drawn on the dog itself would win.
     terrainPolygons: [
       [
         { x: 0, y: 6.9 },
+        { x: 1.8, y: 7.8 },
+        { x: 1.8, y: 9.875 },
+        { x: 0, y: 9.245 },
+      ],
+      [
+        { x: 1.8, y: 9.3 },
+        { x: 2.8, y: 9.3 },
+        { x: 2.8, y: 10.225 },
+        { x: 1.8, y: 9.875 },
+      ],
+      [
+        { x: 2.8, y: 8.3 },
         { x: 3.4, y: 8.6 },
-        { x: 3.4, y: 17 },
+        { x: 3.4, y: 10.435 },
+        { x: 2.8, y: 10.225 },
+      ],
+      [
+        { x: 0, y: 9.245 },
+        { x: 0.9, y: 9.56 },
+        { x: 0.9, y: 17 },
         { x: 0, y: 17 },
+      ],
+      [
+        { x: 0.9, y: 11 },
+        { x: 3.4, y: 11.875 },
+        { x: 3.4, y: 17 },
+        { x: 0.9, y: 17 },
       ],
       [
         { x: 5, y: 9.4 },
@@ -106,9 +143,10 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
         { x: 9, y: 17 },
         { x: 5, y: 17 },
       ],
+      // Lower than the tunnel: on one level, a line lying in the pit keeps the dog inside the tunnel.
       [
-        { x: 3.4, y: 12 },
-        { x: 5, y: 12 },
+        { x: 3.4, y: 13.1 },
+        { x: 5, y: 13.1 },
         { x: 5, y: 17 },
         { x: 3.4, y: 17 },
       ],
@@ -124,7 +162,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [],
-    inkLimitMeters: 7.8,
+    starInkBudgetMeters: 11.4,
   },
   // 5: a boulder rolls at the dog and shoves any loose line. Solution: a post planted in the narrow slot of the slope.
   {
@@ -132,8 +170,8 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     terrainPolygons: [
       [
         { x: 0, y: 7 },
-        { x: 2.9, y: 8.74 },
-        { x: 2.9, y: 17 },
+        { x: 2.8, y: 8.68 },
+        { x: 2.8, y: 17 },
         { x: 0, y: 17 },
       ],
       [
@@ -149,10 +187,10 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
         { x: 5, y: 17 },
       ],
       [
-        { x: 2.9, y: 10.3 },
+        { x: 2.8, y: 10.3 },
         { x: 3.6, y: 10.3 },
         { x: 3.6, y: 17 },
-        { x: 2.9, y: 17 },
+        { x: 2.8, y: 17 },
       ],
       [
         { x: 6.6, y: 13 },
@@ -160,12 +198,13 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
         { x: 9, y: 17 },
         { x: 6.6, y: 17 },
       ],
-      // The slab over the dog leaves no room for an awning on which the boulder would roll over it.
+      // The rock over the dog leaves no room for an awning on which the boulder would roll over it. It is this tall so that
+      // a pile of line cannot lie on it and hang down in the boulder's way.
       [
-        { x: 5.1, y: 8.05 },
-        { x: 6.6, y: 8.05 },
+        { x: 4.9, y: 5.4 },
+        { x: 6.6, y: 5.4 },
         { x: 6.6, y: 8.55 },
-        { x: 5.1, y: 8.55 },
+        { x: 4.9, y: 8.55 },
       ],
     ],
     spikeStrips: [],
@@ -176,7 +215,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [],
-    inkLimitMeters: 5.6,
+    starInkBudgetMeters: 5.6,
   },
   // 6: bees push every shelter off the island into the lava. Solution: a tall tent hung over the floating rock, which holds it in place.
   {
@@ -219,11 +258,11 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
       { x: 7.9, y: 5.8, beeCount: 3, releaseSeconds: 0.5 },
       { x: 0.9, y: 5.8, beeCount: 3, releaseSeconds: 0.5 },
     ],
-    inkLimitMeters: 14.8,
+    starInkBudgetMeters: 14.8,
   },
-  // 7: a bomb rolls down and falls into the dog's shaft. Solution: a bridge over the shaft, so the bomb rolls on and blows up the bees.
+  // 7: a bomb rolls down and falls into the shaft of the dog's cave, where the blast throws the dog into lava. Solution: a bridge over the shaft, so the bomb rolls on and blows up the bees.
   {
-    petStarts: [{ x: 4.2, y: 12.4 }],
+    petStarts: [{ x: 5.65, y: 12.4 }],
     terrainPolygons: [
       [
         { x: 0, y: 7.6 },
@@ -232,34 +271,47 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
         { x: 0, y: 17 },
       ],
       [
-        { x: 5, y: 9.3 },
-        { x: 6.6, y: 9.9 },
-        { x: 6.6, y: 17 },
-        { x: 5, y: 17 },
+        { x: 4.5, y: 9.2 },
+        { x: 6.2, y: 9.8 },
+        { x: 6.2, y: 11.55 },
+        { x: 4.5, y: 11.55 },
       ],
       [
-        { x: 6.6, y: 9.9 },
-        { x: 9, y: 9.1 },
-        { x: 9, y: 17 },
-        { x: 6.6, y: 17 },
+        { x: 6.2, y: 9.8 },
+        { x: 9, y: 8.9 },
+        { x: 9, y: 11.55 },
+        { x: 6.2, y: 11.55 },
       ],
+      [
+        { x: 8, y: 11.55 },
+        { x: 9, y: 11.55 },
+        { x: 9, y: 17 },
+        { x: 8, y: 17 },
+      ],
+      // The dog stands at the end of this floor: a line that shields it from the blast still pushes it over the edge.
       [
         { x: 3.4, y: 13 },
-        { x: 5, y: 13 },
-        { x: 5, y: 17 },
+        { x: 6.4, y: 13 },
+        { x: 6.4, y: 17 },
         { x: 3.4, y: 17 },
+      ],
+      [
+        { x: 6.4, y: 15 },
+        { x: 8, y: 15 },
+        { x: 8, y: 17 },
+        { x: 6.4, y: 17 },
       ],
     ],
     spikeStrips: [],
     looseBoxes: [],
-    lavaPools: [],
+    lavaPools: [{ centerX: 7.2, centerY: 14.1, width: 1.6, height: 1.8 }],
     lavaDrippers: [],
     boulders: [],
     // The bees are all out 0.1 seconds before the blast: a later release leaves some of them alive.
     bombs: [{ x: 0.9, y: 7.55, fuseSeconds: 4 }],
     sawBlades: [],
-    beeHives: [{ x: 7.8, y: 7.6, beeCount: 5, releaseSeconds: 2.9 }],
-    inkLimitMeters: 6.8,
+    beeHives: [{ x: 7.6, y: 7.3, beeCount: 5, releaseSeconds: 2.9 }],
+    starInkBudgetMeters: 6.4,
   },
   // 8: a saw chases the rolling dog into a dead end below a ledge. Solution: a ramp that lets the dog roll up onto the ledge.
   {
@@ -305,7 +357,7 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [{ fromX: 0.6, fromY: 4.6, toX: 5.6, toY: 9.45, radius: 0.5, periodSeconds: 9 }],
     beeHives: [],
-    inkLimitMeters: 6,
+    starInkBudgetMeters: 6,
   },
   // 9: a cave with the hive in the next chamber, and a drip and lava where the bees push a shelter. Solution: a curtain on the bees' side of the doorway, which they push shut.
   {
@@ -359,13 +411,13 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     sawBlades: [],
     // Not above the shelf: bees that dive onto the shelf pack behind the curtain's hook and pry it off.
     beeHives: [{ x: 8.1, y: 9.2, beeCount: 6, releaseSeconds: 0.6 }],
-    inkLimitMeters: 7.4,
+    starInkBudgetMeters: 7.4,
   },
   // 10: lava drips on one dog in a slot, a boulder rolls at the other. Solution: a post in the slot stops the boulder on top of it, and the boulder becomes the roof.
   {
     petStarts: [
-      { x: 3.25, y: 11 },
-      { x: 7.15, y: 9.15 },
+      { x: 3.25, y: 11.4 },
+      { x: 7.15, y: 10.45 },
     ],
     terrainPolygons: [
       [
@@ -374,34 +426,35 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
         { x: 2.55, y: 17 },
         { x: 0, y: 17 },
       ],
+      // This steep, or a wide roof over the second dog stays up and stops the boulder on top of the slot.
       [
         { x: 3.95, y: 8.83 },
-        { x: 6, y: 9.75 },
-        { x: 6, y: 17 },
+        { x: 6.1, y: 11.05 },
+        { x: 6.1, y: 17 },
         { x: 3.95, y: 17 },
       ],
       [
-        { x: 2.55, y: 11.6 },
-        { x: 3.95, y: 11.6 },
+        { x: 2.55, y: 12 },
+        { x: 3.95, y: 12 },
         { x: 3.95, y: 17 },
         { x: 2.55, y: 17 },
       ],
       [
-        { x: 6, y: 9.75 },
-        { x: 7.85, y: 9.75 },
+        { x: 6.1, y: 11.05 },
+        { x: 7.85, y: 11.05 },
         { x: 7.85, y: 17 },
-        { x: 6, y: 17 },
+        { x: 6.1, y: 17 },
       ],
       [
-        { x: 7.85, y: 13.4 },
-        { x: 9, y: 13.4 },
+        { x: 7.85, y: 13.6 },
+        { x: 9, y: 13.6 },
         { x: 9, y: 17 },
         { x: 7.85, y: 17 },
       ],
     ],
     spikeStrips: [],
     looseBoxes: [],
-    lavaPools: [{ centerX: 8.425, centerY: 12.2, width: 1.15, height: 2.4 }],
+    lavaPools: [{ centerX: 8.425, centerY: 12.6, width: 1.15, height: 2 }],
     // The first drop lands after the boulder has reached the slot, so the boulder is in time to cover it.
     lavaDrippers: [
       { x: 2.8, y: 3.6, firstDropSeconds: 2, intervalSeconds: 1.2 },
@@ -412,6 +465,6 @@ export const LEVELS_1_TO_10: LevelDefinition[] = [
     bombs: [],
     sawBlades: [],
     beeHives: [],
-    inkLimitMeters: 6.6,
+    starInkBudgetMeters: 7.6,
   },
 ];

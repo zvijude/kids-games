@@ -11,6 +11,7 @@ const LOSS_BANNER_TEXT_BY_HURT_CAUSE: Record<HurtCause, string> = {
   fell: 'הכלב נפל!',
 };
 const LOWER_SCREEN_PART_FRACTION = 0.45;
+const AUTOMATIC_NEXT_LEVEL_MILLISECONDS = 3000;
 
 /** The first level not completed yet, or the last level when all are completed. */
 export function levelIndexToOpen(savedProgress: SavedProgress, levelCount: number): number {
@@ -36,7 +37,19 @@ export function winCardSide(petScreenHeights: number[], screenHeight: number): '
   return petScreenHeights.some((petScreenHeight) => petScreenHeight > lowerPartTop) ? 'top' : 'bottom';
 }
 
-/** null means the level that was won is the last one. */
-export function nextLevelIndexAfterWin(levelIndex: number, levelCount: number): number | null {
-  return levelIndex + 1 < levelCount ? levelIndex + 1 : null;
+/** The one button of the win card, and the time after the win at which the game does by itself what the button does. */
+export type WinCardOffer =
+  | { action: 'openNextLevel'; nextLevelIndex: number; automaticAfterMilliseconds: number }
+  | { action: 'openLevelList' };
+
+/** After the last level there is nothing to move on to, so the game waits for the player. */
+export function winCardOffer(wonLevelIndex: number, levelCount: number): WinCardOffer {
+  const nextLevelIndex = wonLevelIndex + 1;
+  if (nextLevelIndex >= levelCount) return { action: 'openLevelList' };
+  return { action: 'openNextLevel', nextLevelIndex, automaticAfterMilliseconds: AUTOMATIC_NEXT_LEVEL_MILLISECONDS };
+}
+
+/** In overtime there is no known end to count down to. */
+export function stopwatchText(secondsRemaining: number, isOvertime: boolean): string {
+  return isOvertime ? '⏱' : `⏱ ${Math.ceil(secondsRemaining)}`;
 }

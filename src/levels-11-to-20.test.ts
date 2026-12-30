@@ -37,7 +37,7 @@ const LEVEL_SOLUTIONS: LevelSolution[] = [
   // 14: a bridge over the dip.
   {
     solutionStroke: [
-      { x: 3.7, y: 10.4 }, { x: 4.19, y: 10.43 }, { x: 4.68, y: 10.46 }, { x: 5.16, y: 10.49 }, { x: 5.65, y: 10.52 },
+      { x: 3.6, y: 10.25 }, { x: 4.11, y: 10.29 }, { x: 4.63, y: 10.32 }, { x: 5.14, y: 10.36 }, { x: 5.65, y: 10.4 },
     ],
     isTutorial: false,
   },
@@ -94,8 +94,8 @@ const LEVEL_SOLUTIONS: LevelSolution[] = [
   // 20: a floor over both holes.
   {
     solutionStroke: [
-      { x: 2.55, y: 5.1 }, { x: 3.06, y: 5.12 }, { x: 3.57, y: 5.13 }, { x: 4.08, y: 5.15 }, { x: 4.59, y: 5.17 },
-      { x: 5.11, y: 5.18 }, { x: 5.62, y: 5.2 }, { x: 6.13, y: 5.22 }, { x: 6.64, y: 5.23 }, { x: 7.15, y: 5.25 },
+      { x: 2.55, y: 5.1 }, { x: 3.06, y: 5.17 }, { x: 3.57, y: 5.23 }, { x: 4.08, y: 5.3 }, { x: 4.59, y: 5.37 },
+      { x: 5.11, y: 5.43 }, { x: 5.62, y: 5.5 }, { x: 6.13, y: 5.57 }, { x: 6.64, y: 5.63 }, { x: 7.15, y: 5.7 },
     ],
     isTutorial: false,
   },

@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import {
   BOMB_BLAST_RADIUS_METERS,
+  EARLY_WIN_CALM_SECONDS,
+  EXPLOSION_AFTERMATH_SECONDS,
   GameSimulation,
+  MAXIMUM_LOSS_AFTERMATH_SECONDS,
+  MAXIMUM_OVERTIME_SECONDS,
+  MAXIMUM_STROKE_METERS,
+  MINIMUM_LOSS_AFTERMATH_SECONDS,
   MINIMUM_RELEASE_STROKE_METERS,
   SURVIVE_SECONDS,
   type GamePhase,
@@ -28,7 +34,7 @@ const EMPTY_LEVEL: LevelDefinition = {
   bombs: [],
   sawBlades: [],
   beeHives: [],
-  inkLimitMeters: 20,
+  starInkBudgetMeters: 20,
 };
 const FLAT_LEVEL: LevelDefinition = { ...EMPTY_LEVEL, terrainPolygons: [FLAT_GROUND] };
 
@@ -53,7 +59,7 @@ function hurtCauses(gameSimulation: GameSimulation): (HurtCause | null)[] {
 type RunResult = { phase: GamePhase; secondsToFirstHurt: number | null; secondsToEnd: number };
 
 function runToEnd(gameSimulation: GameSimulation): RunResult {
-  const mostSteps = (SURVIVE_SECONDS + 2) * 60;
+  const mostSteps = (SURVIVE_SECONDS + MAXIMUM_OVERTIME_SECONDS + MAXIMUM_LOSS_AFTERMATH_SECONDS + 1) * 60;
   let firstHurtStep: number | null = null;
   let stepCount = 0;
   while (stepCount < mostSteps && gameSimulation.phase === 'running') {
@@ -166,20 +172,18 @@ describe('drawing', () => {
     expect(gameSimulation.tryAddDrawnPoint({ x: 2.3, y: 8 })).toBe(true);
   });
 
-  test.each([
-    { inkLimitMeters: 4, rejectedX: 5.5, acceptedX: 4.5 },
-    { inkLimitMeters: 7, rejectedX: 8.5, acceptedX: 7.5 },
-  ])(
-    'with $inkLimitMeters m of ink, a point beyond the limit is rejected and a nearer one is still accepted',
-    ({ inkLimitMeters, rejectedX, acceptedX }) => {
-      const gameSimulation = new GameSimulation({ ...levelDefinition, inkLimitMeters }, 1);
-      expect(gameSimulation.tryAddDrawnPoint({ x: 1, y: 7.5 })).toBe(true);
-      expect(gameSimulation.tryAddDrawnPoint({ x: rejectedX, y: 7.5 })).toBe(false);
-      expect(gameSimulation.inkUsedMeters).toBe(0);
-      expect(gameSimulation.tryAddDrawnPoint({ x: acceptedX, y: 7.5 })).toBe(true);
-      expect(gameSimulation.inkUsedMeters).toBe(inkLimitMeters - 0.5);
-    },
-  );
+  test('a stroke may be longer than the star budget, up to the technical maximum', () => {
+    const gameSimulation = new GameSimulation({ ...FLAT_LEVEL, starInkBudgetMeters: 4 }, 1);
+    expect(gameSimulation.tryAddDrawnPoint({ x: 0.5, y: 8 })).toBe(true);
+    // 18 crossings of 8 m, then 6 m are left.
+    for (let crossingIndex = 0; crossingIndex < 18; crossingIndex += 1) {
+      expect(gameSimulation.tryAddDrawnPoint({ x: crossingIndex % 2 === 0 ? 8.5 : 0.5, y: 8 })).toBe(true);
+    }
+    expect(gameSimulation.tryAddDrawnPoint({ x: 7, y: 8 })).toBe(false);
+    expect(gameSimulation.inkUsedMeters).toBe(144);
+    expect(gameSimulation.tryAddDrawnPoint({ x: 6.5, y: 8 })).toBe(true);
+    expect(gameSimulation.inkUsedMeters).toBe(MAXIMUM_STROKE_METERS);
+  });
 
   test('a stroke can be released only while drawing and from the minimum length', () => {
     const gameSimulation = new GameSimulation(levelDefinition, 1);
@@ -195,7 +199,7 @@ describe('drawing', () => {
   });
 
   test('cancelling clears the stroke and its ink, and a new stroke can start anywhere', () => {
-    const gameSimulation = new GameSimulation({ ...levelDefinition, inkLimitMeters: 2 }, 1);
+    const gameSimulation = new GameSimulation(levelDefinition, 1);
     gameSimulation.tryAddDrawnPoint({ x: 2, y: 8 });
     gameSimulation.tryAddDrawnPoint({ x: 3.5, y: 8 });
     gameSimulation.cancelDrawing();
@@ -227,15 +231,174 @@ describe('drawing', () => {
   );
 });
 
+// A blade that goes up and down between two walls and carries whatever lies on it, so that it never comes to rest.
+const LIFT_LEVEL: LevelDefinition = {
+  ...EMPTY_LEVEL,
+  terrainPolygons: [
+    [{ x: 2, y: 2 }, { x: 3.7, y: 2 }, { x: 3.7, y: 12 }, { x: 2, y: 12 }],
+    [{ x: 5.3, y: 2 }, { x: 7, y: 2 }, { x: 7, y: 12 }, { x: 5.3, y: 12 }],
+  ],
+  sawBlades: [{ fromX: 4.5, fromY: 10, toX: 4.5, toY: 7, radius: 0.6, periodSeconds: 6 }],
+};
+
+describe('winning', () => {
+  const petOnFlatGround = { x: 4.5, y: 11.4 };
+
+  test('a calm level is won early, with time left on the countdown', () => {
+    const gameSimulation = startRun({ ...FLAT_LEVEL, petStarts: [petOnFlatGround] }, 1, []);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('won');
+    expect(runResult.secondsToEnd).toBeCloseTo(EARLY_WIN_CALM_SECONDS, 5);
+    expect(gameSimulation.secondsRemaining).toBeCloseTo(SURVIVE_SECONDS - EARLY_WIN_CALM_SECONDS, 5);
+  });
+
+  test('a calm level is won early while its bees are still alive', () => {
+    // The pet sits in a closed room.
+    const levelDefinition: LevelDefinition = {
+      ...FLAT_LEVEL,
+      petStarts: [petOnFlatGround],
+      terrainPolygons: [
+        FLAT_GROUND,
+        [{ x: 3, y: 10 }, { x: 6, y: 10 }, { x: 6, y: 10.4 }, { x: 3, y: 10.4 }],
+        [{ x: 3, y: 10.4 }, { x: 3.5, y: 10.4 }, { x: 3.5, y: 12 }, { x: 3, y: 12 }],
+        [{ x: 5.5, y: 10.4 }, { x: 6, y: 10.4 }, { x: 6, y: 12 }, { x: 5.5, y: 12 }],
+      ],
+      beeHives: [{ x: 4.5, y: 5, beeCount: 5, releaseSeconds: 0 }],
+    };
+    const gameSimulation = startRun(levelDefinition, 1, []);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('won');
+    expect(runResult.secondsToEnd).toBeCloseTo(EARLY_WIN_CALM_SECONDS, 5);
+    expect(gameSimulation.beeSnapshots()).toHaveLength(5);
+  });
+
+  test.each([
+    { event: 'a hive is released', hazard: { beeHives: [{ x: 1, y: 2, beeCount: 1, releaseSeconds: 5 }] } },
+    { event: 'a bomb explodes', hazard: { bombs: [{ x: 1, y: 11.62, fuseSeconds: 5 }] } },
+    { event: 'the first drop falls', hazard: { lavaDrippers: [{ x: 1, y: 2, firstDropSeconds: 5, intervalSeconds: 1 }] } },
+  ])('the calm is counted only from the moment $event', ({ hazard }) => {
+    const gameSimulation = startRun({ ...FLAT_LEVEL, ...hazard }, 1, []);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('won');
+    expect(runResult.secondsToEnd).toBeCloseTo(5 + EARLY_WIN_CALM_SECONDS, 5);
+  });
+
+  test.each([
+    {
+      hazardName: 'a saw blade',
+      hazard: { sawBlades: [{ fromX: 1, fromY: 3, toX: 3, toY: 3, radius: 0.4, periodSeconds: 5 }] },
+      expectedSeconds: 5,
+    },
+    {
+      hazardName: 'a lava dripper',
+      hazard: { lavaDrippers: [{ x: 1, y: 8, firstDropSeconds: 0, intervalSeconds: 4 }] },
+      expectedSeconds: 5,
+    },
+  ])('with $hazardName the calm must last a full cycle', ({ hazard, expectedSeconds }) => {
+    const gameSimulation = startRun({ ...FLAT_LEVEL, ...hazard, petStarts: [petOnFlatGround] }, 1, []);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('won');
+    expect(runResult.secondsToEnd).toBeCloseTo(expectedSeconds, 5);
+  });
+
+  test('a pet that still rolls when the countdown ends is watched in overtime until it slows down', () => {
+    // It rolls from side to side in a shallow valley, and at 10 seconds it is on its way back.
+    const levelDefinition: LevelDefinition = {
+      ...EMPTY_LEVEL,
+      petStarts: [{ x: 2.56, y: 11.2 }],
+      terrainPolygons: [
+        [{ x: 0, y: 11.55 }, { x: 4.5, y: 12 }, { x: 4.5, y: 17 }, { x: 0, y: 17 }],
+        [{ x: 4.5, y: 12 }, { x: 9, y: 11.55 }, { x: 9, y: 17 }, { x: 4.5, y: 17 }],
+      ],
+    };
+    const gameSimulation = startRun(levelDefinition, 1, []);
+    runSteps(gameSimulation, SURVIVE_SECONDS * 60 - 1);
+    expect(gameSimulation.isOvertime).toBe(false);
+    runSteps(gameSimulation, 1);
+    expect(gameSimulation.phase).toBe('running');
+    expect(gameSimulation.isOvertime).toBe(true);
+    runSteps(gameSimulation, 30);
+    expect(gameSimulation.secondsRemaining).toBe(0);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('won');
+    expect(runResult.secondsToEnd).toBeLessThan(MAXIMUM_OVERTIME_SECONDS - 0.5);
+    expect(gameSimulation.isOvertime).toBe(false);
+  });
+
+  test('overtime ends at its maximum even when a boulder never rests', () => {
+    const gameSimulation = startRun({ ...LIFT_LEVEL, boulders: [{ x: 4.5, y: 8.7, radius: 0.7 }] }, 1, []);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('won');
+    expect(runResult.secondsToEnd).toBeCloseTo(SURVIVE_SECONDS + MAXIMUM_OVERTIME_SECONDS, 5);
+  });
+
+  test('a bomb that explodes after the countdown is waited for, with its explosion', () => {
+    const gameSimulation = startRun({ ...FLAT_LEVEL, bombs: [{ x: 1, y: 11.62, fuseSeconds: 12 }] }, 1, []);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('won');
+    expect(runResult.secondsToEnd).toBeCloseTo(12 + EXPLOSION_AFTERMATH_SECONDS, 5);
+    expect(gameSimulation.explosionSnapshots()).toEqual([]);
+  });
+});
+
 describe('hurt and loss', () => {
   const spikesUnderPet = { centerX: 2, centerY: 11.75, width: 1.5, height: 0.5, angleRadians: 0 };
 
-  test('a pet that is not hurt for the whole time wins', () => {
-    const gameSimulation = startRun({ ...FLAT_LEVEL, petStarts: [{ x: 4.5, y: 11.4 }] }, 1, []);
+  test('after a pet is hurt, a bomb with a short fuse still explodes and its explosion ends', () => {
+    const gameSimulation = startRun(
+      {
+        ...FLAT_LEVEL,
+        petStarts: [{ x: 2, y: 10.9 }],
+        spikeStrips: [spikesUnderPet],
+        bombs: [{ x: 7, y: 11.62, fuseSeconds: 2.5 }],
+      },
+      1,
+      [],
+    );
     const runResult = runToEnd(gameSimulation);
-    expect(runResult.phase).toBe('won');
-    expect(runResult.secondsToEnd).toBeCloseTo(SURVIVE_SECONDS, 5);
-    expect(gameSimulation.secondsRemaining).toBe(0);
+    expect(runResult.phase).toBe('lost');
+    expect(runResult.secondsToFirstHurt).toBeLessThan(1);
+    expect(runResult.secondsToEnd).toBeCloseTo(2.5 + EXPLOSION_AFTERMATH_SECONDS, 5);
+    expect(gameSimulation.bombSnapshots()).toEqual([]);
+  });
+
+  test('a bomb with a long fuse does not delay the loss', () => {
+    const gameSimulation = startRun(
+      {
+        ...FLAT_LEVEL,
+        petStarts: [{ x: 2, y: 10.9 }],
+        spikeStrips: [spikesUnderPet],
+        bombs: [{ x: 7, y: 11.62, fuseSeconds: 9 }],
+      },
+      1,
+      [],
+    );
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.secondsToEnd - (runResult.secondsToFirstHurt ?? 0)).toBeCloseTo(1, 1);
+    expect(gameSimulation.bombSnapshots()).toHaveLength(1);
+  });
+
+  test('a pet hurt in the air is seen falling all the way to the ground', () => {
+    const gameSimulation = startRun(
+      {
+        ...FLAT_LEVEL,
+        petStarts: [{ x: 4.5, y: 3 }],
+        lavaPools: [{ centerX: 4.5, centerY: 4, width: 2, height: 0.4 }],
+      },
+      1,
+      [],
+    );
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('lost');
+    expect(runResult.secondsToEnd - (runResult.secondsToFirstHurt ?? 0)).toBeGreaterThan(1.2);
+    expect(gameSimulation.petSnapshots()[0]?.y).toBeCloseTo(11.4, 1);
+  });
+
+  test('the loss comes at the longest aftermath even when the hurt pet never rests', () => {
+    const gameSimulation = startRun({ ...LIFT_LEVEL, petStarts: [{ x: 4.5, y: 8.8 }] }, 1, []);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('lost');
+    expect(runResult.secondsToEnd - (runResult.secondsToFirstHurt ?? 0)).toBeCloseTo(MAXIMUM_LOSS_AFTERMATH_SECONDS, 1);
   });
 
   test('a pet on a spike strip is hurt, and the level is lost 1 second later', () => {
@@ -248,7 +411,7 @@ describe('hurt and loss', () => {
     expect(runResult.secondsToEnd - (runResult.secondsToFirstHurt ?? 0)).toBeCloseTo(1, 1);
   });
 
-  test('a pet hurt just before the timer ends freezes the countdown and still loses 1 second later', () => {
+  test('a pet hurt just before the timer ends freezes the countdown and still loses', () => {
     const levelDefinition = {
       ...FLAT_LEVEL,
       petStarts: [{ x: 3, y: 11.4 }],
@@ -258,18 +421,20 @@ describe('hurt and loss', () => {
     const runResult = runToEnd(gameSimulation);
     expect(runResult.secondsToFirstHurt).toBeCloseTo(9.5, 5);
     expect(runResult.phase).toBe('lost');
-    expect(runResult.secondsToEnd).toBeCloseTo(10.5, 5);
+    expect(runResult.secondsToEnd).toBeGreaterThanOrEqual(9.5 + MINIMUM_LOSS_AFTERMATH_SECONDS);
+    expect(runResult.secondsToEnd).toBeLessThanOrEqual(9.5 + MAXIMUM_LOSS_AFTERMATH_SECONDS);
     expect(gameSimulation.secondsRemaining).toBeCloseTo(0.5, 5);
+    expect(gameSimulation.isOvertime).toBe(false);
   });
 
-  test('a pet that falls below the world is lost at once', () => {
+  test('a pet that falls below the world is hurt there, and the level is lost 1 second later', () => {
     const gameSimulation = startRun({ ...EMPTY_LEVEL, petStarts: [{ x: 4.5, y: 15.5 }] }, 1, []);
     const runResult = runToEnd(gameSimulation);
     expect(runResult.phase).toBe('lost');
     expect(hurtCauses(gameSimulation)).toEqual(['fell']);
-    expect(runResult.secondsToFirstHurt).toBe(runResult.secondsToEnd);
     // 1.5 meters of free fall at 4 m/s².
-    expect(runResult.secondsToEnd).toBeCloseTo(Math.sqrt((2 * 1.5) / 4), 1);
+    expect(runResult.secondsToFirstHurt).toBeCloseTo(Math.sqrt((2 * 1.5) / 4), 1);
+    expect(runResult.secondsToEnd - (runResult.secondsToFirstHurt ?? 0)).toBeCloseTo(1, 1);
   });
 
   test.each([
@@ -392,6 +557,32 @@ describe('lava dripper', () => {
     expect(lowestDropY).toBeGreaterThan(9);
     expect(lowestDropY).toBeLessThan(10.2);
   });
+});
+
+test('a very long line, which is simulated without continuous collision, still stops bees and drops', () => {
+  const leftFoot = { x: 3.3, y: 11.85 };
+  const rightFoot = { x: 5.7, y: 11.85 };
+  const wayRight = [{ x: 3.3, y: 10.2 }, { x: 5.7, y: 10.2 }, rightFoot];
+  const wayLeft = [{ x: 5.7, y: 10.2 }, { x: 3.3, y: 10.2 }, leftFoot];
+  const stroke = [leftFoot, ...Array.from({ length: 4 }, () => [...wayRight, ...wayLeft]).flat()];
+  for (const randomSeed of [1, 2, 3, 4, 5]) {
+    const gameSimulation = startRun(
+      {
+        ...FLAT_LEVEL,
+        petStarts: [{ x: 4.5, y: 11.4 }],
+        lavaDrippers: [{ x: 4.5, y: 1, firstDropSeconds: 0, intervalSeconds: 0.5 }],
+        // The second hive keeps the run going, so that the first bees dash at the line for 6 seconds.
+        beeHives: [
+          { x: 2, y: 6, beeCount: 12, releaseSeconds: 0 },
+          { x: 7, y: 6, beeCount: 1, releaseSeconds: 3 },
+        ],
+      },
+      randomSeed,
+      stroke,
+    );
+    expect(gameSimulation.inkUsedMeters).toBeGreaterThan(40);
+    expect(runToEnd(gameSimulation).phase).toBe('won');
+  }
 });
 
 describe('boulder', () => {
@@ -553,8 +744,13 @@ describe('bomb', () => {
 
 describe('saw blade', () => {
   test('it travels to the far end and back once per period, spinning', () => {
+    // The late hive only keeps the run from being won before the blade starts its second period.
     const gameSimulation = startRun(
-      { ...EMPTY_LEVEL, sawBlades: [{ fromX: 2, fromY: 5, toX: 6, toY: 7, radius: 0.5, periodSeconds: 4 }] },
+      {
+        ...EMPTY_LEVEL,
+        sawBlades: [{ fromX: 2, fromY: 5, toX: 6, toY: 7, radius: 0.5, periodSeconds: 4 }],
+        beeHives: [{ x: 8, y: 14, beeCount: 1, releaseSeconds: 9 }],
+      },
       1,
       [],
     );

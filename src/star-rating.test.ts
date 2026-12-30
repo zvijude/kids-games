@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { LevelDefinition } from './level-definitions';
 import { starsForInkUsed } from './star-rating';
 
-function levelWithInkLimit(inkLimitMeters: number): LevelDefinition {
+function levelWithStarInkBudget(starInkBudgetMeters: number): LevelDefinition {
   return {
     petStarts: [],
     terrainPolygons: [],
@@ -14,12 +14,12 @@ function levelWithInkLimit(inkLimitMeters: number): LevelDefinition {
     bombs: [],
     sawBlades: [],
     beeHives: [],
-    inkLimitMeters,
+    starInkBudgetMeters,
   };
 }
 
-describe.each([8, 20])('with an ink limit of %i meters', (inkLimitMeters) => {
-  const levelDefinition = levelWithInkLimit(inkLimitMeters);
+describe.each([8, 20])('with a star ink budget of %i meters', (starInkBudgetMeters) => {
+  const levelDefinition = levelWithStarInkBudget(starInkBudgetMeters);
 
   test.each([
     { usedFraction: 0, stars: 3 },
@@ -28,7 +28,8 @@ describe.each([8, 20])('with an ink limit of %i meters', (inkLimitMeters) => {
     { usedFraction: 0.75, stars: 2 },
     { usedFraction: 0.76, stars: 1 },
     { usedFraction: 1, stars: 1 },
-  ])('using $usedFraction of the ink earns $stars stars', ({ usedFraction, stars }) => {
-    expect(starsForInkUsed(levelDefinition, inkLimitMeters * usedFraction)).toBe(stars);
+    { usedFraction: 5, stars: 1 },
+  ])('using $usedFraction of the budget earns $stars stars', ({ usedFraction, stars }) => {
+    expect(starsForInkUsed(levelDefinition, starInkBudgetMeters * usedFraction)).toBe(stars);
   });
 });

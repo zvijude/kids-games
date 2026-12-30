@@ -39,5 +39,7 @@ export type LevelDefinition = {
   sawBlades: SawBlade[];
   // May be empty: a level can have no bees at all.
   beeHives: BeeHive[];
-  inkLimitMeters: number;
+  // Only what the stars are measured against. The ink itself is unlimited, because a player who runs out of line in the
+  // middle of an idea is stopped by the budget and not by the puzzle.
+  starInkBudgetMeters: number;
 };

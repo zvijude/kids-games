@@ -126,6 +126,16 @@ button:active:enabled {
   font-variant-numeric: tabular-nums;
 }
 
+.stopwatch-overtime {
+  animation: stopwatch-pulse 600ms ease-in-out infinite alternate;
+}
+
+@keyframes stopwatch-pulse {
+  to {
+    transform: scale(1.35);
+  }
+}
+
 .drawing-hint {
   font-size: 20px;
   font-weight: 600;
@@ -224,23 +234,11 @@ button:active:enabled {
   color: #cfcfcf;
 }
 
-.card-buttons {
-  display: flex;
-  gap: 8px;
-}
-
 .card-button {
-  flex: 1;
-  min-height: 52px;
-  padding: 0 8px;
+  min-height: 56px;
   border-radius: 16px;
-  background: #ececec;
-  font-size: 20px;
-}
-
-.card-button-primary {
-  flex: 1.6;
   background: #ffc83d;
+  font-size: 22px;
 }
 
 #level-list {

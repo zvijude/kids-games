@@ -3,6 +3,8 @@ import type { LevelDefinition, WorldPoint } from './level-definitions';
 import { starsForInkUsed } from './star-rating';
 
 const STEP_SECONDS = 1 / 60;
+// Far beyond the longest run the rules allow: a run that reaches it never ends, and is counted as lost.
+const LONGEST_RUN_STEPS = 30 * 60;
 const SOLUTION_SEED_COUNT = 20;
 const SOLUTION_POINT_JITTER_METERS = 0.12;
 const NAIVE_SEED_COUNT = 10;
@@ -11,6 +13,10 @@ const NAIVE_SEED_COUNT = 10;
 const NAIVE_POINT_SPACING_METERS = 0.3;
 const NAIVE_ARCH_RADIUS_METERS = 1;
 const NAIVE_ARCH_LEG_METERS = 1.2;
+const NAIVE_DOME_RADIUS_METERS = 1.5;
+// Ink is unlimited, so tracing the same line again and again to make it heavy is a strategy.
+const NAIVE_HEAVY_ARCH_ROUND_TRIPS = 6;
+const NAIVE_HEAVY_DOME_ROUND_TRIPS = 4;
 const NAIVE_ROOF_WIDTH_METERS = 2.4;
 const NAIVE_ROOF_HEIGHT_ABOVE_PET_METERS = 1;
 const NAIVE_WALL_HEIGHT_METERS = 1.8;
@@ -34,7 +40,9 @@ export function playStroke(levelDefinition: LevelDefinition, stroke: WorldPoint[
     if (!gameSimulation.tryAddDrawnPoint(point)) allPointsAccepted = false;
   }
   gameSimulation.finishDrawing();
-  while (gameSimulation.phase === 'running') gameSimulation.step(STEP_SECONDS);
+  for (let stepIndex = 0; stepIndex < LONGEST_RUN_STEPS && gameSimulation.phase === 'running'; stepIndex += 1) {
+    gameSimulation.step(STEP_SECONDS);
+  }
   return {
     outcome: gameSimulation.phase === 'won' ? 'won' : 'lost',
     allPointsAccepted,
@@ -64,11 +72,22 @@ export function naiveStrokes(levelDefinition: LevelDefinition): NaiveStroke[] {
     ...levelDefinition.petStarts.flatMap((petStart, petIndex) => {
       const petName = hasSeveralPets ? `dog ${petIndex + 1}` : 'dog';
       return [
-        { name: `tight arch over ${petName}`, stroke: tightArchOver(petStart) },
-        { name: `closed loop around ${petName}`, stroke: arcAround(petStart, Math.PI, 3 * Math.PI) },
+        { name: `tight arch over ${petName}`, stroke: archOver(petStart, NAIVE_ARCH_RADIUS_METERS) },
+        {
+          name: `closed loop around ${petName}`,
+          stroke: arcAround(petStart, NAIVE_ARCH_RADIUS_METERS, Math.PI, 3 * Math.PI),
+        },
         { name: `flat roof over ${petName}`, stroke: flatRoofOver(petStart) },
         { name: `wall left of ${petName}`, stroke: wallBeside(petStart, -NAIVE_WALL_DISTANCE_FROM_PET_METERS) },
         { name: `wall right of ${petName}`, stroke: wallBeside(petStart, NAIVE_WALL_DISTANCE_FROM_PET_METERS) },
+        {
+          name: `heavy arch over ${petName}`,
+          stroke: tracedBackAndForth(archOver(petStart, NAIVE_ARCH_RADIUS_METERS), NAIVE_HEAVY_ARCH_ROUND_TRIPS),
+        },
+        {
+          name: `heavy dome over ${petName}`,
+          stroke: tracedBackAndForth(archOver(petStart, NAIVE_DOME_RADIUS_METERS), NAIVE_HEAVY_DOME_ROUND_TRIPS),
+        },
       ];
     }),
   ];
@@ -105,14 +124,25 @@ function strokeWithJitter(stroke: WorldPoint[], randomSeed: number, pointJitterM
   });
 }
 
-function tightArchOver(petStart: WorldPoint): WorldPoint[] {
-  const leftX = petStart.x - NAIVE_ARCH_RADIUS_METERS;
-  const rightX = petStart.x + NAIVE_ARCH_RADIUS_METERS;
+function tracedBackAndForth(stroke: WorldPoint[], roundTripCount: number): WorldPoint[] {
+  // The point at which the finger turns belongs to the pass that reached it.
+  const wayBack = stroke.slice(0, -1).reverse();
+  const wayForth = stroke.slice(1);
+  const tracedStroke = [...stroke, ...wayBack];
+  for (let roundTripIndex = 1; roundTripIndex < roundTripCount; roundTripIndex += 1) {
+    tracedStroke.push(...wayForth, ...wayBack);
+  }
+  return tracedStroke;
+}
+
+function archOver(petStart: WorldPoint, radiusMeters: number): WorldPoint[] {
+  const leftX = petStart.x - radiusMeters;
+  const rightX = petStart.x + radiusMeters;
   const legBottomY = petStart.y + NAIVE_ARCH_LEG_METERS;
   const leftLeg = pointsAlongSegment({ x: leftX, y: legBottomY }, { x: leftX, y: petStart.y });
   const rightLeg = pointsAlongSegment({ x: rightX, y: petStart.y }, { x: rightX, y: legBottomY });
   // The legs already hold the two ends of the arc.
-  return [...leftLeg, ...arcAround(petStart, Math.PI, 2 * Math.PI).slice(1, -1), ...rightLeg];
+  return [...leftLeg, ...arcAround(petStart, radiusMeters, Math.PI, 2 * Math.PI).slice(1, -1),...rightLeg];
 }
 
 function flatRoofOver(petStart: WorldPoint): WorldPoint[] {
@@ -142,14 +172,19 @@ function pointsAlongSegment(segmentStart: WorldPoint, segmentEnd: WorldPoint): W
 }
 
 // Angles grow clockwise on the screen, where y points down: from PI (left) through 1.5 PI (top) to 2 PI (right).
-function arcAround(center: WorldPoint, startAngleRadians: number, endAngleRadians: number): WorldPoint[] {
+function arcAround(
+  center: WorldPoint,
+  radiusMeters: number,
+  startAngleRadians: number,
+  endAngleRadians: number,
+): WorldPoint[] {
   const arcAngleRadians = endAngleRadians - startAngleRadians;
-  const intervalCount = Math.round((arcAngleRadians * NAIVE_ARCH_RADIUS_METERS) / NAIVE_POINT_SPACING_METERS);
+  const intervalCount = Math.round((arcAngleRadians * radiusMeters) / NAIVE_POINT_SPACING_METERS);
   return Array.from({ length: intervalCount + 1 }, (_, pointIndex) => {
     const angle = startAngleRadians + (arcAngleRadians * pointIndex) / intervalCount;
     return {
-      x: center.x + Math.cos(angle) * NAIVE_ARCH_RADIUS_METERS,
-      y: center.y + Math.sin(angle) * NAIVE_ARCH_RADIUS_METERS,
+      x: center.x + Math.cos(angle) * radiusMeters,
+      y: center.y + Math.sin(angle) * radiusMeters,
     };
   });
 }
