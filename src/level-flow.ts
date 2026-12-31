@@ -1,5 +1,5 @@
 import type { HurtCause, PetSnapshot } from './game-simulation';
-import type { SavedProgress } from './saved-progress';
+import { isLevelCompleted, type SavedProgress } from './saved-progress';
 
 const LOSS_BANNER_TEXT_BY_HURT_CAUSE: Record<HurtCause, string> = {
   bee: 'הדבורים עקצו!',
@@ -13,19 +13,23 @@ const LOSS_BANNER_TEXT_BY_HURT_CAUSE: Record<HurtCause, string> = {
 const LOWER_SCREEN_PART_FRACTION = 0.45;
 const AUTOMATIC_NEXT_LEVEL_MILLISECONDS = 3000;
 
-/** The first level not completed yet, or the last level when all are completed. */
+/** The first unlocked level not completed yet, or the last level when all the unlocked ones are completed. */
 export function levelIndexToOpen(savedProgress: SavedProgress, levelCount: number): number {
-  return Math.min(savedProgress.starsByLevelIndex.length, levelCount - 1);
+  for (let levelIndex = 0; levelIndex < levelCount; levelIndex += 1) {
+    if (isLevelUnlocked(savedProgress, levelIndex) && !isLevelCompleted(savedProgress, levelIndex)) return levelIndex;
+  }
+  return levelCount - 1;
 }
 
-// Level 21, the first of the levels whose bees shove the line. It opens a series with rules of its own, so it can be
-// played without completing levels 1 to 20 first. A win on it is saved only once those are completed: the saved stars
-// are a list without gaps.
+// Level 21, the first of the levels whose bees shove the line. It opens a series with rules of its own, so that
+// series is played and completed without completing levels 1 to 20 first.
 export const FIRST_STRONG_BEE_LEVEL_INDEX = 20;
 
-/** A level is unlocked when all the levels before it are completed. The first strong-bee level is always unlocked. */
+/** A level is unlocked when the level before it is completed. The first level of each series is always unlocked. */
 export function isLevelUnlocked(savedProgress: SavedProgress, levelIndex: number): boolean {
-  return levelIndex === FIRST_STRONG_BEE_LEVEL_INDEX || levelIndex <= savedProgress.starsByLevelIndex.length;
+  return (
+    levelIndex === 0 || levelIndex === FIRST_STRONG_BEE_LEVEL_INDEX || isLevelCompleted(savedProgress, levelIndex - 1)
+  );
 }
 
 /** What hurt the first hurt pet, or an empty text while no pet is hurt. */

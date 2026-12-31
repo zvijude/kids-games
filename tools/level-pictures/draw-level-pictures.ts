@@ -5,10 +5,12 @@
 // the canvas are missing.
 // It runs inside vitest only because vitest already loads the TypeScript of the game. Its name has no ".test", so
 // that pnpm run test, which the deploy runs, does not draw pictures.
+// With LEVEL_PICTURES_ONLY_FROM_LEVEL set to the first level number of one level file (21, 26, ...), only that file's
+// levels are drawn: several designers work on level files at once, and each looks only at its own pictures.
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { it } from 'vitest';
-import { LEVEL_DEFINITIONS } from '../../src/all-levels';
+import { LEVEL_RANGES } from '../../src/all-levels';
 import { renderGameFrame } from '../../src/game-renderer';
 import { GameSimulation } from '../../src/game-simulation';
 import type { LevelDefinition, TerrainPolygon, WorldPoint } from '../../src/level-definitions';
@@ -108,23 +110,31 @@ async function savePictureOfScenes(pictureName: string, scenes: Scene[], zoom: n
 it('draws the level pictures', async () => {
   installHeadlessCanvasGlobals();
   mkdirSync(OUTPUT_DIRECTORY, { recursive: true });
-  await savePictureOfScenes(
-    'every-hazard-before-and-after-release',
-    [createSceneBeforeRelease(EVERY_HAZARD_LEVEL), createSceneAfterRelease(EVERY_HAZARD_LEVEL, 45)],
-    HAZARDS_ZOOM,
-  );
-  await savePictureOfScenes(
-    'every-hazard-explosion-and-blocked-line',
-    // 64 steps are just after the bomb with the fuse of one second went off.
-    [createSceneAfterRelease(EVERY_HAZARD_LEVEL, 64), createSceneWithBlockedLine(EVERY_HAZARD_LEVEL)],
-    HAZARDS_ZOOM,
-  );
-  for (let firstIndex = 0; firstIndex < LEVEL_DEFINITIONS.length; firstIndex += LEVELS_PER_PICTURE) {
-    const levelsInPicture = LEVEL_DEFINITIONS.slice(firstIndex, firstIndex + LEVELS_PER_PICTURE);
+  const onlyFromLevelText = process.env.LEVEL_PICTURES_ONLY_FROM_LEVEL;
+  const onlyFromLevel = onlyFromLevelText === undefined ? null : Number(onlyFromLevelText);
+  if (onlyFromLevel === null) {
     await savePictureOfScenes(
-      `levels-${firstIndex + 1}-to-${firstIndex + levelsInPicture.length}`,
-      levelsInPicture.map(createSceneBeforeRelease),
-      LEVELS_ZOOM,
+      'every-hazard-before-and-after-release',
+      [createSceneBeforeRelease(EVERY_HAZARD_LEVEL), createSceneAfterRelease(EVERY_HAZARD_LEVEL, 45)],
+      HAZARDS_ZOOM,
     );
+    await savePictureOfScenes(
+      'every-hazard-explosion-and-blocked-line',
+      // 64 steps are just after the bomb with the fuse of one second went off.
+      [createSceneAfterRelease(EVERY_HAZARD_LEVEL, 64), createSceneWithBlockedLine(EVERY_HAZARD_LEVEL)],
+      HAZARDS_ZOOM,
+    );
+  }
+  for (const { firstLevelNumber, levelDefinitions } of LEVEL_RANGES) {
+    if (onlyFromLevel !== null && onlyFromLevel !== firstLevelNumber) continue;
+    for (let firstIndex = 0; firstIndex < levelDefinitions.length; firstIndex += LEVELS_PER_PICTURE) {
+      const levelsInPicture = levelDefinitions.slice(firstIndex, firstIndex + LEVELS_PER_PICTURE);
+      const firstNumberInPicture = firstLevelNumber + firstIndex;
+      await savePictureOfScenes(
+        `levels-${firstNumberInPicture}-to-${firstNumberInPicture + levelsInPicture.length - 1}`,
+        levelsInPicture.map(createSceneBeforeRelease),
+        LEVELS_ZOOM,
+      );
+    }
   }
 }, 120_000);

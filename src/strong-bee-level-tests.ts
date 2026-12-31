@@ -1,0 +1,132 @@
+// The tests every strong-bee level (21 and on) must pass, and the helpers that build its lazy strokes. Each range of
+// levels has its own test file that holds only the solutions and the lazy strokes and calls registerStrongBeeLevelTests.
+import { expect, test } from 'vitest';
+import { levelAcceptanceReport, MAXIMUM_HIVE_RELEASE_SECONDS, strokeWinRate, type NaiveStroke } from './level-acceptance';
+import type { LevelDefinition, WorldPoint } from './level-definitions';
+
+// The lazy strokes are the moves a player tries on this level's own terrain, beyond the naive strokes of every level.
+export type StrongBeeLevelSolution = { solutionStroke: WorldPoint[]; lazyStrokes: NaiveStroke[] };
+
+// Eight times the limit of levels 1 to 20: a strong-bee run rarely ends early on calm and has more bees, so the report
+// of the slowest level takes 75 seconds on a quiet machine, and the deploy runs these files on a slower one, six level
+// files at once.
+const LONGEST_REPORT_MILLISECONDS = 480_000;
+const LAZY_SEED_COUNT = 10;
+const LAZY_POINT_SPACING_METERS = 0.35;
+// More than any ink limit allows: the limit is what stops the heavy strokes.
+const HEAVY_ROUND_TRIPS = 10;
+// The deploy plays every lazy stroke ten times, about four seconds a stroke. A designer probes many more strokes while
+// building a level and keeps here the ones that came closest to winning.
+const MOST_LAZY_STROKES_PER_LEVEL = 8;
+const FEWEST_LAZY_STROKES_PER_LEVEL = 4;
+
+/** The corners joined by straight segments, with points close enough for the simulation to accept as one stroke. */
+export function pointsThrough(corners: WorldPoint[]): WorldPoint[] {
+  const points: WorldPoint[] = [];
+  let previousCorner: WorldPoint | undefined;
+  for (const corner of corners) {
+    if (previousCorner) {
+      const segmentX = corner.x - previousCorner.x;
+      const segmentY = corner.y - previousCorner.y;
+      const intervalCount = Math.max(1, Math.round(Math.hypot(segmentX, segmentY) / LAZY_POINT_SPACING_METERS));
+      for (let pointIndex = 1; pointIndex < intervalCount; pointIndex += 1) {
+        const fraction = pointIndex / intervalCount;
+        points.push({ x: previousCorner.x + segmentX * fraction, y: previousCorner.y + segmentY * fraction });
+      }
+    }
+    points.push(corner);
+    previousCorner = corner;
+  }
+  return points;
+}
+
+/** The stroke traced again and again until the ink limit of the level stops it: the heaviest line a player can make of it. */
+export function tracedUntilInkRunsOut(stroke: WorldPoint[]): WorldPoint[] {
+  // The point at which the finger turns belongs to the pass that reached it.
+  const wayBack = stroke.slice(0, -1).reverse();
+  const wayForth = stroke.slice(1);
+  const tracedStroke = [...stroke];
+  for (let roundTripIndex = 0; roundTripIndex < HEAVY_ROUND_TRIPS; roundTripIndex += 1) {
+    tracedStroke.push(...wayBack, ...wayForth);
+  }
+  return tracedStroke;
+}
+
+export function strokeLengthMeters(stroke: WorldPoint[]): number {
+  let lengthMeters = 0;
+  let previousPoint: WorldPoint | undefined;
+  for (const point of stroke) {
+    if (previousPoint) lengthMeters += Math.hypot(point.x - previousPoint.x, point.y - previousPoint.y);
+    previousPoint = point;
+  }
+  return lengthMeters;
+}
+
+/** levelSolutions are in the order of levelDefinitions; firstLevelNumber is the number the player sees on the first. */
+export function registerStrongBeeLevelTests(
+  levelDefinitions: LevelDefinition[],
+  firstLevelNumber: number,
+  levelSolutions: StrongBeeLevelSolution[],
+): void {
+  test('every level has a solution to test it with', () => {
+    expect(levelSolutions).toHaveLength(levelDefinitions.length);
+  });
+
+  const numberedLevels = levelDefinitions.flatMap((levelDefinition, levelIndex) => {
+    const levelSolution = levelSolutions[levelIndex];
+    return levelSolution ? [{ levelDefinition, levelSolution, levelNumber: firstLevelNumber + levelIndex }] : [];
+  });
+  // test.each of an empty list is an error in vitest, and a range file is empty until its first level is written.
+  if (numberedLevels.length === 0) return;
+
+  test.each(numberedLevels)('level $levelNumber has heavy bees and no other hazard', ({ levelDefinition }) => {
+    expect(levelDefinition.beeDensity).toBeGreaterThan(1);
+    expect(levelDefinition.beeHives.length).toBeGreaterThan(0);
+    const { spikeStrips, looseBoxes, lavaPools, lavaDrippers, boulders, bombs, sawBlades } = levelDefinition;
+    expect([spikeStrips, looseBoxes, lavaPools, lavaDrippers, boulders, bombs, sawBlades].flat()).toHaveLength(0);
+  });
+
+  test.each(numberedLevels)('level $levelNumber releases its bees early', ({ levelDefinition }) => {
+    for (const { releaseSeconds } of levelDefinition.beeHives) {
+      expect(releaseSeconds).toBeLessThanOrEqual(MAXIMUM_HIVE_RELEASE_SECONDS);
+    }
+  });
+
+  test.each(numberedLevels)(
+    'level $levelNumber gives about three times the ink of its solution',
+    ({ levelDefinition, levelSolution }) => {
+      const inkRatio = levelDefinition.inkLimitMeters / strokeLengthMeters(levelSolution.solutionStroke);
+      expect(inkRatio).toBeGreaterThanOrEqual(2.8);
+      expect(inkRatio).toBeLessThanOrEqual(3.2);
+    },
+  );
+
+  test.each(numberedLevels)('level $levelNumber keeps a short list of lazy strokes', ({ levelSolution }) => {
+    expect(levelSolution.lazyStrokes.length).toBeGreaterThanOrEqual(FEWEST_LAZY_STROKES_PER_LEVEL);
+    expect(levelSolution.lazyStrokes.length).toBeLessThanOrEqual(MOST_LAZY_STROKES_PER_LEVEL);
+  });
+
+  test.each(numberedLevels)(
+    'level $levelNumber is won by its solution and not by a naive stroke',
+    ({ levelDefinition, levelSolution }) => {
+      const report = levelAcceptanceReport(levelDefinition, levelSolution.solutionStroke);
+      expect(report.solutionAllPointsAccepted).toBe(true);
+      expect(report.solutionWinRate).toBeGreaterThanOrEqual(0.9);
+      expect(report.solutionStars).toBe(3);
+      for (const { name, winRate } of report.naiveWinRates) expect(winRate, name).toBeLessThanOrEqual(0.15);
+    },
+    LONGEST_REPORT_MILLISECONDS,
+  );
+
+  test.each(
+    numberedLevels.flatMap(({ levelDefinition, levelSolution, levelNumber }) =>
+      levelSolution.lazyStrokes.map(({ name, stroke }) => ({ levelDefinition, levelNumber, name, stroke })),
+    ),
+  )(
+    'level $levelNumber is not won by the lazy stroke: $name',
+    ({ levelDefinition, stroke }) => {
+      expect(strokeWinRate(levelDefinition, stroke, LAZY_SEED_COUNT, 0)).toBeLessThanOrEqual(0.15);
+    },
+    LONGEST_REPORT_MILLISECONDS,
+  );
+}

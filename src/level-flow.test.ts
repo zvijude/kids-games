@@ -26,6 +26,16 @@ describe('levelIndexToOpen', () => {
   it('opens the last level when the saved progress has more levels than the game', () => {
     expect(levelIndexToOpen({ starsByLevelIndex: [3, 1, 2, 2, 2] }, 3)).toBe(2);
   });
+
+  it('opens the first strong-bee level when all the levels before it are completed', () => {
+    const allEarlierLevelsCompleted = Array.from({ length: FIRST_STRONG_BEE_LEVEL_INDEX }, () => 3);
+    expect(levelIndexToOpen({ starsByLevelIndex: allEarlierLevelsCompleted }, 40)).toBe(FIRST_STRONG_BEE_LEVEL_INDEX);
+  });
+
+  it('opens the next level of the first series when only strong-bee levels are completed', () => {
+    const onlyTheFirstStrongBeeLevelCompleted = [3, 2, ...Array.from({ length: 18 }, () => 0), 3];
+    expect(levelIndexToOpen({ starsByLevelIndex: onlyTheFirstStrongBeeLevelCompleted }, 40)).toBe(2);
+  });
 });
 
 describe('isLevelUnlocked', () => {
@@ -47,6 +57,12 @@ describe('isLevelUnlocked', () => {
   it('unlocks the first strong-bee level when nothing is completed, and keeps the level after it locked', () => {
     expect(isLevelUnlocked({ starsByLevelIndex: [] }, FIRST_STRONG_BEE_LEVEL_INDEX)).toBe(true);
     expect(isLevelUnlocked({ starsByLevelIndex: [] }, FIRST_STRONG_BEE_LEVEL_INDEX + 1)).toBe(false);
+  });
+
+  it('unlocks the second strong-bee level once the first is completed, with the levels before them not completed', () => {
+    const onlyTheFirstStrongBeeLevelCompleted = [...Array.from({ length: FIRST_STRONG_BEE_LEVEL_INDEX }, () => 0), 2];
+    expect(isLevelUnlocked({ starsByLevelIndex: onlyTheFirstStrongBeeLevelCompleted }, FIRST_STRONG_BEE_LEVEL_INDEX + 1)).toBe(true);
+    expect(isLevelUnlocked({ starsByLevelIndex: onlyTheFirstStrongBeeLevelCompleted }, 1)).toBe(false);
   });
 });
 
