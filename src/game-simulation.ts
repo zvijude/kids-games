@@ -1,4 +1,4 @@
-import { World, Vec2, Circle, Box, Polygon, type Body } from 'planck';
+import { World, Vec2, Circle, Box, Polygon, RevoluteJoint, type Body, type Joint } from 'planck';
 import {
   WORLD_HEIGHT_METERS,
   WORLD_WIDTH_METERS,
@@ -78,6 +78,24 @@ const EXPLOSION_VISIBLE_STEPS = 0.4 * STEPS_PER_SECOND;
 const SAW_BLADE_FRICTION = 0.2;
 const SAW_BLADE_SPIN_RADIANS_PER_SECOND = 8;
 
+// Bees that lift the drawn line. The pull is a share of the line's own weight, so ink never makes a line too heavy for
+// them. Above a half and below one: one bee cannot lift a free line, and two can.
+const PULL_OF_ONE_BEE_IN_LINE_WEIGHTS = 0.75;
+const LINE_LIFT_METERS_PER_SECOND = 3.5;
+// How gently the pull drops as the line nears its lifting speed. Close to one step the line shakes.
+const LINE_LIFT_SPEED_RESPONSE_SECONDS = 0.1;
+const LINE_LIFT_GIVE_UP_SECONDS = 1.5;
+// A rise smaller than this is the shaking of a caught line, and does not keep a bee pulling.
+const SMALLEST_LINE_RISE_METERS = 0.1;
+// The rise of the bee that rose most. A line carried at a slant has risen about a meter less at its middle.
+const LINE_THROW_RISE_METERS = 4.3;
+const LINE_THROW_TOP_OF_WORLD_METERS = 1;
+const LINE_THROW_METERS_PER_SECOND = 6;
+// A line nearly as wide as the world has no room to move aside: without a turn it falls back flat over the same place.
+const LINE_THROW_TURN_RADIANS_PER_SECOND = 2.5;
+// A line nearer than this to the middle of the pets is over them, and has no side that is away from them.
+const LINE_OVER_PETS_METERS = 0.5;
+
 // With continuous collision every touch of a long scribble checks all of its shapes again, and one step can take
 // seconds. Without it nothing gets through the line: the fastest bee moves less in a step than its own radius.
 const LONGEST_STROKE_WITH_CONTINUOUS_COLLISION_METERS = 20;
@@ -110,7 +128,16 @@ export type ExplosionSnapshot = { x: number; y: number; ageSeconds: number };
 export type SawBladeSnapshot = { x: number; y: number; radius: number; angleRadians: number };
 
 type Pet = { body: Body; hurtCause: HurtCause | null; lastMovedAtStep: number };
-type Bee = { body: Body; targetPet: Pet; spawnedAtStep: number };
+// How a bee holds the drawn line while it carries it. Up is a smaller y.
+type LineGrip = { joint: Joint; grabbedAtY: number; highestY: number; lastRoseAtStep: number };
+type Bee = {
+  body: Body;
+  targetPet: Pet;
+  spawnedAtStep: number;
+  lineGrip: LineGrip | null;
+  // A bee grabs the line once in its life: from then on it only bounces off it.
+  mayGrabDrawnLine: boolean;
+};
 type LooseBoxPiece = { body: Body; width: number; height: number };
 type RollingBoulder = { body: Body; radius: number };
 type LiveBomb = { body: Body; fuseSeconds: number };
@@ -133,6 +160,8 @@ export class GameSimulation {
   private readonly lavaDropBodies = new Set<Body>();
   // Collected during a physics step, in which the engine forbids destroying a body.
   private readonly touchedLavaDropBodies = new Set<Body>();
+  // Collected during a physics step, in which the engine forbids creating a joint.
+  private readonly bodiesThatTouchedDrawnLine = new Set<Body>();
   private readonly explosions: Explosion[] = [];
   private liveBombs: LiveBomb[];
   private bees: Bee[] = [];
@@ -244,6 +273,8 @@ export class GameSimulation {
       this.hurtPetIfTouchedByDeadlyBody(bodyB, bodyA);
       if (this.lavaDropBodies.has(bodyA)) this.touchedLavaDropBodies.add(bodyA);
       if (this.lavaDropBodies.has(bodyB)) this.touchedLavaDropBodies.add(bodyB);
+      if (bodyA === this.drawnLineBody) this.bodiesThatTouchedDrawnLine.add(bodyB);
+      if (bodyB === this.drawnLineBody) this.bodiesThatTouchedDrawnLine.add(bodyA);
     });
   }
 
@@ -393,8 +424,10 @@ export class GameSimulation {
     this.aimDueBees();
     this.spawnDueLavaDrops();
     this.steerSawBlades();
+    if (this.drawnLineBody) this.pullDrawnLineUp(this.drawnLineBody);
     this.world.step(FIXED_STEP_SECONDS);
     this.completedSteps += 1;
+    if (this.drawnLineBody) this.updateLineGrips(this.drawnLineBody);
     this.removeFinishedLavaDrops();
     this.hurtPetsInLavaPools();
     this.explodeDueBombs();
@@ -677,11 +710,96 @@ export class GameSimulation {
       filterCategoryBits: BEE_COLLISION_CATEGORY,
     });
     this.hurtCauseByDeadlyBody.set(body, 'bee');
-    this.bees.push({ body, targetPet, spawnedAtStep: this.completedSteps });
+    this.bees.push({
+      body,
+      targetPet,
+      spawnedAtStep: this.completedSteps,
+      lineGrip: null,
+      mayGrabDrawnLine: this.levelDefinition.beesLiftDrawnLine ?? false,
+    });
+  }
+
+  private pullDrawnLineUp(drawnLineBody: Body): void {
+    const carrierBodies = this.bees.filter((bee) => bee.lineGrip !== null).map((bee) => bee.body);
+    const lineMass = drawnLineBody.getMass();
+    const lineWeight = lineMass * GRAVITY_METERS_PER_SECOND_SQUARED * DRAWN_LINE_GRAVITY_SCALE;
+    for (const carrierBody of carrierBodies) {
+      const missingRiseSpeed = LINE_LIFT_METERS_PER_SECOND + carrierBody.getLinearVelocity().y;
+      const pullOfAllAtLiftSpeed = lineWeight + (lineMass * missingRiseSpeed) / LINE_LIFT_SPEED_RESPONSE_SECONDS;
+      const pull = Math.min(
+        lineWeight * PULL_OF_ONE_BEE_IN_LINE_WEIGHTS,
+        Math.max(0, pullOfAllAtLiftSpeed / carrierBodies.length),
+      );
+      carrierBody.applyForceToCenter(new Vec2(0, -pull), true);
+    }
+  }
+
+  private updateLineGrips(drawnLineBody: Body): void {
+    for (const bee of this.bees) {
+      if (bee.mayGrabDrawnLine && this.bodiesThatTouchedDrawnLine.has(bee.body)) this.grabDrawnLine(bee, drawnLineBody);
+    }
+    this.bodiesThatTouchedDrawnLine.clear();
+
+    let isCarriedHigh = false;
+    for (const bee of this.bees) {
+      if (!bee.lineGrip) continue;
+      // Otherwise the level is won on calm while the line is on its way up.
+      this.lastDisturbedAtStep = this.completedSteps;
+      const { y } = bee.body.getPosition();
+      if (y <= bee.lineGrip.highestY - SMALLEST_LINE_RISE_METERS) {
+        bee.lineGrip.highestY = y;
+        bee.lineGrip.lastRoseAtStep = this.completedSteps;
+      }
+      if (bee.lineGrip.grabbedAtY - y >= LINE_THROW_RISE_METERS || y <= LINE_THROW_TOP_OF_WORLD_METERS) {
+        isCarriedHigh = true;
+      } else if (this.completedSteps - bee.lineGrip.lastRoseAtStep >= stepsInSeconds(LINE_LIFT_GIVE_UP_SECONDS)) {
+        this.letGoOfDrawnLine(bee, bee.lineGrip);
+      }
+    }
+    if (isCarriedHigh) this.throwDrawnLineAside(drawnLineBody);
+  }
+
+  // The joint is at the middle of the bee, so the bee stays where it touched the line and its pull does not turn it.
+  private grabDrawnLine(bee: Bee, drawnLineBody: Body): void {
+    // Without collideConnected the engine drops the contact between the two, does not make it again when the joint is
+    // destroyed, and a bee that lets go flies straight through the line.
+    const joint = this.world.createJoint(
+      new RevoluteJoint({ collideConnected: true }, drawnLineBody, bee.body, bee.body.getPosition()),
+    );
+    if (!joint) return;
+    const { y } = bee.body.getPosition();
+    bee.mayGrabDrawnLine = false;
+    bee.lineGrip = { joint, grabbedAtY: y, highestY: y, lastRoseAtStep: this.completedSteps };
+  }
+
+  private letGoOfDrawnLine(bee: Bee, lineGrip: LineGrip): void {
+    this.world.destroyJoint(lineGrip.joint);
+    bee.lineGrip = null;
+  }
+
+  private throwDrawnLineAside(drawnLineBody: Body): void {
+    const petsX = this.pets.reduce((sumX, pet) => sumX + pet.body.getPosition().x, 0) / this.pets.length;
+    const lineDistanceFromPetsX = drawnLineBody.getWorldCenter().x - petsX;
+    const isLineOverPets = Math.abs(lineDistanceFromPetsX) < LINE_OVER_PETS_METERS;
+    const isThrownLeft = isLineOverPets ? this.nextRandom() < 0.5 : lineDistanceFromPetsX < 0;
+    const throwDirection = isThrownLeft ? -1 : 1;
+    const throwVelocity = new Vec2(
+      throwDirection * LINE_THROW_METERS_PER_SECOND,
+      drawnLineBody.getLinearVelocity().y,
+    );
+    drawnLineBody.setLinearVelocity(throwVelocity);
+    drawnLineBody.setAngularVelocity(throwDirection * LINE_THROW_TURN_RADIANS_PER_SECOND);
+    for (const bee of this.bees) {
+      if (!bee.lineGrip) continue;
+      this.letGoOfDrawnLine(bee, bee.lineGrip);
+      // Until its next aim the bee flies along with the line: bees that stay behind stand in its way and stop it.
+      bee.body.setLinearVelocity(throwVelocity);
+    }
   }
 
   private aimDueBees(): void {
     for (const bee of this.bees) {
+      if (bee.lineGrip) continue;
       if ((this.completedSteps - bee.spawnedAtStep) % STEPS_BETWEEN_BEE_AIMS !== 0) continue;
       const beePosition = bee.body.getPosition();
       const petPosition = bee.targetPet.body.getPosition();

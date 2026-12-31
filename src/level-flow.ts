@@ -24,11 +24,16 @@ export function levelIndexToOpen(savedProgress: SavedProgress, levelCount: numbe
 // Level 21, the first of the levels whose bees shove the line. It opens a series with rules of its own, so that
 // series is played and completed without completing levels 1 to 20 first.
 export const FIRST_STRONG_BEE_LEVEL_INDEX = 20;
+// Level 41, the first of the levels whose bees lift the line, open from the start for the same reason.
+export const FIRST_LIFTING_BEE_LEVEL_INDEX = 40;
 
 /** A level is unlocked when the level before it is completed. The first level of each series is always unlocked. */
 export function isLevelUnlocked(savedProgress: SavedProgress, levelIndex: number): boolean {
   return (
-    levelIndex === 0 || levelIndex === FIRST_STRONG_BEE_LEVEL_INDEX || isLevelCompleted(savedProgress, levelIndex - 1)
+    levelIndex === 0 ||
+    levelIndex === FIRST_STRONG_BEE_LEVEL_INDEX ||
+    levelIndex === FIRST_LIFTING_BEE_LEVEL_INDEX ||
+    isLevelCompleted(savedProgress, levelIndex - 1)
   );
 }
 

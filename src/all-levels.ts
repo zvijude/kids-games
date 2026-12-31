@@ -5,6 +5,7 @@ import { LEVELS_21_TO_25 } from './levels-21-to-25';
 import { LEVELS_26_TO_30 } from './levels-26-to-30';
 import { LEVELS_31_TO_35 } from './levels-31-to-35';
 import { LEVELS_36_TO_40 } from './levels-36-to-40';
+import { LEVELS_41_TO_45 } from './levels-41-to-45';
 
 // One entry per level file, in the order of the game. firstLevelNumber is the number the player sees on the first
 // level of a full game; the level pictures are named by it, so a picture keeps its name while an earlier file is
@@ -16,6 +17,7 @@ export const LEVEL_RANGES: { firstLevelNumber: number; levelDefinitions: LevelDe
   { firstLevelNumber: 26, levelDefinitions: LEVELS_26_TO_30 },
   { firstLevelNumber: 31, levelDefinitions: LEVELS_31_TO_35 },
   { firstLevelNumber: 36, levelDefinitions: LEVELS_36_TO_40 },
+  { firstLevelNumber: 41, levelDefinitions: LEVELS_41_TO_45 },
 ];
 
 export const LEVEL_DEFINITIONS: LevelDefinition[] = LEVEL_RANGES.flatMap(({ levelDefinitions }) => levelDefinitions);

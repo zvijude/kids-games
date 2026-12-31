@@ -1,5 +1,6 @@
-// The tests every strong-bee level (21 and on) must pass, and the helpers that build its lazy strokes. Each range of
-// levels has its own test file that holds only the solutions and the lazy strokes and calls registerStrongBeeLevelTests.
+// The tests every strong-bee level (21 to 40) and every lifting-bee level (41 and on) must pass, and the helpers that
+// build their lazy strokes. Each range of levels has its own test file that holds only the solutions and the lazy
+// strokes and calls registerStrongBeeLevelTests or registerLiftingBeeLevelTests.
 import { expect, test } from 'vitest';
 import { levelAcceptanceReport, MAXIMUM_HIVE_RELEASE_SECONDS, strokeWinRate, type NaiveStroke } from './level-acceptance';
 import type { LevelDefinition, WorldPoint } from './level-definitions';
@@ -68,6 +69,44 @@ export function registerStrongBeeLevelTests(
   firstLevelNumber: number,
   levelSolutions: StrongBeeLevelSolution[],
 ): void {
+  registerSolutionTests(levelDefinitions, firstLevelNumber, levelSolutions, {
+    name: 'has heavy bees and no other hazard',
+    expectOfLevel: (levelDefinition) => {
+      expect(levelDefinition.beeDensity).toBeGreaterThan(1);
+      expectBeesToBeTheOnlyHazard(levelDefinition);
+    },
+  });
+}
+
+/** The parameters are those of registerStrongBeeLevelTests. */
+export function registerLiftingBeeLevelTests(
+  levelDefinitions: LevelDefinition[],
+  firstLevelNumber: number,
+  levelSolutions: StrongBeeLevelSolution[],
+): void {
+  registerSolutionTests(levelDefinitions, firstLevelNumber, levelSolutions, {
+    name: 'has light bees that lift the line and no other hazard',
+    expectOfLevel: (levelDefinition) => {
+      expect(levelDefinition.beesLiftDrawnLine).toBe(true);
+      expect(levelDefinition.beeDensity).toBeUndefined();
+      expectBeesToBeTheOnlyHazard(levelDefinition);
+    },
+  });
+}
+
+function expectBeesToBeTheOnlyHazard(levelDefinition: LevelDefinition): void {
+  expect(levelDefinition.beeHives.length).toBeGreaterThan(0);
+  const { spikeStrips, looseBoxes, lavaPools, lavaDrippers, boulders, bombs, sawBlades } = levelDefinition;
+  expect([spikeStrips, looseBoxes, lavaPools, lavaDrippers, boulders, bombs, sawBlades].flat()).toHaveLength(0);
+}
+
+function registerSolutionTests(
+  levelDefinitions: LevelDefinition[],
+  firstLevelNumber: number,
+  levelSolutions: StrongBeeLevelSolution[],
+  // What makes a level belong to its series.
+  seriesTest: { name: string; expectOfLevel: (levelDefinition: LevelDefinition) => void },
+): void {
   test('every level has a solution to test it with', () => {
     expect(levelSolutions).toHaveLength(levelDefinitions.length);
   });
@@ -79,11 +118,8 @@ export function registerStrongBeeLevelTests(
   // test.each of an empty list is an error in vitest, and a range file is empty until its first level is written.
   if (numberedLevels.length === 0) return;
 
-  test.each(numberedLevels)('level $levelNumber has heavy bees and no other hazard', ({ levelDefinition }) => {
-    expect(levelDefinition.beeDensity).toBeGreaterThan(1);
-    expect(levelDefinition.beeHives.length).toBeGreaterThan(0);
-    const { spikeStrips, looseBoxes, lavaPools, lavaDrippers, boulders, bombs, sawBlades } = levelDefinition;
-    expect([spikeStrips, looseBoxes, lavaPools, lavaDrippers, boulders, bombs, sawBlades].flat()).toHaveLength(0);
+  test.each(numberedLevels)(`level $levelNumber ${seriesTest.name}`, ({ levelDefinition }) => {
+    seriesTest.expectOfLevel(levelDefinition);
   });
 
   test.each(numberedLevels)('level $levelNumber releases its bees early', ({ levelDefinition }) => {

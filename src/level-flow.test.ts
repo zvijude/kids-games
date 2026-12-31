@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HurtCause } from './game-simulation';
 import {
+  FIRST_LIFTING_BEE_LEVEL_INDEX,
   FIRST_STRONG_BEE_LEVEL_INDEX,
   isLevelUnlocked,
   levelIndexToOpen,
@@ -36,6 +37,11 @@ describe('levelIndexToOpen', () => {
     const onlyTheFirstStrongBeeLevelCompleted = [3, 2, ...Array.from({ length: 18 }, () => 0), 3];
     expect(levelIndexToOpen({ starsByLevelIndex: onlyTheFirstStrongBeeLevelCompleted }, 40)).toBe(2);
   });
+
+  it('opens the first lifting-bee level when all the levels before it are completed', () => {
+    const allEarlierLevelsCompleted = Array.from({ length: FIRST_LIFTING_BEE_LEVEL_INDEX }, () => 3);
+    expect(levelIndexToOpen({ starsByLevelIndex: allEarlierLevelsCompleted }, 41)).toBe(FIRST_LIFTING_BEE_LEVEL_INDEX);
+  });
 });
 
 describe('isLevelUnlocked', () => {
@@ -63,6 +69,11 @@ describe('isLevelUnlocked', () => {
     const onlyTheFirstStrongBeeLevelCompleted = [...Array.from({ length: FIRST_STRONG_BEE_LEVEL_INDEX }, () => 0), 2];
     expect(isLevelUnlocked({ starsByLevelIndex: onlyTheFirstStrongBeeLevelCompleted }, FIRST_STRONG_BEE_LEVEL_INDEX + 1)).toBe(true);
     expect(isLevelUnlocked({ starsByLevelIndex: onlyTheFirstStrongBeeLevelCompleted }, 1)).toBe(false);
+  });
+
+  it('unlocks the first lifting-bee level when nothing is completed, and keeps the level after it locked', () => {
+    expect(isLevelUnlocked({ starsByLevelIndex: [] }, FIRST_LIFTING_BEE_LEVEL_INDEX)).toBe(true);
+    expect(isLevelUnlocked({ starsByLevelIndex: [] }, FIRST_LIFTING_BEE_LEVEL_INDEX + 1)).toBe(false);
   });
 });
 

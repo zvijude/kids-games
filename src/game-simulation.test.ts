@@ -807,6 +807,122 @@ describe('saw blade', () => {
   });
 });
 
+describe('bees that lift the drawn line', () => {
+  const LEFT_BANK = [{ x: 0, y: 9 }, { x: 3.6, y: 9 }, { x: 3.6, y: 12 }, { x: 0, y: 12 }];
+  const RIGHT_BANK = [{ x: 5.4, y: 9 }, { x: 9, y: 9 }, { x: 9, y: 12 }, { x: 5.4, y: 12 }];
+  // The pet is in a pit between two flat banks, and the line lies on the banks between it and the hive.
+  const pitLevel: LevelDefinition = {
+    ...FLAT_LEVEL,
+    petStarts: [{ x: 4.5, y: 11.4 }],
+    terrainPolygons: [FLAT_GROUND, LEFT_BANK, RIGHT_BANK],
+    beeHives: [{ x: 4.5, y: 3, beeCount: 6, releaseSeconds: 0 }],
+    beesLiftDrawnLine: true,
+  };
+  const freeLine = [3, 3.5, 4, 4.5, 5, 5.5, 6].map((x) => ({ x, y: 8.88 }));
+  const ONE_WAY_POINT_COUNT = freeLine.length - 1;
+  // Back and forth over the same points: 0.5 meters a point, 20 meters of ink.
+  const freeLineTracedUntilInkRunsOut = Array.from({ length: 41 }, (_, pointIndex) => {
+    const pointInRoundTrip = pointIndex % (2 * ONE_WAY_POINT_COUNT);
+    return { x: 3 + 0.5 * Math.min(pointInRoundTrip, 2 * ONE_WAY_POINT_COUNT - pointInRoundTrip), y: 8.88 };
+  });
+
+  function middleOfLine(gameSimulation: GameSimulation): WorldPoint {
+    const points = gameSimulation.drawnLineWorldPoints();
+    return {
+      x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+      y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+    };
+  }
+
+  function highestMiddleOfLineY(gameSimulation: GameSimulation, stepCount: number): number {
+    let highestY = Infinity;
+    for (let stepIndex = 0; stepIndex < stepCount; stepIndex += 1) {
+      gameSimulation.step(STEP_SECONDS);
+      highestY = Math.min(highestY, middleOfLine(gameSimulation).y);
+    }
+    return highestY;
+  }
+
+  test('a free line is always carried up, and nearly always ends away from where it lay', () => {
+    const randomSeeds = Array.from({ length: 20 }, (_, seedIndex) => seedIndex + 1);
+    const endedAside = randomSeeds.filter((randomSeed) => {
+      const gameSimulation = startRun(pitLevel, randomSeed, freeLine);
+      expect(highestMiddleOfLineY(gameSimulation, 240), `seed ${randomSeed}`).toBeLessThan(8.88 - 3);
+      runSteps(gameSimulation, 120);
+      return Math.abs(middleOfLine(gameSimulation).x - 4.5) > 1;
+    });
+    // Not all of them: a thrown line can bounce off the side of the world, or be pushed back by the bees that hunt.
+    expect(endedAside.length).toBeGreaterThanOrEqual(16);
+  });
+
+  test('a line traced until the ink runs out is carried up too', () => {
+    const gameSimulation = startRun(pitLevel, 1, freeLineTracedUntilInkRunsOut);
+    expect(gameSimulation.inkUsedMeters).toBeCloseTo(20, 5);
+    expect(highestMiddleOfLineY(gameSimulation, 240)).toBeLessThan(8.88 - 3);
+  });
+
+  test('a line under a ceiling is held by it, and its bees let go and hunt again', () => {
+    const ceilingBottomY = 9.5;
+    const gameSimulation = startRun(
+      {
+        ...pitLevel,
+        terrainPolygons: [
+          FLAT_GROUND,
+          [{ x: 0, y: 9 }, { x: 3.6, y: 9 }, { x: 3.6, y: ceilingBottomY }, { x: 0, y: ceilingBottomY }],
+          [{ x: 5.4, y: 9 }, { x: 9, y: 9 }, { x: 9, y: ceilingBottomY }, { x: 5.4, y: ceilingBottomY }],
+        ],
+      },
+      1,
+      [2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5].map((x) => ({ x, y: 9.7 })),
+    );
+    // It first falls on the pet, whose top is at 10.8.
+    runSteps(gameSimulation, 30);
+    expect(middleOfLine(gameSimulation).y).toBeGreaterThan(10);
+    const highestY = highestMiddleOfLineY(gameSimulation, 330);
+    expect(highestY).toBeLessThan(9.75);
+    expect(highestY).toBeGreaterThan(ceilingBottomY);
+    expect(middleOfLine(gameSimulation).y).toBeGreaterThan(10);
+
+    const fastestSpeeds = gameSimulation.beeSnapshots().map(() => 0);
+    for (let stepIndex = 0; stepIndex < 60; stepIndex += 1) {
+      gameSimulation.step(STEP_SECONDS);
+      gameSimulation.beeSnapshots().forEach(({ velocityX, velocityY }, beeIndex) => {
+        fastestSpeeds[beeIndex] = Math.max(fastestSpeeds[beeIndex] ?? 0, Math.hypot(velocityX, velocityY));
+      });
+    }
+    expect(fastestSpeeds).toHaveLength(6);
+    // The slowest flight of a hunting bee is 1.25 m/s.
+    for (const fastestSpeed of fastestSpeeds) expect(fastestSpeed).toBeGreaterThan(1.2);
+  });
+
+  test('without the flag of the level the same free line stays where it lies', () => {
+    const gameSimulation = startRun({ ...pitLevel, beesLiftDrawnLine: undefined }, 1, freeLine);
+    expect(highestMiddleOfLineY(gameSimulation, 240)).toBeGreaterThan(8.88 - 0.5);
+  });
+
+  test('the calm before an early win is counted from the end of the lift', () => {
+    // The pit is closed by terrain, so no bee reaches the pet and only the line and the bees move.
+    const pitCover = [{ x: 3.6, y: 9 }, { x: 5.4, y: 9 }, { x: 5.4, y: 9.5 }, { x: 3.6, y: 9.5 }];
+    const gameSimulation = startRun(
+      { ...pitLevel, terrainPolygons: [...pitLevel.terrainPolygons, pitCover] },
+      1,
+      freeLine,
+    );
+    let lastStepBeforeThrow = 0;
+    for (let stepIndex = 0; stepIndex < 240; stepIndex += 1) {
+      const { y: previousY } = middleOfLine(gameSimulation);
+      gameSimulation.step(STEP_SECONDS);
+      if (middleOfLine(gameSimulation).y < previousY - 0.03) lastStepBeforeThrow = stepIndex;
+    }
+    expect(lastStepBeforeThrow).toBeGreaterThan(60);
+    const runResult = runToEnd(gameSimulation);
+    expect(runResult.phase).toBe('won');
+    expect(240 * STEP_SECONDS + runResult.secondsToEnd).toBeGreaterThan(
+      lastStepBeforeThrow * STEP_SECONDS + EARLY_WIN_CALM_SECONDS - 0.5,
+    );
+  });
+});
+
 test('a hive releases its bees one after the other within 0.4 seconds of its release time', () => {
   const gameSimulation = startRun(
     {

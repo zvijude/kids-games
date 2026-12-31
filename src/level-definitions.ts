@@ -43,6 +43,9 @@ export type LevelDefinition = {
   // proofs hold only with the bees they were tuned with; from level 21 on it is set higher, so a line that only rests
   // on the ground is pushed aside and the shape of the terrain decides what holds.
   beeDensity?: number;
+  // Whether the bees grab the drawn line, carry it up and throw it aside, so that only a line caught under terrain
+  // stays. Left out in levels 1 to 40, whose proofs hold only with bees that bounce off the line; set from level 41 on.
+  beesLiftDrawnLine?: boolean;
   // The longest line that can be drawn on this level, and what the stars are measured against. Without a limit every
   // level is won by a line so heavy that nothing moves it.
   inkLimitMeters: number;
