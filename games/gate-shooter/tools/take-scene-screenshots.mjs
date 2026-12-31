@@ -13,7 +13,7 @@
 // over the DevTools protocol. Everything it starts is stopped at the end, also after a failure.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -38,25 +38,31 @@ const secondsList = (options.get('seconds') ?? '2,20,45').split(',').filter((tex
 const [screenWidth, screenHeight] = (options.get('screen') ?? '375x812').split('x').map(Number);
 const SCREEN = { width: screenWidth, height: screenHeight, deviceScaleFactor: 2, mobile: true };
 
+const IS_WINDOWS = process.platform === 'win32';
+/** The server has no graphics card, so there the scene is drawn by the processor: right pictures, slow frames. */
+const GRAPHICS_FLAGS = IS_WINDOWS
+  ? ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--force_high_performance_gpu']
+  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+
 function findHeadlessShell() {
+  const buildsDirectory = IS_WINDOWS
+    ? path.join(process.env.LOCALAPPDATA ?? '', 'ms-playwright')
+    : path.join(homedir(), '.cache/ms-playwright');
+  const executableInBuild = IS_WINDOWS
+    ? 'chrome-headless-shell-win64/chrome-headless-shell.exe'
+    : 'chrome-headless-shell-linux64/chrome-headless-shell';
   for (const build of HEADLESS_SHELL_BUILDS) {
-    const executable = path.join(
-      process.env.LOCALAPPDATA ?? '',
-      `ms-playwright/chromium_headless_shell-${build}/chrome-headless-shell-win64/chrome-headless-shell.exe`,
-    );
+    const executable = path.join(buildsDirectory, `chromium_headless_shell-${build}`, executableInBuild);
     if (existsSync(executable)) return executable;
   }
-  throw new Error('No headless shell found under %LOCALAPPDATA%/ms-playwright');
+  throw new Error(`No headless shell found under ${buildsDirectory}`);
 }
 
 function startHeadlessShell(profileDirectory, extraFlags) {
   const browser = spawn(findHeadlessShell(), [
     '--remote-debugging-port=0',
     `--user-data-dir=${profileDirectory}`,
-    '--enable-gpu',
-    '--use-angle=d3d11',
-    '--ignore-gpu-blocklist',
-    '--force_high_performance_gpu',
+    ...GRAPHICS_FLAGS,
     '--hide-scrollbars',
     ...extraFlags,
     'about:blank',
@@ -169,7 +175,7 @@ const server = await createServer({
   root: repositoryRoot,
   logLevel: 'error',
   // hmr off: a file saved during the run would open the page again in the middle of a picture.
-  server: { host: '127.0.0.1', port: 5391, hmr: false },
+  server: { host: '127.0.0.1', port: 4150, hmr: false },
 });
 try {
   await server.listen();

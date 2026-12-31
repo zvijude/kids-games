@@ -11,7 +11,7 @@ const RESTART_AFTER_LOSS_SECONDS = 2;
 const PROVEN_LAYOUT_SEEDS = 20;
 
 const LOSS_LINE_BY_CAUSE: Record<LossCause, string> = {
-  horde: 'הזומבים הפילו את כל החיילים',
+  horde: 'הזומבים הפילו את החייל',
   boss: 'הענק הגיע אליכם',
 };
 

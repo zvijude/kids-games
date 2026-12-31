@@ -8,12 +8,12 @@ export function createBridgeHud(
   actions: { restart(): void; openNextStage(): void },
 ): BridgeHud {
   const stageLabel = createDiv('hud-plate');
-  const soldierLabel = createDiv('hud-plate');
+  const powerLabel = createDiv('hud-plate');
   const restartButton = createButton('restart-button', '↻', actions.restart);
   restartButton.setAttribute('aria-label', 'להתחיל את השלב מחדש');
   // One above the other at the edge: between the edges the far road is seen, with the health of a brute that arrives.
   const labels = createDiv('hud-labels');
-  labels.append(stageLabel, soldierLabel);
+  labels.append(stageLabel, powerLabel);
   const topBar = createDiv('top-bar');
   topBar.append(labels, restartButton);
 
@@ -31,7 +31,7 @@ export function createBridgeHud(
     show(state) {
       // Called once a frame, and touches the page only for what changed.
       if (state.stageNumber !== shown?.stageNumber) stageLabel.textContent = `שלב ${state.stageNumber}`;
-      if (state.soldierCount !== shown?.soldierCount) soldierLabel.textContent = `חיילים ${state.soldierCount}`;
+      if (state.soldierPower !== shown?.soldierPower) powerLabel.textContent = `כוח ${state.soldierPower}`;
       if (state.isDragHintShown !== shown?.isDragHintShown) dragHint.hidden = !state.isDragHintShown;
       if (state.isWinCardShown !== shown?.isWinCardShown) winCard.hidden = !state.isWinCardShown;
       if (shown === null || state.lossLine !== shown.lossLine) {

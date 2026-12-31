@@ -14,12 +14,12 @@ describe('StageSession', () => {
     expect(session.simulation.phase).toBe('running');
   });
 
-  it('moves the squad by the length of the drag', () => {
+  it('moves the soldier by the length of the drag', () => {
     const session = new StageSession(1, alwaysFirstSeed);
-    const startX = session.simulation.squadTargetX;
-    session.dragSquad(1.5);
-    session.dragSquad(-0.5);
-    expect(session.simulation.squadTargetX).toBeCloseTo(startX + 1);
+    const startX = session.simulation.soldierTargetX;
+    session.dragSoldier(1.5);
+    session.dragSoldier(-0.5);
+    expect(session.simulation.soldierTargetX).toBeCloseTo(startX + 1);
   });
 
   it('opens the same stage from its beginning after the restart button', () => {

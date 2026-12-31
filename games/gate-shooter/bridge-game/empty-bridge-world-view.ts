@@ -1,10 +1,10 @@
+import { SOLDIER_Z } from '../bridge-scene/bridge-layout';
 import {
   BOSS_CAPACITY,
   CONTAINER_CAPACITY,
   EXPLOSION_CAPACITY,
   FALLEN_ZOMBIE_CAPACITY,
   PANEL_CAPACITY,
-  SQUAD_CAPACITY,
   TRACER_CAPACITY,
   ZOMBIE_CAPACITY,
   type BridgeWorldView,
@@ -15,13 +15,14 @@ export const LONG_AGO_SECONDS = 1000;
 
 export function createEmptyBridgeWorldView(): BridgeWorldView {
   return {
-    squad: {
-      count: 0,
-      x: new Float32Array(SQUAD_CAPACITY),
-      z: new Float32Array(SQUAD_CAPACITY),
-      secondsSinceShot: new Float32Array(SQUAD_CAPACITY).fill(LONG_AGO_SECONDS),
+    soldier: {
+      x: 0,
+      z: SOLDIER_Z,
+      power: 0,
+      secondsSinceShot: LONG_AGO_SECONDS,
       speedX: 0,
-      secondsSinceGrowth: LONG_AGO_SECONDS,
+      secondsSincePowerUp: LONG_AGO_SECONDS,
+      secondsSincePowerLoss: LONG_AGO_SECONDS,
     },
     zombies: {
       count: 0,
@@ -67,6 +68,7 @@ export function createEmptyBridgeWorldView(): BridgeWorldView {
       active: new Uint8Array(TRACER_CAPACITY),
       x: new Float32Array(TRACER_CAPACITY),
       z: new Float32Array(TRACER_CAPACITY),
+      power: new Uint8Array(TRACER_CAPACITY),
     },
     explosions: {
       capacity: EXPLOSION_CAPACITY,

@@ -1,13 +1,10 @@
-/** Above 1, so that a thumb crosses the whole bridge without crossing the whole screen. */
-const DRAG_GAIN = 1.25;
-
 export type BridgeDragActions = {
   touch(): void;
-  /** How far along the road's width the finger asks the squad to move from where it was asked to be. */
-  dragSquad(roadUnits: number): void;
+  /** How far along the road's width the finger asks the soldier to move from where he was asked to be. */
+  dragSoldier(roadUnits: number): void;
 };
 
-/** The squad moves by as much as the finger does, wherever on the screen the finger is. */
+/** The soldier moves by exactly as much as the finger does, wherever on the screen the finger is. */
 export function attachBridgeDragInput(
   canvas: HTMLCanvasElement,
   roadUnitsPerCssPixel: () => number,
@@ -22,7 +19,7 @@ export function attachBridgeDragInput(
   });
   canvas.addEventListener('pointermove', (event) => {
     if (finger?.pointerId !== event.pointerId) return;
-    actions.dragSquad((event.clientX - finger.x) * roadUnitsPerCssPixel() * DRAG_GAIN);
+    actions.dragSoldier((event.clientX - finger.x) * roadUnitsPerCssPixel());
     finger.x = event.clientX;
   });
   const release = (event: PointerEvent): void => {

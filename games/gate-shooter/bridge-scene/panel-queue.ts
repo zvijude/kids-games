@@ -11,7 +11,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PANEL_SIZE, RIGHT_LANE } from './bridge-layout';
+import { PANEL_SIZE, PANEL_X } from './bridge-layout';
 import type { BridgeWorldView } from './bridge-world-view';
 import { SCENE_NUMBER_FONT } from './number-labels';
 
@@ -31,14 +31,13 @@ export function createPanelQueue(capacity: number): PanelQueue {
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   const matrix = new Matrix4();
-  const middleX = (RIGHT_LANE.minX + RIGHT_LANE.maxX) / 2;
   return {
     mesh,
     update({ panels }) {
       let count = 0;
       for (let slot = 0; slot < panels.capacity; slot++) {
         if (panels.visible[slot] === 0) continue;
-        mesh.setMatrixAt(count++, matrix.makeTranslation(middleX, 0, panels.z[slot]!));
+        mesh.setMatrixAt(count++, matrix.makeTranslation(PANEL_X, 0, panels.z[slot]!));
       }
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;

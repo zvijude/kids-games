@@ -26,7 +26,7 @@ export type PlannedBrute = { x: number; startZ: number; health: number };
 
 const ZOMBIE_COLUMN_SPACING = 0.68;
 const FIRST_ZOMBIE_COLUMN_X = LEFT_LANE.minX + 0.55;
-export const ZOMBIE_COLUMN_COUNT = 12;
+export const ZOMBIE_COLUMN_COUNT = 17;
 
 export const PANEL_SPEED = 3.2;
 export const CONTAINER_SPEED = 1.3;
@@ -48,21 +48,26 @@ type StageStrength = {
 };
 /** Stage 1 first. Every stage after the last one here is as hard as the last one. */
 const STAGE_STRENGTHS: readonly StageStrength[] = [
-  { walkSpeed: 2.4, firstWave: 9, lastWave: 34, bruteHealths: [350], minigunHits: 0, helicopterHits: 0 },
-  { walkSpeed: 2.5, firstWave: 11, lastWave: 55, bruteHealths: [650], minigunHits: 140, helicopterHits: 0 },
-  { walkSpeed: 2.7, firstWave: 15, lastWave: 130, bruteHealths: [1500], minigunHits: 180, helicopterHits: 360 },
-  { walkSpeed: 2.8, firstWave: 15, lastWave: 140, bruteHealths: [600, 1300], minigunHits: 185, helicopterHits: 370 },
-  { walkSpeed: 2.9, firstWave: 16, lastWave: 155, bruteHealths: [650, 1340], minigunHits: 190, helicopterHits: 380 },
-  { walkSpeed: 2.95, firstWave: 17, lastWave: 165, bruteHealths: [680, 1370], minigunHits: 195, helicopterHits: 390 },
-  { walkSpeed: 3, firstWave: 17, lastWave: 174, bruteHealths: [710, 1400], minigunHits: 200, helicopterHits: 400 },
-  { walkSpeed: 3.05, firstWave: 18, lastWave: 181, bruteHealths: [730, 1420], minigunHits: 205, helicopterHits: 410 },
-  { walkSpeed: 3.08, firstWave: 18, lastWave: 186, bruteHealths: [740, 1430], minigunHits: 210, helicopterHits: 420 },
-  { walkSpeed: 3.1, firstWave: 18, lastWave: 190, bruteHealths: [750, 1440], minigunHits: 215, helicopterHits: 430 },
+  { walkSpeed: 2.4, firstWave: 8, lastWave: 40, bruteHealths: [700], minigunHits: 0, helicopterHits: 0 },
+  { walkSpeed: 2.5, firstWave: 9, lastWave: 65, bruteHealths: [1200], minigunHits: 140, helicopterHits: 0 },
+  { walkSpeed: 2.6, firstWave: 11, lastWave: 110, bruteHealths: [2200], minigunHits: 180, helicopterHits: 360 },
+  { walkSpeed: 2.65, firstWave: 11, lastWave: 120, bruteHealths: [700, 2300], minigunHits: 185, helicopterHits: 370 },
+  { walkSpeed: 2.7, firstWave: 12, lastWave: 130, bruteHealths: [750, 2400], minigunHits: 190, helicopterHits: 380 },
+  { walkSpeed: 2.75, firstWave: 12, lastWave: 138, bruteHealths: [800, 2500], minigunHits: 195, helicopterHits: 390 },
+  { walkSpeed: 2.8, firstWave: 12, lastWave: 146, bruteHealths: [850, 2600], minigunHits: 200, helicopterHits: 400 },
+  { walkSpeed: 2.85, firstWave: 13, lastWave: 152, bruteHealths: [900, 2700], minigunHits: 205, helicopterHits: 410 },
+  { walkSpeed: 2.88, firstWave: 13, lastWave: 158, bruteHealths: [950, 2800], minigunHits: 210, helicopterHits: 420 },
+  { walkSpeed: 2.9, firstWave: 13, lastWave: 164, bruteHealths: [1000, 2900], minigunHits: 215, helicopterHits: 430 },
 ];
 
 const FIRST_WAVE_START_Z = -29;
-const ROW_SPACING_IN_WAVE = 0.8;
-const PANEL_SPACING = 1.3;
+/** A wave is this much deeper for each zombie in it. */
+const WAVE_DEPTH_PER_ZOMBIE = 0.13;
+/** The part of a wave that is spread evenly over the lane; the others stand in clumps, so it matters where to aim. */
+const SCATTERED_SHARE = 0.45;
+/** From the middle of a clump to its farthest zombie, in columns and in units of depth. */
+const CLUMP_REACH = { columns: 2, depth: 1.8 };
+const PANEL_SPACING = 4.2;
 /** So that the last brute is fought in the middle of the horde, and neither lane is ever empty behind it. */
 const SECONDS_OF_ROAD_BEHIND_LAST_BRUTE = 12;
 
@@ -108,7 +113,7 @@ function planBrutes({ bruteHealths }: StageStrength, between: RandomBetween): Pl
   return [planBrute(lastArrivalSeconds - between(12, 18), bruteHealths[0]!), lastBrute];
 }
 
-/** Waves of irregular size and width at irregular distances, each on its own part of the lane. */
+/** Waves of irregular size at irregular distances, each over the whole width of the lane and thicker at some places. */
 function planZombies(
   { walkSpeed, firstWave, lastWave }: StageStrength,
   untilSeconds: number,
@@ -121,29 +126,45 @@ function planZombies(
     const stageShare = Math.max(0, (arrivalSeconds - 10) / 45);
     const typicalSize = firstWave + (lastWave - firstWave) * stageShare ** 1.3;
     const size = Math.round(typicalSize * between(0.7, 1.3));
-    const width = Math.round(between(4, 8));
-    const firstColumn = Math.round(between(0, ZOMBIE_COLUMN_COUNT - width));
-    for (let index = 0; index < size; index++) {
+    const depth = size * WAVE_DEPTH_PER_ZOMBIE * between(0.8, 1.4);
+    const scatteredCount = Math.round(size * SCATTERED_SHARE);
+    for (let index = 0; index < scatteredCount; index++) {
+      zombies.push({ column: columnInThird(index % 3, between), startZ: waveStartZ - between(0, depth) });
+    }
+    const clumps = Array.from({ length: Math.round(between(1, 2.5)) }, () => ({
+      column: between(0, ZOMBIE_COLUMN_COUNT - 1),
+      z: waveStartZ - between(0, depth),
+    }));
+    for (let index = scatteredCount; index < size; index++) {
+      const clump = clumps[index % clumps.length]!;
+      const column = Math.round(clump.column + between(-1, 1) * CLUMP_REACH.columns);
       zombies.push({
-        column: firstColumn + (index % width),
-        startZ: waveStartZ - (Math.floor(index / width) + between(0, 0.6)) * ROW_SPACING_IN_WAVE,
+        column: Math.min(ZOMBIE_COLUMN_COUNT - 1, Math.max(0, column)),
+        startZ: Math.min(waveStartZ, clump.z + between(-1, 1) * CLUMP_REACH.depth),
       });
     }
-    waveStartZ -= Math.ceil(size / width) * ROW_SPACING_IN_WAVE + between(2.5, 7) * walkSpeed;
+    waveStartZ -= depth + between(2, 4.5) * walkSpeed;
   }
   return zombies.sort((first, second) => second.startZ - first.startZ);
+}
+
+/** Some column of the left, the middle or the right third of the lane, for 0, 1 and 2. */
+function columnInThird(third: number, between: RandomBetween): number {
+  const firstColumn = Math.round((third * ZOMBIE_COLUMN_COUNT) / 3);
+  const columnAfterLast = Math.round(((third + 1) * ZOMBIE_COLUMN_COUNT) / 3);
+  return Math.floor(between(firstColumn, columnAfterLast));
 }
 
 function planPanels(untilSeconds: number, between: RandomBetween): number[] {
   const startZs: number[] = [];
   let nextZ = -between(3, 6) * PANEL_SPEED;
   while (-nextZ / PANEL_SPEED < untilSeconds) {
-    const burstCount = Math.round(between(4, 14));
+    const burstCount = Math.round(between(1, 3));
     for (let index = 0; index < burstCount; index++) {
       startZs.push(nextZ);
       nextZ -= PANEL_SPACING;
     }
-    nextZ -= between(3, 8) * PANEL_SPEED;
+    nextZ -= between(2.5, 6) * PANEL_SPEED;
   }
   return startZs;
 }

@@ -9,8 +9,8 @@ import { paintZombieSkin } from './zombie-skin';
 const WALK_POSES = 10;
 const FALL_POSES = 6;
 const HEADINGS = [-0.38, 0.04, 0.42];
-/** The angles at which the camera sees the bridge, from its far end to just in front of the squad. */
-const ELEVATIONS = [0.33, 0.45, 0.6, 0.78];
+/** The angles at which the camera sees the bridge, from its far end to just in front of the soldier: see bridge-camera.ts. */
+const ELEVATIONS = [0.36, 0.49, 0.65, 0.85];
 const ZOMBIE_SCALE = 1.36;
 const PICTURES_PER_ZOMBIE = 4;
 const KNOT_WIDTH = 1.1;
@@ -60,7 +60,7 @@ export function createZombieHorde(
 
   /**
    * One zombie of the game is drawn as a small knot of them: the horde the user approved is a dense carpet, and the game
-   * is balanced for fewer. The others trail behind it, so none of them reaches the squad or a container before it does.
+   * is balanced for fewer. The others trail behind it, so none of them reaches the soldier or a container before it does.
    */
   function addKnot(x: number, y: number, z: number, variety: number, pose: number, brightness: number): void {
     for (let member = 0; member < PICTURES_PER_ZOMBIE; member++) {

@@ -15,7 +15,6 @@ import {
 import {
   EXPLOSION_CAPACITY,
   EXPLOSION_SECONDS,
-  SQUAD_CAPACITY,
   TRACER_CAPACITY,
   type BridgeWorldView,
   type HelicopterView,
@@ -43,8 +42,8 @@ const FLASH_NEARER = 1.4;
 const TRACER_Y = 1.3;
 const TRACER_LENGTH = 1.65;
 const TRACER_WIDTH = 0.38;
-const GROWTH_GLOW_SECONDS = 0.6;
-const GROWTH_RAYS = 16;
+const POWER_UP_GLOW_SECONDS = 0.6;
+const POWER_UP_RAYS = 16;
 
 /** One shot of the helicopter crosses the air in this time, as two bright streaks from its nose to the target. */
 const HELICOPTER_SHOT_SECONDS = 0.16;
@@ -55,7 +54,7 @@ const HELICOPTER_QUADS = 5;
 const QUADS_PER_EXPLOSION = 1 + FIREBALLS_PER_EXPLOSION + SMOKES_PER_EXPLOSION + SPARKS_PER_EXPLOSION;
 /** All that the view can hold at one moment, so nothing is ever left out. */
 const CAPACITY =
-  EXPLOSION_CAPACITY * QUADS_PER_EXPLOSION + TRACER_CAPACITY + SQUAD_CAPACITY + 1 + GROWTH_RAYS + HELICOPTER_QUADS;
+  EXPLOSION_CAPACITY * QUADS_PER_EXPLOSION + TRACER_CAPACITY + 1 + 1 + POWER_UP_RAYS + HELICOPTER_QUADS;
 
 export type FireEffects = { mesh: Mesh; update(view: BridgeWorldView): void };
 
@@ -173,13 +172,13 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
     }
   }
 
-  /** Golden light that rises around the squad when a soldier joins it. */
-  function addGrowthLight(x: number, z: number, growth: number): void {
+  /** Golden light that rises around the soldier when he gains power. */
+  function addPowerUpLight(x: number, z: number, growth: number): void {
     const fade = 1 - growth;
     addOnRoad(x, z, 3.6 + growth * 1.4, 0.5, fade);
-    for (let ray = 0; ray < GROWTH_RAYS; ray++) {
+    for (let ray = 0; ray < POWER_UP_RAYS; ray++) {
       const chance = fraction(ray * 0.618);
-      const angle = (ray / GROWTH_RAYS) * Math.PI * 2;
+      const angle = (ray / POWER_UP_RAYS) * Math.PI * 2;
       const distance = 2.2 + chance * 0.7;
       const height = (0.7 + chance * 0.9) * (0.5 + growth);
       add(STREAK, x + Math.cos(angle) * distance, height + growth * 2.2, z + Math.sin(angle) * distance,
@@ -217,7 +216,7 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
   const layers = [addSmoke, addFireballs, addSparks];
   return {
     mesh,
-    update({ explosions, tracers, squad, helicopter }) {
+    update({ explosions, tracers, soldier, helicopter }) {
       count = 0;
       // Drawn in this order: what is added later covers what came before.
       for (let slot = 0; slot < explosions.capacity; slot++) {
@@ -240,19 +239,17 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
         add(STREAK, tracers.x[slot]!, TRACER_Y, tracers.z[slot]!, TRACER_WIDTH / 2, 0, 0, 0, 0, -TRACER_LENGTH / 2,
           0, 0, 1);
       }
-      for (let soldier = 0; soldier < squad.count; soldier++) {
-        const age = squad.secondsSinceShot[soldier]! / FLASH_SECONDS;
-        if (age >= 1) continue;
-        // Drawn nearer to the camera than it is, or the helmets of the next row would hide most of the flashes.
-        const x = squad.x[soldier]! + MUZZLE.x + towardCamera.x * FLASH_NEARER;
+      const flashAge = soldier.secondsSinceShot / FLASH_SECONDS;
+      if (flashAge < 1 && soldier.power > 0) {
+        // Drawn nearer to the camera than it is, or the soldier himself would hide most of it.
+        const x = soldier.x + MUZZLE.x + towardCamera.x * FLASH_NEARER;
         const y = MUZZLE.y + towardCamera.y * FLASH_NEARER;
-        const z = squad.z[soldier]! + MUZZLE.z + towardCamera.z * FLASH_NEARER;
-        const variety = fraction(soldier * 0.618);
-        addFacing(MUZZLE_FLASH, x, y, z, 0.64 * (1 - age * 0.6), variety * 6.28, age, variety, 1 - age * 0.6);
+        const z = soldier.z + MUZZLE.z + towardCamera.z * FLASH_NEARER;
+        addFacing(MUZZLE_FLASH, x, y, z, 0.64 * (1 - flashAge * 0.6), 0, flashAge, 0, 1 - flashAge * 0.6);
       }
       if (helicopter.isActive) addHelicopterShot(helicopter);
-      const growth = squad.secondsSinceGrowth / GROWTH_GLOW_SECONDS;
-      if (growth < 1 && squad.count > 0) addGrowthLight(squad.x[0]!, squad.z[0]!, growth);
+      const growth = soldier.secondsSincePowerUp / POWER_UP_GLOW_SECONDS;
+      if (growth < 1 && soldier.power > 0) addPowerUpLight(soldier.x, soldier.z, growth);
       geometry.instanceCount = count;
       buffer.clearUpdateRanges();
       buffer.addUpdateRange(0, count * FLOATS_PER_QUAD);

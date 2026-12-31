@@ -38,8 +38,8 @@ export class StageSession {
     if (this.currentSimulation.phase === 'waiting') this.currentSimulation.start();
   }
 
-  dragSquad(roadUnits: number): void {
-    this.currentSimulation.moveSquad(this.currentSimulation.squadTargetX + roadUnits);
+  dragSoldier(roadUnits: number): void {
+    this.currentSimulation.moveSoldier(this.currentSimulation.soldierTargetX + roadUnits);
   }
 
   restart(): void {

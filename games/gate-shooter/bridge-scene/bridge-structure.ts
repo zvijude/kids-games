@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createSeededRandom } from '../seeded-random';
-import { BRIDGE_FAR_Z, BRIDGE_NEAR_Z, DIVIDER_NEAR_Z, LEFT_LANE, RIGHT_LANE, WATER_Y } from './bridge-layout';
+import { BRIDGE_FAR_Z, BRIDGE_NEAR_Z, DIVIDER_NEAR_Z, LEFT_LANE, RAIL_REACH, RIGHT_LANE, WATER_Y } from './bridge-layout';
 import { paintGeometry } from './scene-models';
 
 const DECK_TILE_LENGTH = 16;
@@ -50,7 +50,7 @@ function createSolids(): Mesh {
       box(STONE_DARK, [width, DECK_THICKNESS, length], [(lane.minX + lane.maxX) / 2, -DECK_THICKNESS / 2 - 0.02, middleZ]),
     );
   }
-  // The plaza in front of the divider joins the two lanes, and the squad crosses there.
+  // The plaza in front of the divider joins the two lanes, and the soldier crosses there.
   const gapWidth = RIGHT_LANE.minX - LEFT_LANE.maxX;
   const gapMiddleX = (RIGHT_LANE.minX + LEFT_LANE.maxX) / 2;
   const plazaLength = BRIDGE_NEAR_Z - DIVIDER_NEAR_Z;
@@ -65,8 +65,8 @@ function createSolids(): Mesh {
     box('#cfcac3', [gapWidth + 0.45, 0.16, 1], [gapMiddleX, 1.4, DIVIDER_NEAR_Z]),
   );
 
-  pushRail(parts, LEFT_LANE.minX - 0.12, BRIDGE_NEAR_Z, 1);
-  pushRail(parts, RIGHT_LANE.maxX + 0.12, BRIDGE_NEAR_Z, -1);
+  pushRail(parts, LEFT_LANE.minX - RAIL_REACH / 2, BRIDGE_NEAR_Z, 1);
+  pushRail(parts, RIGHT_LANE.maxX + RAIL_REACH / 2, BRIDGE_NEAR_Z, -1);
   pushRail(parts, LEFT_LANE.maxX + 0.06, DIVIDER_NEAR_Z, -1);
   pushRail(parts, RIGHT_LANE.minX - 0.06, DIVIDER_NEAR_Z, 1);
 
@@ -85,7 +85,7 @@ function pushRail(parts: BufferGeometry[], x: number, nearZ: number, inward: 1 |
   const length = nearZ - BRIDGE_FAR_Z;
   const middleZ = (nearZ + BRIDGE_FAR_Z) / 2;
   parts.push(
-    box('#7c838f', [0.24, 0.12, length], [x, RAIL_HEIGHT, middleZ]),
+    box('#7c838f', [RAIL_REACH, 0.12, length], [x, RAIL_HEIGHT, middleZ]),
     box(RAIL_DARK, [0.2, 0.18, length], [x, 0.09, middleZ]),
   );
   for (let z = nearZ - RAIL_SECTION / 2; z > BRIDGE_FAR_Z; z -= RAIL_SECTION) {

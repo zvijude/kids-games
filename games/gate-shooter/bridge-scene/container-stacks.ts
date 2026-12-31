@@ -24,7 +24,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CONTAINER_SIZE, WATER_Y } from './bridge-layout';
-import type { BridgeWorldView, ContainerCargo, ContainerView, SquadView } from './bridge-world-view';
+import type { BridgeWorldView, ContainerCargo, ContainerView, SoldierView } from './bridge-world-view';
 import { createHelicopterFigure } from './helicopter-figure';
 import { mergeModel, paintGeometry } from './scene-models';
 
@@ -116,16 +116,16 @@ export function createContainerStacks(
     }
   }
 
-  /** The gun that was won leaps from the container to the squad. */
-  function throwMinigun({ x, frontZ }: ContainerView, brokenSeconds: number, squad: SquadView): void {
+  /** The gun that was won leaps from the container to the soldier. */
+  function throwMinigun({ x, frontZ }: ContainerView, brokenSeconds: number, soldier: SoldierView): void {
     const way = brokenSeconds / MINIGUN_THROW_SECONDS;
-    if (way >= 1 || squad.count === 0) return;
+    if (way >= 1 || soldier.power === 0) return;
     const fromZ = frontZ - CARGO_FROM_FRONT;
     minigun.visible = true;
     minigun.position.set(
-      x + (squad.x[0]! - x) * way,
+      x + (soldier.x - x) * way,
       (CONTAINER_SIZE.height + CARGO_ABOVE_ROOF) * (1 - way) + 1.5 * way + Math.sin(way * Math.PI) * 3,
-      fromZ + (squad.z[0]! - fromZ) * way,
+      fromZ + (soldier.z - fromZ) * way,
     );
     minigun.scale.setScalar(MINIGUN_SCALE * (1 + Math.sin(way * Math.PI) * 0.35) * (1 - way ** 6));
   }
@@ -148,7 +148,7 @@ export function createContainerStacks(
 
   return {
     root,
-    update({ containers, helicopter: flight, squad }, seconds) {
+    update({ containers, helicopter: flight, soldier }, seconds) {
       minigun.visible = false;
       helicopter.root.visible = false;
       sections.count = 0;
@@ -158,7 +158,7 @@ export function createContainerStacks(
         if (!container.isPresent) continue;
         if (container.brokenSeconds !== null) {
           addBurst(container, container.brokenSeconds);
-          if (container.cargo === 'minigun') throwMinigun(container, container.brokenSeconds, squad);
+          if (container.cargo === 'minigun') throwMinigun(container, container.brokenSeconds, soldier);
           else helicopterClimb = container.brokenSeconds;
         } else if (container.sinkSeconds !== null) {
           addSinking(container, container.sinkSeconds, seconds);

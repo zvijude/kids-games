@@ -110,7 +110,7 @@ button:active:enabled {
   font-weight: 700;
 }
 
-/* At the bottom of the screen, under the squad and under the thumb that is about to drag it. */
+/* At the bottom of the screen, under the soldier and under the thumb that is about to drag him. */
 .drag-hint {
   margin-top: auto;
   padding: 8px 22px;
@@ -136,7 +136,7 @@ button:active:enabled {
   animation: end-of-stage-appear 220ms ease-out;
 }
 
-/* In the flow of the hud, right under the top bar: the squad and the end of the boss stay in view below it. */
+/* In the flow of the hud, right under the top bar: the soldier and the end of the boss stay in view below it. */
 .win-card {
   display: flex;
   flex-direction: column;

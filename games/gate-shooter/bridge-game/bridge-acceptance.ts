@@ -35,8 +35,8 @@ export type StagePlaythrough = {
   phase: 'won' | 'lost' | 'unfinished';
   lossCause: string | null;
   seconds: number;
-  mostSoldiers: number;
-  soldiersLeft: number;
+  highestPower: number;
+  powerLeft: number;
   brokenContainers: number;
 };
 
@@ -44,11 +44,11 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
   const simulation = new BridgeSimulation(stageNumber, seed);
   simulation.start();
   let steps = 0;
-  let mostSoldiers = 0;
+  let highestPower = 0;
   while (simulation.phase === 'running' && steps < LONGEST_STAGE_SECONDS * 60) {
     player(simulation);
     simulation.step(1 / 60);
-    mostSoldiers = Math.max(mostSoldiers, simulation.squadCount);
+    highestPower = Math.max(highestPower, simulation.soldierPower);
     steps += 1;
   }
   const { phase, lossCause, view } = simulation;
@@ -56,8 +56,8 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
     phase: phase === 'won' || phase === 'lost' ? phase : 'unfinished',
     lossCause,
     seconds: steps / 60,
-    mostSoldiers,
-    soldiersLeft: simulation.squadCount,
+    highestPower,
+    powerLeft: simulation.soldierPower,
     brokenContainers: view.containers.filter(({ brokenSeconds }) => brokenSeconds !== null).length,
   };
 }
@@ -76,6 +76,6 @@ export function playGoodPlayer(stageNumber: number): StagePlaythrough[] {
 
 function fixedPlaces(): number[] {
   const places: number[] = [];
-  for (let x = LEFT_LANE.minX; x < RIGHT_LANE.maxX; x += 0.5) places.push(x);
+  for (let x = LEFT_LANE.minX; x < RIGHT_LANE.maxX; x += 0.6)places.push(x);
   return [...places, RIGHT_LANE.maxX];
 }

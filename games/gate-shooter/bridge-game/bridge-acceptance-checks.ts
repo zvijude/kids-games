@@ -50,8 +50,8 @@ function describeGoodPlaythroughs(stageNumber: number, playthroughs: readonly St
   return [
     `stage ${stageNumber} good player: ${winRate(playthroughs).toFixed(2)}`,
     `win seconds ${range(wins.map(({ seconds }) => seconds))}`,
-    `most soldiers ${range(wins.map(({ mostSoldiers }) => mostSoldiers))}`,
-    `soldiers left ${range(wins.map(({ soldiersLeft }) => soldiersLeft))}`,
+    `highest power ${range(wins.map(({ highestPower }) => highestPower))}`,
+    `power left ${range(wins.map(({ powerLeft }) => powerLeft))}`,
     `containers broken ${wins.map(({ brokenContainers }) => brokenContainers).join('')}`,
     `losses: ${losses.join(', ') || 'none'}`,
   ].join(' | ');

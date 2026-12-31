@@ -1,12 +1,12 @@
 import { Color, type Mesh, type WebGLRenderer } from 'three';
-import { SQUAD_Z } from './bridge-layout';
+import { SOLDIER_Z } from './bridge-layout';
 import type { BridgeWorldView } from './bridge-world-view';
 import { CharacterCrowd, photographCharacter } from './character-sprites';
 import { findClip, forEachMesh, standardMaterialOf, type AnimatedModel } from './scene-models';
 
 const STAND_POSES = 5;
 const RUN_POSES = 8;
-/** The camera stands over the middle of the bridge, so it sees soldiers at the sides turned a little. */
+/** The camera stands over the middle of the bridge, so it sees a soldier at the side turned a little. */
 const HEADINGS = [-0.24, 0, 0.24];
 const SOLDIER_SCALE = 0.93;
 const RUN_CYCLES_PER_SECOND = 1.7;
@@ -28,14 +28,13 @@ const HIDDEN_GEAR = [
   'Knife_1',
 ];
 
-export type SoldierSquad = { crowd: CharacterCrowd; update(view: BridgeWorldView, seconds: number): void };
+export type SoldierFigure = { crowd: CharacterCrowd; update(view: BridgeWorldView, seconds: number): void };
 
-export function createSoldierSquad(
+export function createSoldierFigure(
   renderer: WebGLRenderer,
   model: AnimatedModel,
-  capacity: number,
-  camera: { z: number; elevationOfSquad: number },
-): SoldierSquad {
+  camera: { z: number; elevationOfSoldier: number },
+): SoldierFigure {
   const { figure } = model;
   for (const name of HIDDEN_GEAR) {
     const gear = figure.getObjectByName(name);
@@ -53,7 +52,7 @@ export function createSoldierSquad(
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
   });
-  // The model faces the player, and the squad turns its back to him.
+  // The model faces the player, and the soldier turns his back to him.
   figure.rotation.y = Math.PI;
 
   const stand = findClip(model, 'Idle_Shoot');
@@ -64,27 +63,26 @@ export function createSoldierSquad(
       ...Array.from({ length: STAND_POSES }, (_, index) => ({ clip: stand, position: index / STAND_POSES })),
       ...Array.from({ length: RUN_POSES }, (_, index) => ({ clip: run, position: index / RUN_POSES })),
     ],
-    elevations: [camera.elevationOfSquad],
+    elevations: [camera.elevationOfSoldier],
     headings: HEADINGS,
     pictureSize: 3.5,
     middle: { y: 1.1, z: -0.6 },
     picturePixels: 192,
   });
-  const crowd = new CharacterCrowd(sheet, capacity, 0.25);
+  const crowd = new CharacterCrowd(sheet, 1, 0.25);
 
   return {
     crowd,
-    update({ squad }, seconds) {
-      const isRunning = Math.abs(squad.speedX) > RUN_FROM_SPEED;
+    update({ soldier }, seconds) {
+      const { x, z, power, speedX, secondsSinceShot } = soldier;
+      const isRunning = Math.abs(speedX) > RUN_FROM_SPEED;
       crowd.begin();
-      for (let index = 0; index < squad.count; index++) {
-        const x = squad.x[index]!;
-        const z = squad.z[index]!;
-        const angle = Math.atan2(x, camera.z - SQUAD_Z);
+      if (power > 0) {
+        const angle = Math.atan2(x, camera.z - SOLDIER_Z);
         const heading = angle < -0.12 ? 0 : angle > 0.12 ? 2 : 1;
         // The kick of the gun: the shooting animation runs once from each shot and rests at its last pose.
-        const kick = Math.min(STAND_POSES - 1, Math.floor((squad.secondsSinceShot[index]! / 0.2) * STAND_POSES));
-        const step = Math.floor((seconds * RUN_CYCLES_PER_SECOND + index * 0.37) * RUN_POSES) % RUN_POSES;
+        const kick = Math.min(STAND_POSES - 1, Math.floor((secondsSinceShot / 0.2) * STAND_POSES));
+        const step = Math.floor(seconds * RUN_CYCLES_PER_SECOND * RUN_POSES) % RUN_POSES;
         crowd.add(x, 0, z, SOLDIER_SCALE, isRunning ? STAND_POSES + step : kick, heading, 1);
       }
       crowd.end();
