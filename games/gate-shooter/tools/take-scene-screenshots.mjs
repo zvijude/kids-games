@@ -9,21 +9,35 @@
 //     --url=https://..     photographs this deployed page instead of the local source
 //     --measure            also starts the stage live with one touch and prints the frame time of its first seconds;
 //                          only with the local source
+//     --port=4151          the port of the local server (default: 4150)
+//     --shots=<file.json>  many pictures in one run, instead of --stage, --seconds and --boss: a list of
+//                          {"name": "barrier-worn", "stage": 9, "seconds": 15.5}, each also with "screen" and "boss" as
+//                          above, and with "after": JavaScript on `view` and `simulation` that sets by hand a state the
+//                          good player never reaches, like "view.barrier.strength = 3". find-picture-moments.mjs finds
+//                          the seconds
+//
+// More than one picture are also put side by side with their names in contact-sheet.png.
 //
 // It serves the site with vite inside this process and drives the headless shell that Playwright already installed
-// over the DevTools protocol. Everything it starts is stopped at the end, also after a failure.
+// over the DevTools protocol. Everything it starts is stopped at the end, also after a failure and when it takes too
+// long.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import { createServer } from 'vite';
+import { readToolOptions } from './read-tool-options.mjs';
 
 const HEADLESS_SHELL_BUILDS = ['1260', '1248'];
 const READY_TIMEOUT_MS = 60_000;
 /** The measurement ends at the first of the two. */
 const MEASURED_FRAMES = 600;
 const LONGEST_MEASURE_MS = 20_000;
+/** The whole run hung twice without an end. A busy computer needs several times as long as an idle one. */
+const LONGEST_RUN_MS = { withoutPictures: 120_000, forEachPicture: 60_000 };
+const CONTACT_SHEET = { columns: 6, pictureHeight: 720, nameHeight: 36, gap: 8 };
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const [outputDirectory, ...optionArguments] = process.argv.slice(2);
@@ -31,17 +45,46 @@ if (outputDirectory === undefined || outputDirectory.startsWith('--')) {
   console.error('Usage: node take-scene-screenshots.mjs <output-directory> [--stage=..] [--seconds=..] [--measure]');
   process.exit(2);
 }
-const options = new Map(
-  optionArguments.map((argument) => {
-    const separator = argument.indexOf('=');
-    return separator < 0 ? [argument.slice(2), ''] : [argument.slice(2, separator), argument.slice(separator + 1)];
-  }),
-);
+const options = readToolOptions(optionArguments, [
+  'stage', 'seconds', 'boss', 'screen', 'url', 'measure', 'port', 'shots',
+]);
 const stageNumber = options.get('stage') ?? '1';
-const secondsList = (options.get('seconds') ?? '2,20,45').split(',').filter((text) => text !== '');
-const bossKind = options.get('boss');
-const [screenWidth,screenHeight] = (options.get('screen') ?? '375x812').split('x').map(Number);
-const SCREEN = { width: screenWidth, height: screenHeight, deviceScaleFactor: 2, mobile: true };
+const screenText = options.get('screen') ?? '375x812';
+const SCREEN = readScreen(screenText);
+const shots = options.has('shots') ? readShots(options.get('shots')) : shotsOfOneStage();
+
+function readScreen(text) {
+  const [, width, height] = /^(\d+)x(\d+)$/.exec(text) ?? [];
+  if (width === undefined) throw new Error(`Not a size of a screen like 375x812: ${text}`);
+  return { width: Number(width), height: Number(height), deviceScaleFactor: 2, mobile: true };
+}
+
+function shotsOfOneStage() {
+  const boss = options.get('boss');
+  const bossInName = boss === undefined ? '' : `-${boss}`;
+  const secondsList = (options.get('seconds') ?? '2,20,45').split(',').filter((text) => text !== '');
+  return secondsList.map((seconds) => ({
+    name: `stage-${stageNumber}${bossInName}-${seconds.replace('.', '_')}`, stage: stageNumber, seconds, boss,
+  }));
+}
+
+function readShots(file) {
+  for (const name of ['stage', 'seconds', 'boss', 'measure']) {
+    if (options.has(name)) throw new Error(`--${name} does not go with --shots`);
+  }
+  const shotsInFile = JSON.parse(readFileSync(file, 'utf8'));
+  const knownFields = ['name', 'stage', 'seconds', 'screen', 'boss', 'after'];
+  for (const shot of shotsInFile) {
+    const unknownField = Object.keys(shot).find((field) => !knownFields.includes(field));
+    if (unknownField !== undefined) throw new Error(`A shot has no field ${unknownField}; it has ${knownFields.join(', ')}`);
+    if (!/^[\w.-]+$/.test(shot.name)) throw new Error(`The name of a shot is the name of its file: ${JSON.stringify(shot)}`);
+    if (shot.after !== undefined && options.has('url')) throw new Error('"after" works only with the local source');
+  }
+  const names = shotsInFile.map(({ name }) => name);
+  const repeatedName = names.find((name, index) => names.indexOf(name) !== index);
+  if (repeatedName !== undefined) throw new Error(`Two shots have the name ${repeatedName}`);
+  return shotsInFile;
+}
 
 const IS_WINDOWS = process.platform === 'win32';
 /** The server has no graphics card, so there the scene is drawn by the processor: right pictures, slow frames. */
@@ -149,22 +192,39 @@ async function openScene(page, url) {
   throw new Error(`The scene was not ready in time: ${url}`);
 }
 
-/** The browser's files stay locked for a moment after it is gone. */
+/** For a moment after the browser is gone its files stay locked, and its child processes may write them again. */
 async function removeProfile(profileDirectory) {
   for (let attempt = 0; attempt < 20; attempt++) {
     try {
       rmSync(profileDirectory, { recursive: true, force: true });
-      return;
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      // Tried again below.
     }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    if (!existsSync(profileDirectory)) return;
   }
   console.log(`Could not remove the temporary directory ${profileDirectory}`);
+}
+
+/** What stopWhenTooLong has to clean: {browser, profileDirectory} while a browser runs. */
+let runningBrowser = null;
+
+/** The timer is not stopped anywhere: the process ends by process.exit. */
+function stopWhenTooLong(milliseconds) {
+  setTimeout(async () => {
+    console.error(`Stopped: the run took more than ${milliseconds / 1000} s`);
+    if (runningBrowser !== null) {
+      runningBrowser.browser.kill('SIGKILL');
+      await removeProfile(runningBrowser.profileDirectory);
+    }
+    process.exit(1);
+  }, milliseconds);
 }
 
 async function withBrowser(extraFlags, work) {
   const profileDirectory = mkdtempSync(path.join(tmpdir(), 'scene-screenshots-'));
   const { browser, address } = startHeadlessShell(profileDirectory, extraFlags);
+  runningBrowser = { browser, profileDirectory };
   try {
     const page = await connect(await address);
     try {
@@ -178,25 +238,90 @@ async function withBrowser(extraFlags, work) {
     await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 3000))]);
     browser.kill();
     await removeProfile(profileDirectory);
+    runningBrowser = null;
   }
 }
 
+/** Lets the page run the "after" of a shot, in the served code only: nothing of it is in the source or in the built site. */
+function createAfterPlugin() {
+  const pictureFile = path.join(repositoryRoot, 'games/gate-shooter/bridge-picture.ts');
+  const returnLine = 'return { stageNumber, simulation, secondsSinceEnd };';
+  const runAfter = `const after = new URLSearchParams(window.location.search).get('after');
+    if (after !== null) new Function('view', 'simulation', after)(simulation.view, simulation);`;
+  // Looked at here and not when the page asks for it: there the error would only show as a page that is never ready.
+  if (!readFileSync(pictureFile, 'utf8').includes(returnLine)) {
+    throw new Error(`"after" needs this line, which is no longer in ${pictureFile}: ${returnLine}`);
+  }
+  return {
+    name: 'after-of-a-shot',
+    enforce: 'pre',
+    transform: (code, id) =>
+      id.endsWith('/bridge-picture.ts') ? code.replace(returnLine, `${runAfter}\n  ${returnLine}`) : null,
+  };
+}
+
+/** An address that asks for no possible picture opens the game itself, and that would be photographed instead. */
+async function checkShots() {
+  const { readBridgePictureRequest } = await server.ssrLoadModule('/games/gate-shooter/bridge-picture-request.ts');
+  for (const shot of shots) {
+    if (readBridgePictureRequest(addressSearchOf(shot)) === null) throw new Error(`No such picture: ${JSON.stringify(shot)}`);
+  }
+}
+
+function addressSearchOf({ stage, seconds, boss, after }) {
+  const search = new URLSearchParams({ stage, seconds });
+  if (boss !== undefined) search.set('boss', boss);
+  if (after !== undefined) search.set('after', after);
+  return `?${search}`;
+}
+
+/** All the pictures in rows, each under its name. */
+async function writeContactSheet(names) {
+  const { columns, pictureHeight, nameHeight, gap } = CONTACT_SHEET;
+  const pictures = await Promise.all(
+    names.map(async (name) => {
+      const resized = sharp(path.join(outputDirectory, `${name}.png`)).resize({ height: pictureHeight });
+      const { data, info } = await resized.png().toBuffer({ resolveWithObject: true });
+      return { name, data, width: info.width };
+    }),
+  );
+  const columnWidth = Math.max(...pictures.map(({ width }) => width)) + gap;
+  const rowHeight = nameHeight + pictureHeight + gap;
+  const layers = pictures.flatMap(({ name, data, width }, index) => {
+    const left = (index % columns) * columnWidth;
+    const top = Math.floor(index / columns) * rowHeight;
+    const nameImage = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${nameHeight}">
+      <text x="4" y="25" font-family="sans-serif" font-size="22">${name}</text></svg>`;
+    return [{ input: Buffer.from(nameImage), left, top }, { input: data, left, top: top + nameHeight }];
+  });
+  const file = path.join(outputDirectory, 'contact-sheet.png');
+  const size = {
+    width: Math.min(columns, pictures.length) * columnWidth,
+    height: Math.ceil(pictures.length / columns) * rowHeight,
+  };
+  await sharp({ create: { ...size, channels: 3, background: 'white' } }).composite(layers).png().toFile(file);
+  console.log(file);
+}
+
+stopWhenTooLong(LONGEST_RUN_MS.withoutPictures + shots.length * LONGEST_RUN_MS.forEachPicture);
 const server = await createServer({
   root: repositoryRoot,
   logLevel: 'error',
+  plugins: shots.some(({ after }) => after !== undefined) ? [createAfterPlugin()] : [],
   // hmr off: a file saved during the run would open the page again in the middle of a picture.
-  server: { host: '127.0.0.1', port: 4150, hmr: false },
+  server: { host: '127.0.0.1', port: Number(options.get('port') ?? 4150), hmr: false },
 });
 try {
   await server.listen();
+  await checkShots();
   // --url photographs a deployed page instead: only there do the asset paths under the site's sub-folder show.
   const pageAddress = options.get('url') ?? `${server.resolvedUrls.local[0]}games/gate-shooter/index.html`;
   mkdirSync(outputDirectory, { recursive: true });
 
   await withBrowser([], async (page) => {
-    for (const [index, seconds] of secondsList.entries()) {
-      const bossInAddress = bossKind === undefined ? '' : `&boss=${bossKind}`;
-      await openScene(page, `${pageAddress}?stage=${stageNumber}&seconds=${seconds}${bossInAddress}`);
+    for (const [index, shot] of shots.entries()) {
+      await page.send('Emulation.setDeviceMetricsOverride', readScreen(shot.screen ?? screenText));
+      await openScene(page, pageAddress + addressSearchOf(shot));
       if (index === 0) {
         const graphicsCard = await evaluate(
           page,
@@ -206,12 +331,12 @@ try {
         console.log('graphics card:', graphicsCard);
       }
       const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-      const bossInName = bossKind === undefined ? '' : `-${bossKind}`;
-      const file = path.join(outputDirectory, `stage-${stageNumber}${bossInName}-${seconds.replace('.', '_')}.png`);
+      const file = path.join(outputDirectory, `${shot.name}.png`);
       writeFileSync(file, Buffer.from(data, 'base64'));
       console.log(file, JSON.stringify(await evaluate(page, '({ ...document.documentElement.dataset })')));
     }
   });
+  if (shots.length > 1) await writeContactSheet(shots.map(({ name }) => name));
 
   if (options.has('measure')) {
     // Without the frame rate limit, so that the time shown is the time a frame takes and not the screen's rate.
@@ -223,7 +348,7 @@ try {
         `import('/games/gate-shooter/shooter-saved-progress.ts').then((module) => module.saveStageReached(${stageNumber}))`,
       );
       await openScene(page, pageAddress);
-      const middle = { x: Math.round(screenWidth / 2), y: Math.round(screenHeight / 2) };
+      const middle = { x: Math.round(SCREEN.width / 2), y: Math.round(SCREEN.height / 2) };
       await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [middle] });
       await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await new Promise((resolve) => setTimeout(resolve, 3000));

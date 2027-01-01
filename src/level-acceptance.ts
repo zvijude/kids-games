@@ -45,6 +45,9 @@ export function playStroke(levelDefinition: LevelDefinition, stroke: WorldPoint[
   gameSimulation.finishDrawing();
   for (let stepIndex = 0; stepIndex < LONGEST_RUN_STEPS && gameSimulation.phase === 'running'; stepIndex += 1) {
     gameSimulation.step(STEP_SECONDS);
+    // From the moment a pet is hurt the level can only be lost. The seconds the game goes on showing after that were
+    // almost half the time of the slowest report, which then passed its time limit on a busy machine.
+    if (gameSimulation.petSnapshots().some(({ hurtCause }) => hurtCause !== null)) break;
   }
   return {
     outcome: gameSimulation.phase === 'won' ? 'won' : 'lost',

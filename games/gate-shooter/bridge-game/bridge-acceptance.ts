@@ -22,6 +22,16 @@ export const PLAYED_SEEDS: readonly number[] = Array.from({ length: 20 }, (_, in
 
 export const LONGEST_STAGE_SECONDS = 120;
 
+// The limits that bridge-acceptance-checks.ts holds every stage to. They are here and not there because
+// tools/measure-win-rates.mjs reads them too, and cannot load a file that imports vitest.
+/** Up to this stage the game still teaches, and a player who does not read the road may win too. */
+export const LAST_TEACHING_STAGE = 2;
+export const LOWEST_GOOD_WIN_RATE = 0.9;
+export const HIGHEST_LAZY_WIN_RATE = 0.15;
+/** How long a stage that the good player wins may take him. */
+export const SHORTEST_WIN_SECONDS = 30;
+export const LONGEST_WIN_SECONDS = 90;
+
 type NamedPlayer = { name: string; create: (seed: number) => ScriptedPlayer };
 
 export const LAZY_PLAYERS: readonly NamedPlayer[] = [

@@ -1,0 +1,69 @@
+# Extending gate-shooter (bosses, stages, enemies, power-ups, panels)
+
+What building the three bosses, the seven new things and the ten stages taught. Start a new boss, stage or challenge from here. General lessons for every game are in the skill `build-game`. In the code a gate is called "panel".
+
+## Order of work
+
+1. Rules, with a plain look, in no real stage. Seeded runs must stay identical (`tools/compare-seeded-runs.mjs`), so this step cannot break the balance.
+2. Stages and balance. Touches `bridge-stage-plan.ts` and `scripted-players.ts`, and their tests.
+3. Look and pictures. Touches `bridge-scene/`. No rule and no number of the balance changes: the seeded runs are identical again.
+
+Several new things go through each step together: every step has a fixed cost (install, suite, measuring, pictures). Before a plan is written, its numbers (how long a boss holds the road, when a container breaks) are measured by the tools or read in the code and not estimated: a wrong estimate in a brief cost rounds of tuning.
+
+## Tools (`tools/`, each has its usage at the top)
+
+Never write another measuring script in a scratch folder: each of these was rewritten three to five times before it was kept here. What is missing is added to them.
+
+- `measure-win-rates.mjs`: win rates of the scripted players by stage and seed, with stage numbers and constants overridden without editing files, and a random search over one stage.
+- `compare-seeded-runs.mjs`: proves that a change left the runs of the stages alone. Write the file before the first edit.
+- `find-picture-moments.mjs`: the second at which each thing is best seen, as the picture tool plays. Moments move with every balance change, so it runs after the last one.
+- `take-scene-screenshots.mjs`: headless pictures; `--shots` takes a list in one run and can set a state by hand that the good player never reaches, and a contact sheet shows them in one look.
+
+Balance with these and run `pnpm exec vitest run` on the changed stage's `bridge-acceptance-stage-N.test.ts` and on `bridge-stage-plan.test.ts` when a candidate is chosen, before the whole suite: a search does not run the tests of the plan. The suite takes minutes, several times longer on a busy machine, so it runs once at the end, in the background. A test that failed on its time limit under load says nothing about the rules. Always `pnpm exec`, since `npx` fails here.
+
+## Where a new thing goes
+
+Type errors lead to most places. These give no error when forgotten:
+
+- **Boss kind**: `BOSS_CAPACITY` (the warm-up world holds one of each kind at once, so a fourth kind needs a fourth place); the `else` in `advanceBosses` (`boss-rules.ts`) and in `poseBoss` (`boss-figures.ts`), which silently make an unknown kind a brute; `BOSS_KINDS` in `bridge-picture-request.ts`. Its rules go in a file of their own like `charger-rules.ts`, with its numbers on top. Its time on the road goes in `BOSS_APPROACHES`, held to the rules by a test in `boss-rules.test.ts`. A new cause of loss needs its line in `stage-flow.ts`.
+- **Cargo of a container**: `CONTAINER_CAPACITY` (again one of each in the warm-up world); `holdsHordeBack` in `scripted-players.ts`.
+- **Zombie kind**: its share in `StageStrength` and `giveKindsToZombies`; its health and armour in `zombie-rules.ts`; it stands in a freeze and falls to the bomb; its arrival in `secondsToArrival`; the warm-up world; `zombie-horde.ts` draws every zombie as a knot of four, so one that must read as a single figure is skipped there and drawn by its own file.
+- **Panel kind**: `PANELS` in the warm-up world; a row of two halves takes two of `PANEL_CAPACITY`; what it does to the power does not go through `losePower`, which the barrier stops.
+- **Anything that moves**: its previous place in `PreviousPlaces`, written also at birth, and a line in `readAt` (`drawn-world-view.ts`). An age that can stand still (freeze, a standing boss) is blended as a place, or it trembles at 90 and 120 Hz.
+- **Anything that can appear**: `createWarmUpWorldView`, and the list in its test.
+- **The scripted good player** learns it with what a person would see and guess, never from the plan. He is the measure, so a thing he does not understand makes the stage look unfair.
+- **A lazy player** for each new way to win without reading the road goes into `LAZY_PLAYERS`.
+
+A new stage is a row in `STAGE_STRENGTHS` and a file `bridge-acceptance-stage-N.test.ts`. `STAGES`, `FIRST_STAGES` and the lists of stages with red panels in `bridge-stage-plan.test.ts` and `bridge-acceptance-red-panels.test.ts` name the stages by number and are extended with it. Stages past the last row repeat it and are saved by their number, so whoever already passed the last row would jump over the new ones. Changing the key in `shooter-saved-progress.ts` prevents it and sends every player back to stage 1, so Yehuda is asked first; bringing only those players back to the first new stage is the other way.
+
+## What makes a boss or a challenge good here
+
+- Every attack is marked on the road before it hits, by a mark that does not move once shown and stays long enough for `createSlowChildPlayer`. It aims at where the soldier is heading (`expectedSoldierX`): an attack on where he stands misses whoever just keeps moving.
+- A thing matters only if ignoring it costs wins. Each gets a good player who ignores exactly that (`createMarkIgnoringPlayer`, `createColourBlindPlayer`) and has to win clearly less. A lazy player who loses anyway proves nothing about it.
+- A new kind is met alone, one new thing in a stage, and comes again later. A rule and its opposite alternate: a challenge, then a help.
+- A new thing must come into reach before the good player usually wins, in all played seeds.
+- A charge takes all the power a soldier starts with, so gates come before the first one.
+
+## Balance: what works and what does not
+
+- The health of the last boss is what beats the sweeping players; past a point it hurts the good player as much. Waves, walking speed and length raise the difficulty without it.
+- The gap between two bosses is measured between the starts of their attacks (`secondsBetweenBosses`), since each kind holds the road for another length of time.
+- The closest lazy player is "grows 5 s then fights". It reads the road as the good player does, so whatever he learns it learns too: after each change of `createReadingPlayer` it is measured first.
+- Power is near its top late in a stage, so what changes power (red, shootable panels) matters in the first 40 seconds. No shootable panel in the first burst: whoever waits there fills it without deciding.
+- A cargo that stops or kills the horde breaks last of three containers, or it is spent on an empty road. Two containers need about 8 s between them, and never two of one cargo at once.
+- The stage cannot be made to leak a little: about 300 combinations were tried, and either nothing gets through or several arrive together and the stage is lost. Single losses come from runners and attacks, not from waves. When some ten rounds of search do not reach a target, it is reported and not searched further.
+- Stages that are not being changed do not change: new draws from the plan's random come after the old ones, and only in stages that have the new thing.
+- Twenty seeds are noisy (a tiny change moves a rate by up to 0.15). A candidate is chosen on other seeds too (21-100), and a stage that stands exactly on a limit is fragile: on 2027-01-01 stage 3 (lazy) and stage 7 (good) did.
+- A stage that holds the most new things is balanced first.
+
+## Look: what cost rounds
+
+- The first plain look of a new thing is photographed at phone size, in a dense wave, before it is polished: armour, runner and barrier were all but invisible there and were made again from nothing.
+- A thing is seen in the horde by size, height and another main colour and not by detail. Colours are chosen by the distance measure in `soldier-look-by-power.test.ts` and not by eye: the ten colours of the soldier already fill most of the range.
+- The body of the soldier hides what is low and right before him; a mark is drawn over the road, under the soldier, and is checked behind a panel and between the legs of the horde.
+- Every kind of boss is told apart by its outline alone, is larger than the soldier at his highest power, and has its own height for the health bar.
+- One texture and one material for each kind, made at the start, never for each place in a list.
+
+## Keeping this file true
+
+When a round of work here ends, what it taught is written above: by sharpening a line, or as a new one under its heading. A lesson that holds for every game goes to the skill `build-game` and not here. A line that the code no longer bears out is corrected in the change that made it false.
