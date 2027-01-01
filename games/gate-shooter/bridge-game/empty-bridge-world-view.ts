@@ -98,5 +98,8 @@ export function createEmptyBridgeWorldView(): BridgeWorldView {
       isDust: new Uint8Array(EXPLOSION_CAPACITY),
     },
     helicopter: { isActive: false, x: 0, z: 0, targetX: 0, targetZ: 0, secondsSinceShot: LONG_AGO_SECONDS },
+    freeze: { secondsLeft: 0 },
+    bombWave: { isActive: false, x: 0, frontZ: SOLDIER_Z, secondsSinceBlast: LONG_AGO_SECONDS },
+    barrier: { strength: 0, secondsSinceHit: LONG_AGO_SECONDS },
   };
 }

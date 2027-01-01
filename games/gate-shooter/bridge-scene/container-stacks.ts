@@ -26,6 +26,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CONTAINER_SIZE, WATER_Y } from './bridge-layout';
 import type { BridgeWorldView, ContainerCargo, ContainerView } from './bridge-world-view';
 import { createHelicopterFigure } from './helicopter-figure';
+import { createPowerUpCargoFigures } from './power-up-figures';
 import { mergeModel, paintGeometry } from './scene-models';
 
 /** The model is a container seen from its long, ribbed side. Several of them in a row make one long container. */
@@ -64,7 +65,8 @@ export function createContainerStacks(
   const rings = createRings(capacity);
   const minigun = createMinigun();
   const helicopter = createHelicopterFigure(helicopterModel);
-  root.add(sections, rings.mesh, minigun, helicopter.root);
+  const powerUps = createPowerUpCargoFigures();
+  root.add(sections, rings.mesh, minigun, helicopter.root, ...Object.values(powerUps));
 
   const place = new Vector3();
   const turn = new Euler();
@@ -81,13 +83,24 @@ export function createContainerStacks(
   }
 
   function standCargo(cargo: ContainerCargo, x: number, y: number, z: number, seconds: number): void {
-    if (cargo === 'helicopter') {
-      helicopter.park(x, y, z, seconds);
-      return;
+    switch (cargo) {
+      case 'helicopter':
+        helicopter.park(x, y, z, seconds);
+        return;
+      case 'minigun':
+        minigun.visible = true;
+        minigun.position.set(x, y, z);
+        minigun.scale.setScalar(MINIGUN_SCALE);
+        return;
+      case 'freeze':
+      case 'bomb':
+      case 'barrier':
+        powerUps[cargo].visible = true;
+        powerUps[cargo].position.set(x, y, z);
+        return;
+      default:
+        cargo satisfies never;
     }
-    minigun.visible = true;
-    minigun.position.set(x, y, z);
-    minigun.scale.setScalar(MINIGUN_SCALE);
   }
 
   function addWhole({ x, frontZ, secondsSinceHit, cargo }: ContainerView, seconds: number): void {
@@ -155,6 +168,7 @@ export function createContainerStacks(
     update({ containers, helicopter: flight, soldier }, seconds, muzzle) {
       minigun.visible = false;
       helicopter.root.visible = false;
+      for (const figure of Object.values(powerUps)) figure.visible = false;
       sections.count = 0;
       rings.mesh.count = 0;
       let helicopterClimb = 1;
@@ -162,8 +176,21 @@ export function createContainerStacks(
         if (!container.isPresent) continue;
         if (container.brokenSeconds !== null) {
           addBurst(container, container.brokenSeconds);
-          if (container.cargo === 'helicopter') helicopterClimb = container.brokenSeconds;
-          else if (soldier.power > 0) throwMinigun(container, container.brokenSeconds, muzzle);
+          switch (container.cargo) {
+            case 'helicopter':
+              helicopterClimb = container.brokenSeconds;
+              break;
+            case 'minigun':
+              if (soldier.power > 0) throwMinigun(container, container.brokenSeconds, muzzle);
+              break;
+            case 'freeze':
+            case 'bomb':
+            case 'barrier':
+              // Gone with the container: what it does is seen on the road at once, in power-up-figures.ts.
+              break;
+            default:
+              container.cargo satisfies never;
+          }
         } else if (container.sinkSeconds !== null) {
           addSinking(container, container.sinkSeconds, seconds);
         } else {

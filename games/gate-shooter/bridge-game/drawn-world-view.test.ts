@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
+import { HIDDEN_FAR_Z, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
 import {
   CIRCLE_MARK,
   EXPLOSION_SECONDS,
@@ -9,9 +9,12 @@ import {
   type BridgeWorldView,
 } from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
+import { BOMB_WAVE_SECONDS } from './bomb-rules';
 import { BridgeSimulation } from './bridge-simulation';
-import { createBridgeStagePlan, type BridgeStagePlan } from './bridge-stage-plan';
+import { createBridgeStagePlan, type BridgeStagePlan, type PlannedBoss } from './bridge-stage-plan';
 import { blendShareOf, createDrawnWorld } from './drawn-world-view';
+import { FREEZE_SECONDS } from './freeze-rules';
+import { ENDLESS_HITS, startPowerUpStage, stepUntil } from './power-up-test-stage';
 import { createGoodPlayer } from './scripted-players';
 
 const STEP_SECONDS = 1 / 60;
@@ -246,5 +249,96 @@ describe('the drawn world of whole stages', () => {
     const { x } = simulation.view.soldier;
     simulation.moveSoldier(x + 3);
     expect(drawnWorld.readAt(simulation.blendShare, simulation.drawnSoldierX).soldier.x).toBe(x);
+  });
+});
+
+describe.each([90, 120])('the drawn power-ups at %i Hz', (framesPerSecond) => {
+  const FRAME_SECONDS = 1 / framesPerSecond;
+
+  /** Lets the container break, which takes less than a second, and draws for that second and for `seconds` after it. */
+  function drawFromBreak(
+    { simulation, container }: ReturnType<typeof startPowerUpStage>,
+    seconds: number,
+    read: (drawn: BridgeWorldView, view: BridgeWorldView) => void,
+  ): void {
+    const drawnWorld = createDrawnWorld(simulation.view, simulation.previousPlaces);
+    container.remainingHits = 1;
+    for (let frame = 0; frame < (seconds + 1) * framesPerSecond; frame++) {
+      simulation.step(FRAME_SECONDS);
+      read(drawnWorld.readAt(simulation.blendShare, simulation.drawnSoldierX), simulation.view);
+    }
+  }
+
+  it.each([
+    ['a charger in its charge', { kind: 'charger', x: 1, startZ: -34, health: ENDLESS_HITS }],
+    ['a rock in the air', { kind: 'thrower', x: 1, startZ: -37, health: ENDLESS_HITS }],
+  ] satisfies [string, PlannedBoss][])('let %s stand still in a freeze, and never go back before or after it', (_, boss) => {
+    const stage = startPowerUpStage('freeze', -24, { bosses: [boss] });
+    const { view } = stage.simulation;
+    stepUntil(stage.simulation, () =>
+      boss.kind === 'charger'
+        ? view.bosses[0]!.act === 'charging' && view.bosses[0]!.z > -26
+        : view.attackMarks.secondsSinceMarked[0]! > 0.5,
+    );
+    const pictureOf = (drawn: BridgeWorldView): number[] => {
+      const { actSeconds, walkSeconds, z } = drawn.bosses[0]!;
+      return [actSeconds, walkSeconds, z, drawn.attackMarks.secondsSinceMarked[0]!];
+    };
+    const { act } = view.bosses[0]!;
+    let before: number[] | null = null;
+    let secondsLeftBefore = 0;
+    let standingFrames = 0;
+    drawFromBreak(stage, FREEZE_SECONDS, (drawn) => {
+      // After the freeze the charge and the throw come to their end, and the next act begins at 0.
+      if (drawn.bosses[0]!.act !== act) return;
+      const now = pictureOf(drawn);
+      const { secondsLeft } = drawn.freeze;
+      // From the second frame of the freeze to the last one: the first is still on its way to the place where it stands.
+      const isFrozen = secondsLeftBefore > 0 && secondsLeftBefore < FREEZE_SECONDS && secondsLeft > 0;
+      if (isFrozen) {
+        standingFrames += 1;
+        expect(now).toEqual(before);
+        expect(secondsLeftBefore - secondsLeft).toBeCloseTo(FRAME_SECONDS, 6);
+      } else if (before !== null) {
+        for (const [index, value] of now.entries()) expect(value).toBeGreaterThanOrEqual(before[index]!);
+      }
+      before = now;
+      secondsLeftBefore = secondsLeft;
+    });
+    expect(standingFrames).toBeGreaterThan(FREEZE_SECONDS * framesPerSecond - 5);
+  });
+
+  it('move the wave of a bomb by the length of each frame', () => {
+    let frontBefore: number | null = null;
+    let movedFrames = 0;
+    drawFromBreak(startPowerUpStage('bomb', -15), BOMB_WAVE_SECONDS - 0.05, ({ bombWave, soldier }) => {
+      if (!bombWave.isActive) return;
+      expect(bombWave.x).toBe(soldier.x);
+      if (frontBefore !== null && frontBefore < 0) {
+        movedFrames += 1;
+        expect((frontBefore - bombWave.frontZ) / FRAME_SECONDS).toBeCloseTo(-HIDDEN_FAR_Z / BOMB_WAVE_SECONDS, 4);
+        expect(bombWave.secondsSinceBlast * 100).toBeCloseTo(-bombWave.frontZ, 4);
+      }
+      frontBefore = bombWave.frontZ;
+    });
+    expect(movedFrames).toBeGreaterThan(50);
+  });
+
+  it('show the strength of a barrier and the age of its last hit', () => {
+    const stage = startPowerUpStage('barrier', -12, {
+      zombies: Array.from({ length: 3 }, (_, index) => ({ column: 14, startZ: -14 - index * 3 })),
+    });
+    const strengths = new Set<number>();
+    let ageBefore = Infinity;
+    drawFromBreak(stage, 7, ({ barrier }, view) => {
+      // From there his bullets do nothing, so the zombies reach him.
+      if (view.barrier.strength > 0) stage.simulation.moveSoldier(PANEL_X);
+      expect(barrier.strength).toBe(view.barrier.strength);
+      strengths.add(barrier.strength);
+      const age = barrier.secondsSinceHit;
+      if (age > 0 && age > ageBefore && ageBefore > 0) expect(age - ageBefore).toBeCloseTo(FRAME_SECONDS, 6);
+      ageBefore = age;
+    });
+    expect([...strengths]).toEqual([0, 5, 4, 3, 2]);
   });
 });

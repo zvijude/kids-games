@@ -17,16 +17,24 @@ export type BridgeWorldView = {
   tracers: TracersView;
   explosions: ExplosionsView;
   helicopter: HelicopterView;
+  freeze: FreezeView;
+  bombWave: BombWaveView;
+  barrier: BarrierView;
 };
 
 /** The power of the soldier goes from 1 to this; at 0 he is down. */
 export const HIGHEST_SOLDIER_POWER = 10;
 export const ZOMBIE_CAPACITY = 600;
-export const FALLEN_ZOMBIE_CAPACITY = 96;
+/**
+ * More than the largest horde that was ever on the road at once, and whoever else fell in the last moment: one bomb
+ * drops them all in less time than one of them takes to fall, and a smaller ring would make the first ones vanish.
+ */
+export const FALLEN_ZOMBIE_CAPACITY = 384;
 export const BOSS_CAPACITY = 3;
 /** Only one boss has marks on the road at a time, so this is the most that one attack can have. */
 export const ATTACK_MARK_CAPACITY = 4;
-export const CONTAINER_CAPACITY = 2;
+/** One for each cargo. Each cargo is one object in the scene, so no two containers on the road may carry the same one. */
+export const CONTAINER_CAPACITY = 5;
 export const PANEL_CAPACITY = 32;
 export const TRACER_CAPACITY = 64;
 export const EXPLOSION_CAPACITY = 64;
@@ -134,7 +142,8 @@ export const CIRCLE_MARK_SECONDS = 1.5;
 /** In units per second, all along the charge: where it raised dust a moment ago follows from it. */
 export const CHARGE_SPEED = 24;
 
-export type ContainerCargo = 'minigun' | 'helicopter';
+/** What the soldier gets at the moment the container breaks. */
+export type ContainerCargo = 'minigun' | 'helicopter' | 'freeze' | 'bomb' | 'barrier';
 export type ContainerView = {
   isPresent: boolean;
   x: number;
@@ -185,4 +194,30 @@ export type HelicopterView = {
   targetX: number;
   targetZ: number;
   secondsSinceShot: number;
+};
+
+/** While time is left, zombies, bosses, their marks, the rocks in the air and the containers stand. */
+export type FreezeView = {
+  /** 0 when nothing is frozen. */
+  secondsLeft: number;
+};
+
+/** The wave of a bomb: a line over the whole width of the bridge that runs from the soldier to the far end. */
+export type BombWaveView = {
+  /** False once it has reached the far end, or the stage has ended. */
+  isActive: boolean;
+  /** Where the soldier stood when it began. */
+  x: number;
+  /** Where it is now: every zombie nearer than this has fallen. */
+  frontZ: number;
+  /** Goes on after the wave has ended; large when there was no bomb. */
+  secondsSinceBlast: number;
+};
+
+/** It stands at BARRIER_Z before the soldier and goes aside with him. */
+export type BarrierView = {
+  /** The levels of power it still takes instead of him; 0 when there is none. */
+  strength: number;
+  /** Goes on after the hit that broke it; large when nothing hit it lately. */
+  secondsSinceHit: number;
 };

@@ -1,4 +1,5 @@
 import {
+  BARRIER_Z,
   BRIDGE_NEAR_Z,
   CONTAINER_SIZE,
   DIVIDER_NEAR_Z,
@@ -26,6 +27,16 @@ import {
 } from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
 import { removeAllMarks, removeMarksOf } from './attack-mark-rules';
+import { advanceBarrier, raiseBarrier, takeHitOnBarrier } from './barrier-rules';
+import {
+  advanceBombWave,
+  bombDamageTo,
+  endBombWave,
+  hasWavePassed,
+  startBombWave,
+  takeBossesPassedByWave,
+  type BossesHurtByWave,
+} from './bomb-rules';
 import { BOSS_HALF_WIDTH, isBossAlive, type BossSurroundings } from './boss-movement';
 import { advanceBosses, createBossProgresses } from './boss-rules';
 import {
@@ -43,6 +54,7 @@ import {
 import { farthestZBehindContainers, isContainerWhole } from './container-obstacles';
 import { blendShareOf, createPreviousPlaces, type PreviousPlaces } from './drawn-world-view';
 import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
+import { endFreeze, spendStepOfFreeze, startFreeze } from './freeze-rules';
 import { STEP_SECONDS } from './game-step';
 
 export type BridgePhase = 'waiting' | 'running' | 'won' | 'lost';
@@ -104,6 +116,11 @@ export class BridgeSimulation {
   private currentLossCause: LossCause | null = null;
   private unspentSeconds = 0;
   private runningSeconds = 0;
+  /**
+   * The clock by which zombies, bosses and containers enter: it stands during a freeze. By `runningSeconds` whoever was
+   * due meanwhile would enter in one heap when the freeze ends.
+   */
+  private enemySeconds = 0;
 
   private targetX = START_X;
   /** Where he stood after each of the last steps, written round and round. */
@@ -113,6 +130,7 @@ export class BridgeSimulation {
 
   private readonly bossProgresses = createBossProgresses();
   private readonly bossSurroundings: BossSurroundings;
+  private readonly bossesHurtByWave: BossesHurtByWave = new Set();
 
   /** The zombies live in slots of these arrays; the view gets a packed copy in every step. */
   private readonly zombieX = new Float32Array(ZOMBIE_CAPACITY);
@@ -141,7 +159,7 @@ export class BridgeSimulation {
   private nextFallenSlot = 0;
   private helicopterShotCount = 0;
 
-  /** `plan` is given by the tests and by the picture tool, for a stage with other bosses than the real one has. */
+  /** `plan` is given by the tests and by the picture tool, for a stage that holds other things than the real one. */
   constructor(stageNumber: number, seed: number, plan: BridgeStagePlan = createBridgeStagePlan(stageNumber, seed)) {
     this.plan = plan;
     this.random = createSeededRandom(seed * 92821 + 1);
@@ -158,7 +176,7 @@ export class BridgeSimulation {
     this.view.soldier.power = START_SOLDIER_POWER;
     this.enterFromFarEnd();
     // One step of walking before the first picture: it puts whoever the plan placed inside a container behind it.
-    advanceBosses(this.bossSurroundings, this.bossProgresses);
+    advanceBosses(this.bossSurroundings, this.bossProgresses, false);
     this.advanceZombieColumns();
     // That step is no part of the picture: until the first touch everything stands.
     this.rememberPlaces();
@@ -213,18 +231,27 @@ export class BridgeSimulation {
   private advanceOneStep(): void {
     if (this.currentPhase === 'waiting') return;
     this.rememberPlaces();
+    // Decided once for the whole step: a container that breaks later in it freezes from the next step on.
+    const areEnemiesFrozen = spendStepOfFreeze(this.view.freeze);
     this.previousPlaces.secondsToView = STEP_SECONDS;
+    this.previousPlaces.enemySecondsToView = areEnemiesFrozen ? 0 : STEP_SECONDS;
     this.runningSeconds += STEP_SECONDS;
+    if (!areEnemiesFrozen) this.enemySeconds += STEP_SECONDS;
     this.advanceEffects();
     this.enterFromFarEnd();
-    this.advanceContainers();
+    this.advanceContainers(areEnemiesFrozen);
     this.advanceSoldier();
-    advanceBosses(this.bossSurroundings, this.bossProgresses);
-    this.advanceZombieColumns();
-    this.advanceRunningZombies();
+    advanceBarrier(this.view.barrier);
+    advanceBosses(this.bossSurroundings, this.bossProgresses, areEnemiesFrozen);
+    if (!areEnemiesFrozen) {
+      this.advanceZombieColumns();
+      this.advanceRunningZombies();
+    }
+    this.advanceBomb();
     this.advanceTracers();
     this.advanceHelicopter();
     this.advancePanels();
+    if (this.currentPhase !== 'running') this.endPowerUpsOfStage();
     if (this.currentPhase === 'won') this.dropZombiesAfterVictory();
     this.packZombiesIntoView();
   }
@@ -239,24 +266,30 @@ export class BridgeSimulation {
     for (let index = 0; index < view.bosses.length; index++) {
       previousPlaces.bossX[index] = view.bosses[index]!.x;
       previousPlaces.bossZ[index] = view.bosses[index]!.z;
+      previousPlaces.bossWalkSeconds[index] = view.bosses[index]!.walkSeconds;
     }
     for (let index = 0; index < view.containers.length; index++) {
       previousPlaces.containerFrontZ[index] = view.containers[index]!.frontZ;
     }
     previousPlaces.helicopterX = view.helicopter.x;
     previousPlaces.helicopterZ = view.helicopter.z;
+    previousPlaces.freezeSecondsLeft = view.freeze.secondsLeft;
+    previousPlaces.bombWaveFrontZ = view.bombWave.frontZ;
   }
 
-  /** The planned thing is on the visible road from now on. In the first call this is all that starts near. */
-  private hasEntered(startZ: number, speed: number): boolean {
-    return startZ + speed * this.runningSeconds > HIDDEN_FAR_Z;
+  /**
+   * The planned thing is on the visible road from now on. In the first call this is all that starts near. `seconds` is
+   * `enemySeconds`, and `runningSeconds` for the panels, which a freeze does not hold.
+   */
+  private hasEntered(startZ: number, speed: number, seconds: number): boolean {
+    return startZ + speed * seconds > HIDDEN_FAR_Z;
   }
 
   private enterFromFarEnd(): void {
     const { plan, previousPlaces, view } = this;
     for (;;) {
       const planned = plan.zombies[this.nextPlannedZombie];
-      if (planned === undefined || !this.hasEntered(planned.startZ, plan.zombieWalkSpeed)) break;
+      if (planned === undefined || !this.hasEntered(planned.startZ, plan.zombieWalkSpeed, this.enemySeconds)) break;
       const slot = this.freeZombieSlots.pop();
       if (slot === undefined) break;
       this.nextPlannedZombie += 1;
@@ -271,7 +304,7 @@ export class BridgeSimulation {
     }
     for (;;) {
       const startZ = plan.panelStartZs[this.nextPlannedPanel];
-      if (startZ === undefined || !this.hasEntered(startZ, PANEL_SPEED)) break;
+      if (startZ === undefined || !this.hasEntered(startZ, PANEL_SPEED, this.runningSeconds)) break;
       this.nextPlannedPanel += 1;
       view.panels.z[this.nextPanelSlot] = Math.max(HIDDEN_FAR_Z, startZ);
       previousPlaces.panelZ[this.nextPanelSlot] = view.panels.z[this.nextPanelSlot]!;
@@ -280,7 +313,7 @@ export class BridgeSimulation {
     }
     for (;;) {
       const planned = plan.bosses[this.nextPlannedBoss];
-      if (planned === undefined || !this.hasEntered(planned.startZ, BOSS_WALK_SPEED)) break;
+      if (planned === undefined || !this.hasEntered(planned.startZ, BOSS_WALK_SPEED, this.enemySeconds)) break;
       const boss = view.bosses[this.nextPlannedBoss]!;
       boss.isPresent = true;
       boss.kind = planned.kind;
@@ -294,7 +327,7 @@ export class BridgeSimulation {
     }
     for (;;) {
       const planned = plan.containers[this.nextPlannedContainer];
-      if (planned === undefined || !this.hasEntered(planned.startFrontZ, CONTAINER_SPEED)) break;
+      if (planned === undefined || !this.hasEntered(planned.startFrontZ, CONTAINER_SPEED, this.enemySeconds)) break;
       const container = view.containers[this.nextPlannedContainer]!;
       container.isPresent = true;
       container.x = CONTAINER_X;
@@ -451,9 +484,49 @@ export class BridgeSimulation {
     if (container.remainingHits > 0) return 0;
     container.brokenSeconds = 0;
     this.explode(container.x, 1.6, container.frontZ + 0.6, 2.4);
-    if (container.cargo === 'minigun') this.hasMinigun = true;
-    else this.launchHelicopter(container.x, container.frontZ);
+    this.giveCargo(container);
     return damageLeft;
+  }
+
+  private giveCargo({ cargo, x, frontZ }: ContainerView): void {
+    const { freeze, bombWave, barrier, soldier } = this.view;
+    switch (cargo) {
+      case 'minigun':
+        this.hasMinigun = true;
+        return;
+      case 'helicopter':
+        this.launchHelicopter(x, frontZ);
+        return;
+      case 'freeze':
+        startFreeze(freeze);
+        this.previousPlaces.freezeSecondsLeft = freeze.secondsLeft;
+        return;
+      case 'bomb':
+        startBombWave(bombWave, this.bossesHurtByWave, soldier.x);
+        this.previousPlaces.bombWaveFrontZ = bombWave.frontZ;
+        return;
+      case 'barrier':
+        raiseBarrier(barrier);
+        return;
+      default:
+        cargo satisfies never;
+    }
+  }
+
+  private advanceBomb(): void {
+    const { bombWave, bosses } = this.view;
+    advanceBombWave(bombWave);
+    if (!bombWave.isActive) return;
+    this.dropZombiesThat((zombie) => hasWavePassed(bombWave, this.zombieZ[zombie]!));
+    for (const boss of takeBossesPassedByWave(bombWave, this.bossesHurtByWave, bosses)) {
+      this.hitBoss(boss, bombDamageTo(boss));
+    }
+  }
+
+  private endPowerUpsOfStage(): void {
+    endFreeze(this.view.freeze);
+    this.previousPlaces.freezeSecondsLeft = 0;
+    endBombWave(this.view.bombWave);
   }
 
   private hitBoss(boss: BossView, damage: number): number {
@@ -504,7 +577,8 @@ export class BridgeSimulation {
     this.freeZombieSlots.push(zombie);
   }
 
-  private advanceContainers(): void {
+  /** Frozen, a whole one stands too: it would go through the zombies behind it, and throw them back when they walk again. */
+  private advanceContainers(areFrozen: boolean): void {
     for (const container of this.view.containers) {
       if (!container.isPresent) continue;
       container.secondsSinceHit += STEP_SECONDS;
@@ -514,17 +588,23 @@ export class BridgeSimulation {
       } else if (container.sinkSeconds !== null) {
         container.sinkSeconds += STEP_SECONDS;
         if (container.sinkSeconds > CONTAINER_SINK_SECONDS) container.isPresent = false;
-      } else {
+      } else if (!areFrozen) {
         container.frontZ += CONTAINER_SPEED * STEP_SECONDS;
         if (container.frontZ >= CONTAINER_SINK_FRONT_Z) container.sinkSeconds = 0;
       }
     }
   }
 
-  /** The stage is lost once no power is left, and `cause` is then what the player is told. */
+  /**
+   * A barrier takes the levels first, of every cause but a boss that came to him: that one ends the stage in any case.
+   * The stage is lost once no power is left, and `cause` is then what the player is told.
+   */
   private losePower(levels: number, cause: LossCause): void {
-    const { soldier } = this.view;
-    soldier.power = Math.max(0, soldier.power - levels);
+    const { soldier, barrier } = this.view;
+    const levelsLeft = cause === 'boss' ? levels : takeHitOnBarrier(barrier, levels);
+    if (levelsLeft < levels) this.explode(soldier.x, 0.9, BARRIER_Z, 0.6, 'dust');
+    if (levelsLeft === 0) return;
+    soldier.power = Math.max(0, soldier.power - levelsLeft);
     soldier.secondsSincePowerLoss = 0;
     this.explode(soldier.x, 0.9, soldier.z, 0.9);
     if (soldier.power > 0) return;

@@ -22,6 +22,8 @@ export const SOLDIER_HALF_WIDTH = 0.6;
 /** The whole deck, up to where his body touches the rails: the same at every power, so that growing never moves him. */
 export const LEFTMOST_SOLDIER_X = LEFT_LANE.minX + SOLDIER_HALF_WIDTH;
 export const RIGHTMOST_SOLDIER_X = RIGHT_LANE.maxX - SOLDIER_HALF_WIDTH;
+/** The middle of the barrier that stands before the soldier. */
+export const BARRIER_Z = SOLDIER_Z - 1.2;
 
 export const CONTAINER_SIZE = { width: 4.3, height: 2.8, length: 8.8 };
 /** Width is across the lane, height is up. The rails of the panel stick out 0.15 more at each side. */

@@ -20,6 +20,11 @@ import {
 export type PreviousPlaces = {
   /** How much later the view is than these places: one step of the game, and 0 until the first one. */
   secondsToView: number;
+  /**
+   * The same for what a freeze stops: the acts of the bosses and the ages of their marks. 0 in a step in which they
+   * stand: an age that stands, drawn a part of a step back, would tremble between the frames.
+   */
+  enemySecondsToView: number;
   /** In the order of `view.zombies`, which changes from step to step: packed anew together with it. */
   zombieX: Float32Array;
   zombieZ: Float32Array;
@@ -27,23 +32,31 @@ export type PreviousPlaces = {
   panelZ: Float32Array;
   bossX: Float64Array;
   bossZ: Float64Array;
+  /** Blended as a place is and not as an age, since it also stands whenever a charger or a thrower stands. */
+  bossWalkSeconds: Float64Array;
   containerFrontZ: Float64Array;
   helicopterX: number;
   helicopterZ: number;
+  freezeSecondsLeft: number;
+  bombWaveFrontZ: number;
 };
 
 export function createPreviousPlaces(): PreviousPlaces {
   return {
     secondsToView: 0,
+    enemySecondsToView: 0,
     zombieX: new Float32Array(ZOMBIE_CAPACITY),
     zombieZ: new Float32Array(ZOMBIE_CAPACITY),
     tracerZ: new Float32Array(TRACER_CAPACITY),
     panelZ: new Float32Array(PANEL_CAPACITY),
     bossX: new Float64Array(BOSS_CAPACITY),
     bossZ: new Float64Array(BOSS_CAPACITY),
+    bossWalkSeconds: new Float64Array(BOSS_CAPACITY),
     containerFrontZ: new Float64Array(CONTAINER_CAPACITY),
     helicopterX: 0,
     helicopterZ: 0,
+    freezeSecondsLeft: 0,
+    bombWaveFrontZ: 0,
   };
 }
 
@@ -78,6 +91,9 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
     tracers: { ...view.tracers, z: new Float32Array(TRACER_CAPACITY) },
     explosions: { ...view.explosions, ageSeconds: new Float32Array(EXPLOSION_CAPACITY) },
     helicopter: { ...view.helicopter },
+    freeze: { ...view.freeze },
+    bombWave: { ...view.bombWave },
+    barrier: { ...view.barrier },
   };
 
   return {
@@ -86,11 +102,13 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
       // What lives by its age moves with it, so the age too is the one of the moment that is drawn.
       const secondsBehind = (1 - share) * previous.secondsToView;
       const ageThen = (age: number): number => Math.max(0, age - secondsBehind);
+      const enemySecondsBehind = (1 - share) * previous.enemySecondsToView;
+      const enemyAgeThen = (age: number): number => Math.max(0, age - enemySecondsBehind);
       const ageThenOrNull = (age: number | null): number | null => (age === null ? null : ageThen(age));
       // An effect that has ended stands just past its last moment, and an earlier age would bring it back.
       const effectAgeThen = (age: number, wholeSeconds: number): number => (age >= wholeSeconds ? age : ageThen(age));
 
-      const { soldier, zombies, fallenZombies, panels, tracers, explosions, helicopter } = drawn;
+      const { soldier, zombies, fallenZombies, panels, tracers, explosions, helicopter, freeze, bombWave, barrier } = drawn;
       Object.assign(soldier, view.soldier);
       soldier.x = soldierX;
       soldier.secondsSinceShot = ageThen(soldier.secondsSinceShot);
@@ -119,13 +137,13 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
         const boss = Object.assign(drawn.bosses[index]!, view.bosses[index]!);
         boss.x = between(previous.bossX[index]!, boss.x);
         boss.z = between(previous.bossZ[index]!, boss.z);
-        boss.actSeconds = ageThen(boss.actSeconds);
-        boss.walkSeconds = ageThen(boss.walkSeconds);
+        boss.actSeconds = enemyAgeThen(boss.actSeconds);
+        boss.walkSeconds = between(previous.bossWalkSeconds[index]!, boss.walkSeconds);
         boss.secondsSinceHit = ageThen(boss.secondsSinceHit);
         boss.fallSeconds = ageThenOrNull(boss.fallSeconds);
       }
       for (let slot = 0; slot < ATTACK_MARK_CAPACITY; slot++) {
-        drawn.attackMarks.secondsSinceMarked[slot] = ageThen(view.attackMarks.secondsSinceMarked[slot]!);
+        drawn.attackMarks.secondsSinceMarked[slot] = enemyAgeThen(view.attackMarks.secondsSinceMarked[slot]!);
       }
       for (let index = 0; index < CONTAINER_CAPACITY; index++) {
         const container = Object.assign(drawn.containers[index]!, view.containers[index]!);
@@ -138,6 +156,12 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
       helicopter.x = between(previous.helicopterX, helicopter.x);
       helicopter.z = between(previous.helicopterZ, helicopter.z);
       helicopter.secondsSinceShot = ageThen(helicopter.secondsSinceShot);
+      freeze.secondsLeft = between(previous.freezeSecondsLeft, view.freeze.secondsLeft);
+      Object.assign(bombWave, view.bombWave);
+      bombWave.frontZ = between(previous.bombWaveFrontZ, bombWave.frontZ);
+      bombWave.secondsSinceBlast = ageThen(bombWave.secondsSinceBlast);
+      Object.assign(barrier, view.barrier);
+      barrier.secondsSinceHit = ageThen(barrier.secondsSinceHit);
       return drawn;
     },
   };

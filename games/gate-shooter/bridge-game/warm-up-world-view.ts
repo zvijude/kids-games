@@ -11,7 +11,13 @@ import {
 import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
 
 /** Which container carries each cargo here. A cargo that is missing would freeze the game when it first appears. */
-const CONTAINER_BY_CARGO: Record<ContainerCargo, number> = { minigun: 0, helicopter: 1 };
+const CONTAINER_BY_CARGO: Record<ContainerCargo, number> = {
+  minigun: 0,
+  helicopter: 1,
+  freeze: 2,
+  bomb: 3,
+  barrier: 4,
+};
 /** Which boss is of each kind here, for the same reason. */
 const BOSS_BY_KIND: Record<BossKind, number> = { brute: 0, charger: 1, thrower: 2 };
 
@@ -87,5 +93,12 @@ export function createWarmUpWorldView(): BridgeWorldView {
   explosions.radius[1] = 1;
   explosions.ageSeconds[1] = 0.2;
   explosions.isDust[1] = 1;
+  view.freeze.secondsLeft = 1;
+  view.bombWave.isActive = true;
+  view.bombWave.x = middleX;
+  view.bombWave.frontZ = SOLDIER_Z - 10;
+  view.bombWave.secondsSinceBlast = 0.1;
+  view.barrier.strength = 1;
+  view.barrier.secondsSinceHit = 0;
   return view;
 }

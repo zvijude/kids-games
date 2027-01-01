@@ -28,6 +28,7 @@ import { createFireEffects } from './fire-effects';
 import { createNoiseTexture } from './noise-texture';
 import { createNumberLabels } from './number-labels';
 import { createPanelQueue } from './panel-queue';
+import { createPowerUpEffects } from './power-up-figures';
 import type { SceneModels } from './scene-models';
 import { createSoldierFigure } from './soldier-figure';
 import { createWaterSurface } from './water-surface';
@@ -75,6 +76,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
   const bosses = createBossFigures(models.zombie, BOSS_CAPACITY);
   const attackMarks = createAttackMarkFigures();
   const containers = createContainerStacks(models.container, models.helicopter, CONTAINER_CAPACITY);
+  const powerUps = createPowerUpEffects();
   const panels = createPanelQueue(PANEL_CAPACITY);
   const fire = createFireEffects(noise, cameraUp, towardCamera);
   const labels = createNumberLabels(cameraUp, camera.position);
@@ -86,6 +88,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
     bosses.root,
     attackMarks.root,
     containers.root,
+    powerUps.root,
     panels.mesh,
     fire.mesh,
     labels.mesh,
@@ -111,6 +114,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
       bosses.update(currentView);
       attackMarks.update(currentView);
       containers.update(currentView, seconds, soldier.muzzle);
+      powerUps.update(currentView);
       panels.update(currentView);
       fire.update(currentView, soldier.muzzle, soldier.size());
       labels.update(currentView);
