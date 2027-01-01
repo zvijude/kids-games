@@ -13,6 +13,7 @@ import {
   NOT_REARED,
   RED_PANEL,
   RUNNER_REAR_SECONDS,
+  RUNNER_SPEED,
   RUNNER_ZOMBIE,
   SHOOTABLE_PANEL,
   WHOLE_PANEL,
@@ -33,7 +34,7 @@ import {
 } from './bridge-simulation';
 import { BOSS_APPROACHES, BOSS_WALK_SPEED, PANEL_SPEED, ZOMBIE_COLUMN_COUNT, zombieColumnAt, zombieColumnX } from './bridge-stage-plan';
 import { HIGHEST_SHOOTABLE_NUMBER, HITS_PER_PANEL_NUMBER } from './panel-rules';
-import { RUNNER_REAR_Z, RUNNER_SPEED } from './runner-rules';
+import { RUNNER_REAR_Z } from './runner-rules';
 import { zombieHealthOf } from './zombie-rules';
 
 /** Plays by calling `moveSoldier` only, and looks only at what a person sees. Called once per fixed step. */

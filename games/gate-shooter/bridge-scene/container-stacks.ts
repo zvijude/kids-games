@@ -26,7 +26,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CONTAINER_SIZE, WATER_Y } from './bridge-layout';
 import type { BridgeWorldView, ContainerCargo, ContainerView } from './bridge-world-view';
 import { createHelicopterFigure } from './helicopter-figure';
-import { createPowerUpCargoFigures } from './power-up-figures';
+import { createPowerUpCargoFigures } from './power-up-cargo-figures';
 import { mergeModel, paintGeometry } from './scene-models';
 
 /** The model is a container seen from its long, ribbed side. Several of them in a row make one long container. */
@@ -186,7 +186,7 @@ export function createContainerStacks(
             case 'freeze':
             case 'bomb':
             case 'barrier':
-              // Gone with the container: what it does is seen on the road at once, in power-up-figures.ts.
+              // Gone with the container: what it does is seen on the road at once.
               break;
             default:
               container.cargo satisfies never;

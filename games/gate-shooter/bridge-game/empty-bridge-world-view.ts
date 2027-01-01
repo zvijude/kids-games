@@ -96,6 +96,7 @@ export function createEmptyBridgeWorldView(): BridgeWorldView {
       side: new Uint8Array(PANEL_CAPACITY),
       number: new Int8Array(PANEL_CAPACITY),
       fillShare: new Float32Array(PANEL_CAPACITY),
+      secondsSinceNumberRose: new Float32Array(PANEL_CAPACITY).fill(LONG_AGO_SECONDS),
     },
     tracers: {
       capacity: TRACER_CAPACITY,
@@ -112,11 +113,11 @@ export function createEmptyBridgeWorldView(): BridgeWorldView {
       radius: new Float32Array(EXPLOSION_CAPACITY),
       ageSeconds: new Float32Array(EXPLOSION_CAPACITY).fill(LONG_AGO_SECONDS),
       variety: new Float32Array(EXPLOSION_CAPACITY),
-      isDust: new Uint8Array(EXPLOSION_CAPACITY),
+      look: new Uint8Array(EXPLOSION_CAPACITY),
     },
     helicopter: { isActive: false, x: 0, z: 0, targetX: 0, targetZ: 0, secondsSinceShot: LONG_AGO_SECONDS },
     freeze: { secondsLeft: 0 },
     bombWave: { isActive: false, x: 0, frontZ: SOLDIER_Z, secondsSinceBlast: LONG_AGO_SECONDS },
-    barrier: { strength: 0, secondsSinceHit: LONG_AGO_SECONDS },
+    barrier: { strength: 0, secondsSinceHit: LONG_AGO_SECONDS, levelsInLastHit: 0 },
   };
 }

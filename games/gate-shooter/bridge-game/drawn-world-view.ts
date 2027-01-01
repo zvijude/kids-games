@@ -96,7 +96,11 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
     // A mark never moves, so only its age is its own here.
     attackMarks: { ...view.attackMarks, secondsSinceMarked: new Float64Array(ATTACK_MARK_CAPACITY) },
     containers: view.containers.map((container) => ({ ...container })),
-    panels: { ...view.panels, z: new Float32Array(PANEL_CAPACITY) },
+    panels: {
+      ...view.panels,
+      z: new Float32Array(PANEL_CAPACITY),
+      secondsSinceNumberRose: new Float32Array(PANEL_CAPACITY),
+    },
     tracers: { ...view.tracers, z: new Float32Array(TRACER_CAPACITY) },
     explosions: { ...view.explosions, ageSeconds: new Float32Array(EXPLOSION_CAPACITY) },
     helicopter: { ...view.helicopter },
@@ -146,6 +150,7 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
       }
       for (let slot = 0; slot < PANEL_CAPACITY; slot++) {
         panels.z[slot] = between(previous.panelZ[slot]!, view.panels.z[slot]!);
+        panels.secondsSinceNumberRose[slot] = ageThen(view.panels.secondsSinceNumberRose[slot]!);
       }
 
       for (let index = 0; index < BOSS_CAPACITY; index++) {

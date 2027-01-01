@@ -16,4 +16,9 @@ All files are CC0 1.0 (public domain), as stated on each model's own poly.pizza 
   - the pink brute (`brute-figure.ts`);
   - the brown charger, bent forward, with horns, shoulder plates and a nose ring built in code (`charger-figure.ts`);
   - the blue-grey rock thrower, with stones on its shoulders and arms and the rock over its head built in code (`thrower-figure.ts`, `boss-rock.ts`).
-- The minigun on the container is built in code (`container-stacks.ts`).
+- The runner is `zombie.glb` too, repainted magenta and leaning, with a picture sheet of its own for its walk, rear, run and fall (`runner-figures.ts`).
+- Built in code:
+  - the minigun on the container (`container-stacks.ts`);
+  - the ice crystal, the bomb and the steel plates on the containers (`power-up-cargo-figures.ts`), and the barrier of the same plates around the soldier (`barrier-figure.ts`);
+  - the shield of an armoured zombie (`armour-figures.ts`);
+  - the panels with their target and gauge (`panel-queue.ts`, `panel-texture.ts`).

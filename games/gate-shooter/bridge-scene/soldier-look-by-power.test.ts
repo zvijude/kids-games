@@ -2,6 +2,8 @@ import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BOSS_LOOK_BY_KIND } from './boss-look-by-kind';
 import { HIGHEST_SOLDIER_POWER, type BossKind } from './bridge-world-view';
+import { PANEL_COLORS } from './panel-colors';
+import { RUNNER_COLORS } from './runner-figures';
 import { readSoldierLook, SOLDIER_LOOK_BY_POWER } from './soldier-look-by-power';
 
 /** How different two colours look: the distance between them in the Oklab space. */
@@ -22,6 +24,7 @@ function seenDifference(first: string, second: string): number {
 
 const ZOMBIES = '#e80c0a';
 const ROAD = '#a29e9f';
+const RUNNERS = `rgb(${RUNNER_COLORS.skin.join(', ')})`;
 
 function skinOf(kind: BossKind): string {
   return `rgb(${BOSS_LOOK_BY_KIND[kind].colors.skin.join(', ')})`;
@@ -32,6 +35,28 @@ describe('the main colours of the bosses', () => {
     const others = Object.keys(BOSS_LOOK_BY_KIND).filter((other) => other !== kind) as BossKind[];
     for (const color of [...others.map(skinOf), ZOMBIES, ROAD]) {
       expect(seenDifference(skinOf(kind), color)).toBeGreaterThan(0.12);
+    }
+  });
+});
+
+describe('the main colour of the runners', () => {
+  it.each([
+    ['the zombies', ZOMBIES],
+    ['the brutes', skinOf('brute')],
+    ['the chargers', skinOf('charger')],
+    ['the throwers', skinOf('thrower')],
+    ['the road', ROAD],
+  ])('is away from that of %s', (_, color) => {
+    expect(seenDifference(RUNNERS, color)).toBeGreaterThan(0.14);
+  });
+});
+
+describe('the main colours of the panels', () => {
+  const colors = Object.entries(PANEL_COLORS).map(([name, { shine }]) => [name, shine[1]] as const);
+
+  it.each(colors)('keeps the %s panel away from the other panels and from the road', (name, color) => {
+    for (const other of [...colors.filter(([otherName]) => otherName !== name).map(([, otherColor]) => otherColor), ROAD]) {
+      expect(seenDifference(color, other)).toBeGreaterThan(0.14);
     }
   });
 });
@@ -56,6 +81,7 @@ describe('the look of the soldier by power', () => {
     ['the brutes', skinOf('brute'), 0.14],
     ['the chargers', skinOf('charger'), 0.14],
     ['the throwers', skinOf('thrower'), 0.14],
+    ['the runners', RUNNERS, 0.14],
     ['the road', ROAD, 0.14],
   ])('keeps every colour away from that of %s', (_, color, least) => {
     for (const { uniform } of SOLDIER_LOOK_BY_POWER) expect(seenDifference(uniform, color)).toBeGreaterThan(least);

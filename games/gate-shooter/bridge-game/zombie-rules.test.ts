@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PANEL_X } from '../bridge-scene/bridge-layout';
-import { ARMOURED_ZOMBIE, ORDINARY_ZOMBIE, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
+import { ARMOURED_ZOMBIE, ORDINARY_ZOMBIE, SPARK_BURST, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
 import { BULLET_DAMAGE_BY_POWER, type BridgeSimulation } from './bridge-simulation';
 import { zombieColumnX } from './bridge-stage-plan';
 import { STEP_SECONDS } from './game-step';
@@ -48,6 +48,17 @@ describe('the armour of a zombie', () => {
     expect(hits.slice(0, armoured.length + spentOnBody.length)).toEqual([...armoured, ...spentOnBody]);
     expect(countOfYoung(view.fallenArmour.ageSeconds)).toBe(1);
     expect(view.fallenZombies.kind[0]).toBe(ARMOURED_ZOMBIE);
+  });
+
+  test('throws sparks at each bullet that it takes', () => {
+    const simulation = startPlannedStage({ zombies: [ARMOURED] }, zombieColumnX(COLUMN), 1);
+    const { zombies, explosions } = simulation.view;
+    for (let armourLeft = ARMOUR_BULLETS - 1; armourLeft >= 0; armourLeft--) {
+      stepUntil(simulation, () => zombies.armourLeft[0] === armourLeft);
+      const newest = explosions.ageSeconds.indexOf(Math.min(...explosions.ageSeconds));
+      expect(explosions.look[newest]).toBe(SPARK_BURST);
+      expect(explosions.z[newest]).toBeGreaterThan(zombies.z[0]!);
+    }
   });
 
   test('covers whoever walks behind him, also from the strongest bullet', () => {

@@ -15,13 +15,22 @@ import {
 import {
   BOSS_CAPACITY,
   CHARGE_SPEED,
+  DUST_BURST,
   EXPLOSION_CAPACITY,
   EXPLOSION_SECONDS,
+  FIRE_BURST,
+  RUNNER_REAR_SECONDS,
+  RUNNER_SPEED,
+  RUNNER_ZOMBIE,
+  SPARK_BURST,
   TRACER_CAPACITY,
+  type BombWaveView,
   type BossView,
   type BridgeWorldView,
   type HelicopterView,
+  type ZombieCrowdView,
 } from './bridge-world-view';
+import { LEFT_LANE, SOLDIER_Z } from './bridge-layout';
 import { HELICOPTER_GUN_Y } from './helicopter-figure';
 
 const FLOATS_PER_QUAD = 13;
@@ -49,6 +58,17 @@ const CHARGE_DUST = { spacing: 1.1, seconds: 0.55, aside: 0.8 };
 const SCRAPE_DUST_PUFFS = 5;
 const CHARGE_DUST_PAIRS = Math.ceil((CHARGE_DUST.seconds * CHARGE_SPEED) / CHARGE_DUST.spacing);
 
+/** The dust behind a runner. More of them than this at once raise none: it is the most quads that they may take. */
+const RUNNER_DUST = { spacing: 0.8, seconds: 0.5, mostRunners: 40 };
+const RUNNER_DUST_PUFFS = Math.ceil((RUNNER_DUST.seconds * RUNNER_SPEED) / RUNNER_DUST.spacing);
+
+/** The sparks of steel fly at the camera in a shorter time than those of fire. */
+const STEEL_SPARKS = { count: 8, seconds: 0.32 };
+
+/** The flames on the ring of the bomb: only over the fight lane, and not before the ring has left the soldier. */
+const WAVE_FLAMES = { spacing: 0.7, rows: 2, leastRadius: 3.2, minX: LEFT_LANE.minX + 0.5, maxX: LEFT_LANE.maxX - 1 };
+const WAVE_FLAMES_ACROSS = Math.floor((WAVE_FLAMES.maxX - WAVE_FLAMES.minX) / WAVE_FLAMES.spacing) + 1;
+
 const FLASH_SECONDS = 0.085;
 /** Both for a soldier of size 1. The flash stands a little before the barrel, or the barrel would cut through it. */
 const FLASH_SIZE = 0.55;
@@ -74,6 +94,8 @@ const QUADS_PER_EXPLOSION = 1 + FIREBALLS_PER_EXPLOSION + SMOKES_PER_EXPLOSION +
 const CAPACITY =
   EXPLOSION_CAPACITY * QUADS_PER_EXPLOSION +
   BOSS_CAPACITY * Math.max(SCRAPE_DUST_PUFFS, CHARGE_DUST_PAIRS * 2) +
+  RUNNER_DUST.mostRunners * RUNNER_DUST_PUFFS +
+  WAVE_FLAMES_ACROSS * WAVE_FLAMES.rows +
   TRACER_CAPACITY + 1 + 1 + POWER_UP_RAYS + HELICOPTER_QUADS;
 
 export type FireEffects = {
@@ -217,6 +239,62 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
     }
   }
 
+  /** A bullet on steel: a white flash, and bright sparks that fly off to all sides. */
+  function addSteelSparks(x: number, y: number, z: number, radius: number, seconds: number, variety: number): void {
+    const age = seconds / STEEL_SPARKS.seconds;
+    if (age >= 1) return;
+    addFacing(MUZZLE_FLASH, x, y, z, radius * (1.15 - age * 0.9), variety * 6, age, variety, 1 - age);
+    for (let spark = 0; spark < STEEL_SPARKS.count; spark++) {
+      const chance = fraction(variety * 53.1 + spark * 0.754);
+      const angle = (spark / STEEL_SPARKS.count) * Math.PI * 2 + variety * 30;
+      const distance = radius * (0.5 + 2.2 * Math.sqrt(age)) * (0.7 + chance * 0.6);
+      const across = Math.cos(angle);
+      const upward = Math.sin(angle);
+      const width = 0.11 * (1 - age * 0.6);
+      const length = (0.42 + chance * 0.3) * (1 - age * 0.5);
+      add(STREAK, x + across * distance, y + cameraUp.y * upward * distance, z + cameraUp.z * upward * distance,
+        upward * width, -cameraUp.y * across * width, -cameraUp.z * across * width,
+        across * length, cameraUp.y * upward * length, cameraUp.z * upward * length, age, chance, 1);
+    }
+  }
+
+  /** As behind a charger, the puffs keep their places on the road and their ages follow from where the runner is now. */
+  function addRunnerDust({ count: zombieCount, kind, x, z, secondsSinceReared }: ZombieCrowdView): void {
+    let runners = 0;
+    for (let index = 0; index < zombieCount && runners < RUNNER_DUST.mostRunners; index++) {
+      const runSeconds = secondsSinceReared[index]! - RUNNER_REAR_SECONDS;
+      if (kind[index] !== RUNNER_ZOMBIE || runSeconds <= 0) continue;
+      runners += 1;
+      const nearest = Math.floor(z[index]! / RUNNER_DUST.spacing);
+      for (let puff = 0; puff < RUNNER_DUST_PUFFS; puff++) {
+        const puffZ = (nearest - puff) * RUNNER_DUST.spacing;
+        const secondsAgo = (z[index]! - puffZ) / RUNNER_SPEED;
+        const age = secondsAgo / RUNNER_DUST.seconds;
+        if (secondsAgo > runSeconds || age >= 1) break;
+        const chance = fraction((nearest - puff) * 0.618);
+        addFacing(DUST, x[index]! + (chance - 0.5) * 0.9, 0.3 + age * (0.7 + chance), puffZ,
+          (0.5 + 0.7 * age) * (0.8 + chance * 0.4), chance * 6, age, chance, 1);
+      }
+    }
+  }
+
+  function addWaveFlames({ x: middleX, frontZ, secondsSinceBlast }: BombWaveView): void {
+    const radius = SOLDIER_Z - frontZ;
+    if (radius < WAVE_FLAMES.leastRadius) return;
+    for (let row = WAVE_FLAMES.rows - 1; row >= 0; row--) {
+      const rowRadius = radius - row * 1.5;
+      for (let flame = 0; flame < WAVE_FLAMES_ACROSS; flame++) {
+        const chance = fraction(flame * 0.618 + row * 0.37);
+        const x = WAVE_FLAMES.minX + (flame + row * 0.5) * WAVE_FLAMES.spacing;
+        const aside = x - middleX;
+        if (x > WAVE_FLAMES.maxX || Math.abs(aside) >= rowRadius) continue;
+        const size = (row === 0 ? 1.45 : 1.15) * (0.75 + chance * 0.6);
+        addFacing(FIREBALL, x, size * 0.75, SOLDIER_Z - Math.sqrt(rowRadius * rowRadius - aside * aside), size,
+          chance * 6 + secondsSinceBlast * 7, 0.1 + row * 0.25 + chance * 0.2, chance, 1);
+      }
+    }
+  }
+
   function addChargerDust({ act, actSeconds, x, z }: BossView): void {
     if (act === 'aiming') addScrapeDust(x, z, actSeconds);
     else if (act === 'charging') addChargeDust(x, z, 0, actSeconds * CHARGE_SPEED);
@@ -296,8 +374,10 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
   const layers = [addSmoke, addFireballs, addSparks];
   return {
     mesh,
-    update({ explosions, bosses, tracers, soldier, helicopter }, muzzle, soldierSize) {
+    update({ explosions, bosses, tracers, soldier, helicopter, zombies, freeze, bombWave }, muzzle, soldierSize) {
       count = 0;
+      // A frozen runner stands, and its dust would hang in the air.
+      if (freeze.secondsLeft === 0) addRunnerDust(zombies);
       for (const boss of bosses) {
         if (boss.isPresent && boss.kind === 'charger' && boss.fallSeconds === null) addChargerDust(boss);
       }
@@ -306,20 +386,27 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
         const age = explosions.ageSeconds[slot]! / EXPLOSION_SECONDS;
         if (age >= 1) continue;
         const radius = explosions.radius[slot]!;
-        if (explosions.isDust[slot] === 1) {
+        if (explosions.look[slot] === DUST_BURST) {
           addDustBurst(explosions.x[slot]!, explosions.z[slot]!, radius, age, explosions.variety[slot]!);
           continue;
         }
+        if (explosions.look[slot] === SPARK_BURST) continue;
         const fade = (1 - age) * (1 - age);
         addOnRoad(explosions.x[slot]!, explosions.z[slot]!, radius * 2.6, explosions.variety[slot]!, fade * 0.85);
       }
       for (const addPart of layers) {
         for (let slot = 0; slot < explosions.capacity; slot++) {
           const age = explosions.ageSeconds[slot]! / EXPLOSION_SECONDS;
-          if (age >= 1 || explosions.isDust[slot] === 1) continue;
+          if (age >= 1 || explosions.look[slot] !== FIRE_BURST) continue;
           addPart(explosions.x[slot]!, explosions.y[slot]!, explosions.z[slot]!, explosions.radius[slot]!, age,
             explosions.variety[slot]!);
         }
+      }
+      if (bombWave.isActive) addWaveFlames(bombWave);
+      for (let slot = 0; slot < explosions.capacity; slot++) {
+        if (explosions.look[slot] !== SPARK_BURST) continue;
+        addSteelSparks(explosions.x[slot]!, explosions.y[slot]!, explosions.z[slot]!, explosions.radius[slot]!,
+          explosions.ageSeconds[slot]!, explosions.variety[slot]!);
       }
       for (let slot = 0; slot < tracers.capacity; slot++) {
         // The game starts a bullet near the soldier, where the barrel of a big gun still is.

@@ -4,6 +4,7 @@ import {
   ORDINARY_ZOMBIE,
   CIRCLE_MARK,
   CIRCLE_MARK_SECONDS,
+  DUST_BURST,
   HIGHEST_SOLDIER_POWER,
   NO_MARK,
   STRIPE_MARK,
@@ -398,7 +399,7 @@ test('a rock that lands and a charger that stops raise dust, and neither is fire
       const marks = attackMarks.shape.filter((shape) => shape !== NO_MARK).length;
       if (marks < marksBefore && simulation.phase === 'running') {
         const newBursts = [...explosions.ageSeconds.keys()].filter((slot) => explosions.ageSeconds[slot] === 0);
-        expect(newBursts.filter((slot) => explosions.isDust[slot] === 1)).toHaveLength(marksBefore - marks);
+        expect(newBursts.filter((slot) => explosions.look[slot] === DUST_BURST)).toHaveLength(marksBefore - marks);
         attacks += 1;
       }
       marksBefore = marks;

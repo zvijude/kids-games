@@ -1,4 +1,5 @@
 import {
+  Color,
   DynamicDrawUsage,
   Group,
   InstancedBufferAttribute,
@@ -20,6 +21,7 @@ import {
   type AttackMarksView,
   type BridgeWorldView,
 } from './bridge-world-view';
+import { FROST_COLORS, frostAt } from './frost';
 
 /** Over the road and its painted lines; whoever stands on the mark still stands over it. */
 const MARK_Y = 0.04;
@@ -60,10 +62,13 @@ export function createAttackMarkFigures(): AttackMarkFigures {
   const root = new Group();
   root.add(...marks.meshes, rocks);
   const matrix = new Matrix4();
+  const stone = new Color(ROCK_COLOR);
+  const frozenStone = new Color(FROST_COLORS.light);
   return {
     root,
-    update({ attackMarks, soldier }) {
+    update({ attackMarks, soldier, freeze }) {
       marks.update(attackMarks, soldier.x);
+      rocks.material.color.lerpColors(stone, frozenStone, frostAt(freeze, soldier.z) * 0.7);
       let count = 0;
       for (let slot = 0; slot < attackMarks.capacity; slot++) {
         if (attackMarks.shape[slot] !== CIRCLE_MARK) continue;

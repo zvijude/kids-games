@@ -1,10 +1,28 @@
-import { CanvasTexture, SRGBColorSpace, type Texture } from 'three';
+import { CanvasTexture, SRGBColorSpace, type Object3D, type Texture } from 'three';
+import { clone as cloneWithSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { forEachMesh, standardMaterialOf, type AnimatedModel } from './scene-models';
 
 export type ZombieSkinColors = {
   /** Red, green and blue from 0 to 255. */
   skin: readonly [number, number, number];
   trousers: readonly [number, number, number];
 };
+
+/** A zombie to take the pictures of a crowd from. A copy, because the giant bosses are made of the same model. */
+export function createPaintedZombie(model: AnimatedModel, colors: ZombieSkinColors): Object3D {
+  const figure = cloneWithSkeleton(model.figure);
+  forEachMesh(figure, (mesh) => {
+    const material = standardMaterialOf(mesh).clone();
+    mesh.material = material;
+    material.map = paintZombieSkin(material.map, colors);
+    material.metalness = 0;
+    material.roughness = 0.5;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+  });
+  return figure;
+}
 
 /** The model is a green zombie in blue trousers. This repaints both, and keeps the drawn light and dark of each. */
 export function paintZombieSkin(original: Texture | null, colors: ZombieSkinColors): CanvasTexture {

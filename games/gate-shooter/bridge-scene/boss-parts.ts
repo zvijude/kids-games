@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { paintGeometry } from './scene-models';
 
 /** What the kinds of bosses wear and carry: built in code, in units of the bridge, and coloured by vertex. */
-const bossPartMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+export const bossPartMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
 /** All the slots share the geometry, so that what one of them showed is ready for the others. */
 export function createBossPart(geometry: BufferGeometry): Mesh {

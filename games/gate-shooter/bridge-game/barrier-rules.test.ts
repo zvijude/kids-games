@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { PANEL_X } from '../bridge-scene/bridge-layout';
-import { ORDINARY_ZOMBIE, HIGHEST_SOLDIER_POWER } from '../bridge-scene/bridge-world-view';
-import { BARRIER_STRENGTH } from './barrier-rules';
+import { BARRIER_STRENGTH, ORDINARY_ZOMBIE, HIGHEST_SOLDIER_POWER } from '../bridge-scene/bridge-world-view';
 import type { BridgeSimulation } from './bridge-simulation';
 import type { BridgeStagePlan, PlannedBoss } from './bridge-stage-plan';
 import { STEP_SECONDS } from './game-step';
-import { breakContainer, ENDLESS_HITS, startPowerUpStage } from './power-up-test-stage';
+import { breakContainer, ENDLESS_HITS, startPowerUpStage, stepUntil } from './power-up-test-stage';
 
 function startBehindBarrier(others: Partial<BridgeStagePlan>): BridgeSimulation {
   const { simulation, container } = startPowerUpStage('barrier', -12, others);
@@ -54,6 +53,17 @@ describe('a barrier', () => {
     const simulation = startBehindBarrier({ bosses: [boss('charger', -34)] });
     simulation.moveSoldier(0);
     expect(hitsOf(simulation, 20)).toEqual([[2, 10], [0, 9], [0, 6]]);
+  });
+
+  test('tells how many levels the last hit took from it, for the plates that fly off', () => {
+    const simulation = startBehindBarrier({ bosses: [boss('charger', -34)] });
+    const { barrier } = simulation.view;
+    simulation.moveSoldier(0);
+    for (const levels of [3, 2]) {
+      const { strength } = barrier;
+      stepUntil(simulation, () => barrier.strength < strength);
+      expect(barrier.levelsInLastHit).toBe(levels);
+    }
   });
 
   test('does not stop a boss that comes to him', () => {

@@ -10,19 +10,24 @@ import {
   SOLDIER_Z,
 } from '../bridge-scene/bridge-layout';
 import {
+  DUST_BURST,
   EXPLOSION_CAPACITY,
   EXPLOSION_SECONDS,
   FALLEN_ARMOUR_CAPACITY,
   FALLEN_ARMOUR_SECONDS,
   FALLEN_ZOMBIE_CAPACITY,
   FALLEN_ZOMBIE_SECONDS,
+  FIRE_BURST,
   NOT_REARED,
   RUNNER_REAR_SECONDS,
+  RUNNER_SPEED,
   RUNNER_ZOMBIE,
+  SPARK_BURST,
   TRACER_CAPACITY,
   ZOMBIE_CAPACITY,
   type BossView,
   type BridgeWorldView,
+  type BurstLook,
   type ContainerView,
 } from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
@@ -58,7 +63,7 @@ import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
 import { endFreeze, spendStepOfFreeze, startFreeze } from './freeze-rules';
 import { STEP_SECONDS } from './game-step';
 import { advancePanels, createPanelSlots, enterPanelRow, hitShootablePanel } from './panel-rules';
-import { placeAfterRunning, placeWhileRearing, RUNNER_REAR_Z, RUNNER_SPEED } from './runner-rules';
+import { placeAfterRunning, placeWhileRearing, RUNNER_REAR_Z } from './runner-rules';
 import { asideFromBosses, zombieArmourOf, zombieHealthOf } from './zombie-rules';
 
 export type BridgePhase = 'waiting' | 'running' | 'won' | 'lost';
@@ -173,7 +178,7 @@ export class BridgeSimulation {
       isRunning: () => this.currentPhase === 'running',
       expectedSoldierX: (afterSeconds) => this.expectedSoldierX(afterSeconds),
       losePower: (levels, cause) => this.losePower(levels, cause),
-      raiseDust: (x, z) => this.explode(x, 0.3, z, 1, 'dust'),
+      raiseDust: (x, z) => this.explode(x, 0.3, z, 1, DUST_BURST),
       knockDownZombies: (x, halfWidth, farZ, nearZ) => this.knockDownZombies(x, halfWidth, farZ, nearZ),
     };
     this.view.soldier.x = START_X;
@@ -357,7 +362,15 @@ export class BridgeSimulation {
     }
   }
 
-  private explode(x: number, y: number, z: number, radius: number, look: 'fire' | 'dust' = 'fire'): void {
+  /** Without a `variety` one is drawn from the random numbers that the rules draw from too. */
+  private explode(
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    look: BurstLook = FIRE_BURST,
+    variety = this.random(),
+  ): void {
     const { explosions } = this.view;
     const slot = this.nextExplosionSlot;
     this.nextExplosionSlot = (slot + 1) % EXPLOSION_CAPACITY;
@@ -366,8 +379,8 @@ export class BridgeSimulation {
     explosions.z[slot] = z;
     explosions.radius[slot] = radius;
     explosions.ageSeconds[slot] = 0;
-    explosions.variety[slot] = this.random();
-    explosions.isDust[slot] = look === 'dust' ? 1 : 0;
+    explosions.variety[slot] = variety;
+    explosions.look[slot] = look;
   }
 
   private advanceSoldier(): void {
@@ -557,6 +570,9 @@ export class BridgeSimulation {
   private hitZombie(zombie: number, damage: number): number {
     if (this.zombieArmour[zombie]! > 0) {
       this.zombieArmour[zombie]! -= 1;
+      // Not with a random number, or what a bullet looks like would change the rest of the stage.
+      const variety = (this.zombieVariety[zombie]! + this.zombieArmour[zombie]! * 0.618) % 1;
+      this.explode(this.zombieX[zombie]!, 1.3, this.zombieZ[zombie]! + 1.2, 0.8, SPARK_BURST, variety);
       if (this.zombieArmour[zombie] === 0) this.dropArmour(zombie);
       return 0;
     }
@@ -629,7 +645,7 @@ export class BridgeSimulation {
   private losePower(levels: number, cause: LossCause): void {
     const { soldier, barrier } = this.view;
     const levelsLeft = cause === 'boss' ? levels : takeHitOnBarrier(barrier, levels);
-    if (levelsLeft < levels) this.explode(soldier.x, 0.9, BARRIER_Z, 0.6, 'dust');
+    if (levelsLeft < levels) this.explode(soldier.x, 0.9, BARRIER_Z, 1.3, SPARK_BURST);
     if (levelsLeft === 0) return;
     soldier.power = Math.max(0, soldier.power - levelsLeft);
     soldier.secondsSincePowerLoss = 0;

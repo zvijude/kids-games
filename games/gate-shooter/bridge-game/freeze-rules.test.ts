@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { LEFT_LANE, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
-import { ORDINARY_ZOMBIE, CIRCLE_MARK, HIGHEST_SOLDIER_POWER, NO_MARK, type BossView, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
+import { ORDINARY_ZOMBIE, CIRCLE_MARK, FREEZE_SECONDS, HIGHEST_SOLDIER_POWER, NO_MARK, type BossView, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
 import type { BridgeSimulation } from './bridge-simulation';
 import { BOSS_WALK_SPEED, CONTAINER_SPEED, PANEL_SPEED, type PlannedBoss, type PlannedZombie } from './bridge-stage-plan';
-import { FREEZE_SECONDS } from './freeze-rules';
 import { STEP_SECONDS } from './game-step';
 import { breakContainer, ENDLESS_HITS, startPowerUpStage, stepUntil } from './power-up-test-stage';
 

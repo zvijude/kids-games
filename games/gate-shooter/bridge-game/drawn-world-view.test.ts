@@ -3,9 +3,11 @@ import { DIVIDER_NEAR_Z, HIDDEN_FAR_Z, LEFT_LANE, PANEL_X, SOLDIER_Z } from '../
 import {
   ORDINARY_ZOMBIE,
   RUNNER_REAR_SECONDS,
+  RUNNER_SPEED,
   RUNNER_ZOMBIE,
   CIRCLE_MARK,
   EXPLOSION_SECONDS,
+  FREEZE_SECONDS,
   HIGHEST_SOLDIER_POWER,
   NO_MARK,
   STRIPE_MARK,
@@ -16,9 +18,9 @@ import { BOMB_WAVE_SECONDS } from './bomb-rules';
 import { BridgeSimulation } from './bridge-simulation';
 import { createBridgeStagePlan, PANEL_SPEED, type BridgeStagePlan, type PlannedBoss } from './bridge-stage-plan';
 import { blendShareOf, createDrawnWorld } from './drawn-world-view';
-import { FREEZE_SECONDS } from './freeze-rules';
 import { ENDLESS_HITS, startPlannedStage, startPowerUpStage, stepUntil } from './power-up-test-stage';
-import { RUNNER_REAR_Z, RUNNER_SPEED } from './runner-rules';
+import { HIGHEST_SHOOTABLE_NUMBER } from './panel-rules';
+import { RUNNER_REAR_Z } from './runner-rules';
 import { createGoodPlayer } from './scripted-players';
 
 const STEP_SECONDS = 1 / 60;
@@ -386,5 +388,21 @@ describe.each([90, 120])('the drawn enemies and panels at %i Hz', (framesPerSeco
       previousZ = panels.z[0]!;
       expect(panels.number).toBe(simulation.view.panels.number);
     }
+  });
+
+  it('move the jump of a number that rose by the length of each frame', () => {
+    const simulation = startPlannedStage({ panelRows: [{ content: 'shootable', startZ: -35 }] }, PANEL_X, 6);
+    const drawnWorld = createDrawnWorld(simulation.view, simulation.previousPlaces);
+    let ageBefore = Infinity;
+    let jumps = 0;
+    for (let frame = 0; frame < 4 * framesPerSecond; frame++) {
+      simulation.step(1 / framesPerSecond);
+      const age = drawnWorld.readAt(simulation.blendShare, simulation.drawnSoldierX).panels.secondsSinceNumberRose[0]!;
+      if (age < ageBefore) jumps += 1;
+      else if (ageBefore > 0 && ageBefore < 1) expect(age - ageBefore).toBeCloseTo(1 / framesPerSecond, 5);
+      ageBefore = age;
+    }
+    // Its first age, and each number up to the highest.
+    expect(jumps).toBe(HIGHEST_SHOOTABLE_NUMBER);
   });
 });

@@ -10,7 +10,10 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createArmourFigures } from './armour-figures';
 import { createAttackMarkFigures } from './attack-mark-figures';
+import { createBarrierFigure } from './barrier-figure';
+import { createBombWaveLight } from './bomb-wave-light';
 import { createBossFigures } from './boss-figures';
 import { bridgeCameraAim, CAMERA_HEIGHT, CAMERA_Z, visibleHalfWidth } from './bridge-camera';
 import { BRIDGE_NEAR_Z, HIDDEN_FAR_Z, LEFT_LANE, RIGHT_LANE, SOLDIER_Z, SUN_DIRECTION } from './bridge-layout';
@@ -29,12 +32,12 @@ import { createFireEffects } from './fire-effects';
 import { createNoiseTexture } from './noise-texture';
 import { createNumberLabels } from './number-labels';
 import { createPanelQueue } from './panel-queue';
-import { createPowerUpEffects } from './power-up-figures';
+import { createRoadIce } from './road-ice';
+import { createRunnerFigures } from './runner-figures';
 import type { SceneModels } from './scene-models';
 import { createSoldierFigure } from './soldier-figure';
 import { createWaterSurface } from './water-surface';
 import { createZombieHorde } from './zombie-horde';
-import { createZombieKindFigures } from './zombie-kind-figures';
 
 const SHADOW_MAP = { width: 1024, height: 4096 };
 const TALLEST_THING = 8;
@@ -74,12 +77,15 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
   const noise = createNoiseTexture();
   const water = createWaterSurface(noise);
   const horde = createZombieHorde(renderer, models.zombie, ZOMBIE_CAPACITY, FALLEN_ZOMBIE_CAPACITY);
-  const zombieKinds = createZombieKindFigures(ZOMBIE_CAPACITY, FALLEN_ARMOUR_CAPACITY);
+  const runners = createRunnerFigures(renderer, models.zombie, ZOMBIE_CAPACITY, FALLEN_ZOMBIE_CAPACITY);
+  const armour = createArmourFigures(ZOMBIE_CAPACITY, FALLEN_ARMOUR_CAPACITY);
   const soldier = createSoldierFigure(models.soldier);
   const bosses = createBossFigures(models.zombie, BOSS_CAPACITY);
   const attackMarks = createAttackMarkFigures();
   const containers = createContainerStacks(models.container, models.helicopter, CONTAINER_CAPACITY);
-  const powerUps = createPowerUpEffects();
+  const ice = createRoadIce(noise);
+  const bombWave = createBombWaveLight(noise);
+  const barrier = createBarrierFigure();
   const panels = createPanelQueue(PANEL_CAPACITY);
   const fire = createFireEffects(noise, cameraUp, towardCamera);
   const labels = createNumberLabels(cameraUp, camera.position);
@@ -87,12 +93,15 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
     water.mesh,
     createBridgeStructure(),
     horde.crowd.mesh,
-    zombieKinds.root,
+    runners.crowd.mesh,
+    armour.mesh,
     soldier.root,
     bosses.root,
     attackMarks.root,
     containers.root,
-    powerUps.root,
+    ice.mesh,
+    bombWave.mesh,
+    barrier.mesh,
     panels.root,
     fire.mesh,
     labels.mesh,
@@ -114,12 +123,15 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
     draw(currentView, seconds) {
       water.update(seconds);
       horde.update(currentView);
-      zombieKinds.update(currentView);
+      runners.update(currentView);
+      armour.update(currentView);
       soldier.update(currentView, seconds);
       bosses.update(currentView);
       attackMarks.update(currentView);
       containers.update(currentView, seconds, soldier.muzzle);
-      powerUps.update(currentView);
+      ice.update(currentView);
+      bombWave.update(currentView);
+      barrier.update(currentView, soldier.size());
       panels.update(currentView);
       fire.update(currentView, soldier.muzzle, soldier.size());
       labels.update(currentView);

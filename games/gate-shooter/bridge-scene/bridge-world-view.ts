@@ -83,6 +83,8 @@ export type ZombieCrowdView = {
 export const NOT_REARED = -1;
 /** The warning before a runner runs. */
 export const RUNNER_REAR_SECONDS = 0.5;
+/** In units per second: where it raised dust a moment ago follows from it. */
+export const RUNNER_SPEED = 9.5;
 
 /** Slots are reused; a slot whose age is past FALLEN_ZOMBIE_SECONDS is empty. */
 export type FallenZombiesView = {
@@ -223,6 +225,8 @@ export type PanelQueueView = {
   number: Int8Array;
   /** How far a shootable one is on the way to its next number, from 0 to 1, and 1 for good at its highest number. */
   fillShare: Float32Array;
+  /** Since the number of a shootable one last went up; large when it did not. */
+  secondsSinceNumberRose: Float32Array;
 };
 
 export type TracersView = {
@@ -244,9 +248,17 @@ export type ExplosionsView = {
   radius: Float32Array;
   ageSeconds: Float32Array;
   variety: Float32Array;
-  /** 1 when it is not fire but dust and broken stone: a rock that lands, or a charger that stops. */
-  isDust: Uint8Array;
+  /** A BurstLook. */
+  look: Uint8Array;
 };
+/**
+ * What `look` holds for an explosion: fire; dust and broken stone, where a rock lands or a charger stops; or the sparks
+ * of a bullet on armour and of a hit on the barrier.
+ */
+export const FIRE_BURST = 0 as const;
+export const DUST_BURST = 1 as const;
+export const SPARK_BURST = 2 as const;
+export type BurstLook = typeof FIRE_BURST | typeof DUST_BURST | typeof SPARK_BURST;
 export const EXPLOSION_SECONDS = 0.75;
 
 /** The helicopter that was in a container. It flies above the bridge and fires at one point of the road at a time. */
@@ -264,6 +276,11 @@ export type FreezeView = {
   /** 0 when nothing is frozen. */
   secondsLeft: number;
 };
+/**
+ * How long zombies, bosses, their marks, the rocks in the air and the containers stand once a freeze is won. The gates,
+ * the bullets and the helicopter go on, so it is a time to grow.
+ */
+export const FREEZE_SECONDS = 4;
 
 /** The wave of a bomb: a line over the whole width of the bridge that runs from the soldier to the far end. */
 export type BombWaveView = {
@@ -283,4 +300,8 @@ export type BarrierView = {
   strength: number;
   /** Goes on after the hit that broke it; large when nothing hit it lately. */
   secondsSinceHit: number;
+  /** How many levels of strength that hit took. */
+  levelsInLastHit: number;
 };
+/** In levels of power: a zombie or a rock takes one of it, and a charge three. */
+export const BARRIER_STRENGTH = 5;

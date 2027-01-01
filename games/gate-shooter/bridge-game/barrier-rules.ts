@@ -1,8 +1,5 @@
-import type { BarrierView } from '../bridge-scene/bridge-world-view';
+import { BARRIER_STRENGTH, type BarrierView } from '../bridge-scene/bridge-world-view';
 import { STEP_SECONDS } from './game-step';
-
-/** In levels of power: a zombie or a rock takes one of it, and a charge three. */
-export const BARRIER_STRENGTH = 5;
 
 /** A second barrier fills up the one that stands, and adds nothing above the full strength. */
 export function raiseBarrier(barrier: BarrierView): void {
@@ -19,5 +16,6 @@ export function takeHitOnBarrier(barrier: BarrierView, levels: number): number {
   const taken = Math.min(barrier.strength, levels);
   barrier.strength -= taken;
   barrier.secondsSinceHit = 0;
+  barrier.levelsInLastHit = taken;
   return levels - taken;
 }

@@ -151,6 +151,20 @@ describe('a shootable panel', () => {
     expect(simulation.soldierPower).toBe(power + HIGHEST_SHOOTABLE_NUMBER);
   });
 
+  test('starts to jump in the step in which its number rises', () => {
+    const simulation = startRow('shootable', PANEL_X, 6, -35);
+    const { panels } = simulation.view;
+    expect(panels.secondsSinceNumberRose[0]).toBeGreaterThan(100);
+    for (let number = 2; number <= HIGHEST_SHOOTABLE_NUMBER; number++) {
+      stepUntil(simulation, () => panels.number[0] === number);
+      // The bullets of a step fly before its panels move.
+      expect(panels.secondsSinceNumberRose[0]).toBeCloseTo(STEP_SECONDS, 6);
+    }
+    // Bullets that raise it no more do not make it jump again.
+    simulation.step(0.5);
+    expect(panels.secondsSinceNumberRose[0]).toBeCloseTo(0.5, 1);
+  });
+
   test('gives the number that it has when he goes through, and no more than the highest power', () => {
     for (const [power, powerAfter] of [[3, 5], [HIGHEST_SOLDIER_POWER - 1, HIGHEST_SOLDIER_POWER]] as const) {
       const simulation = startRow('shootable', PANEL_X, power, -35);

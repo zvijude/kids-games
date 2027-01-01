@@ -13,6 +13,7 @@ import {
   type PanelSide,
 } from '../bridge-scene/bridge-world-view';
 import { PANEL_SPEED, type PanelRowContent } from './bridge-stage-plan';
+import { LONG_AGO_SECONDS } from './empty-bridge-world-view';
 import { STEP_SECONDS } from './game-step';
 
 /** Right of this the soldier's body overlaps the panels. */
@@ -67,6 +68,7 @@ export function enterPanelRow(
     panels.side[slot] = side;
     panels.number[slot] = kind === RED_PANEL ? -1 : 1;
     panels.fillShare[slot] = 0;
+    panels.secondsSinceNumberRose[slot] = LONG_AGO_SECONDS;
   }
   slots.nextRow += 1;
 }
@@ -83,6 +85,7 @@ export function advancePanels(
   for (let slot = 0; slot < PANEL_CAPACITY; slot++) {
     if (panels.visible[slot] === 0) continue;
     panels.z[slot]! += PANEL_SPEED * STEP_SECONDS;
+    panels.secondsSinceNumberRose[slot]! += STEP_SECONDS;
     if (panels.z[slot]! > BRIDGE_NEAR_Z) panels.visible[slot] = 0;
   }
   if (!isTaking || soldier.x <= PANEL_TAKE_MIN_X) return power;
@@ -126,6 +129,7 @@ export function hitShootablePanel(
   const hits = Math.min(slots.hits[met]! + 1, HITS_PER_PANEL_NUMBER * (HIGHEST_SHOOTABLE_NUMBER - 1));
   slots.hits[met] = hits;
   const number = 1 + Math.floor(hits / HITS_PER_PANEL_NUMBER);
+  if (number > panels.number[met]!) panels.secondsSinceNumberRose[met] = 0;
   panels.number[met] = number;
   panels.fillShare[met] =
     number === HIGHEST_SHOOTABLE_NUMBER ? 1 : (hits % HITS_PER_PANEL_NUMBER) / HITS_PER_PANEL_NUMBER;

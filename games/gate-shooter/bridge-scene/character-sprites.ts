@@ -1,5 +1,6 @@
 import {
   AnimationMixer,
+  Color,
   CustomBlending,
   DirectionalLight,
   DynamicDrawUsage,
@@ -26,6 +27,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { SUN_DIRECTION } from './bridge-layout';
+import { FROST_COLORS } from './frost';
 
 /**
  * A crowd is drawn as pictures of one real 3D character, taken once at load from the angles at which the fixed camera
@@ -47,8 +49,8 @@ export type CharacterSheet = {
 
 export type CharacterPhotoSession = {
   figure: Object3D;
-  /** One column of the sheet for each: the clip and where in it, from 0 to 1. */
-  poses: readonly { clip: AnimationClip; position: number }[];
+  /** One column of the sheet for each: the clip, where in it, from 0 to 1, and how far the body leans to its front. */
+  poses: readonly { clip: AnimationClip; position: number; lean: number }[];
   /** Angles above the horizon from which the camera looks at the character, in radians. */
   elevations: readonly number[];
   /** Turns of the character around itself, in radians; 0 faces the camera. */
@@ -99,17 +101,18 @@ export function photographCharacter(renderer: WebGLRenderer, session: CharacterP
 
   renderer.setClearColor('#000000', 0);
   const mixer = new AnimationMixer(figure);
-  const restHeading = figure.rotation.y;
+  const restTurn = figure.rotation.clone();
   for (const [column, pose] of poses.entries()) {
     mixer.stopAllAction();
     mixer.clipAction(pose.clip).play();
     // A hair before the end: the end of a looping clip is its beginning.
     mixer.setTime(pose.clip.duration * Math.min(pose.position, 0.999));
+    figure.rotation.x = restTurn.x + pose.lean;
     for (const [directionIndex, direction] of viewDirections.entries()) {
       camera.position.copy(direction).multiplyScalar(20).add(middle);
       camera.lookAt(middle);
       for (const [headingIndex, heading] of headings.entries()) {
-        figure.rotation.y = restHeading + heading;
+        figure.rotation.y = restTurn.y + heading;
         const row = directionIndex * headings.length + headingIndex;
         renderer.setRenderTarget(picture);
         renderer.render(studio, camera);
@@ -126,7 +129,7 @@ export function photographCharacter(renderer: WebGLRenderer, session: CharacterP
     }
   }
   renderer.setRenderTarget(null);
-  figure.rotation.y = restHeading;
+  figure.rotation.copy(restTurn);
   mixer.stopAllAction();
   studio.remove(figure);
   sun.dispose();
@@ -165,6 +168,8 @@ export class CharacterCrowd {
       sunDirection: { value: new Vector3(SUN_DIRECTION.x, SUN_DIRECTION.y, SUN_DIRECTION.z).normalize() },
       elevations: { value: [...sheet.elevations] },
       footShade: { value: footShade },
+      frostDark: { value: new Color(FROST_COLORS.dark) },
+      frostLight: { value: new Color(FROST_COLORS.light) },
     };
     const defines = {
       ELEVATION_COUNT: elevationCount,
@@ -204,11 +209,23 @@ export class CharacterCrowd {
     this.count = 0;
   }
 
-  /** `brightness` multiplies the colours of the picture; a negative `scale` turns the character to its mirror image. */
-  add(x: number, y: number, z: number, scale: number, pose: number, heading: number, brightness: number): void {
+  /**
+   * `brightness` multiplies the colours of the picture, and `frost` turns them to ice, from 0 to 1. A negative `scale`
+   * turns the character to its mirror image.
+   */
+  add(
+    x: number,
+    y: number,
+    z: number,
+    scale: number,
+    pose: number,
+    heading: number,
+    brightness: number,
+    frost: number,
+  ): void {
     const index = this.count++;
     this.places.setXYZW(index, x, y, z, scale);
-    this.looks.setXYZW(index, pose, heading, brightness, 0);
+    this.looks.setXYZW(index, pose, heading, brightness, frost);
   }
 
   end(): void {
@@ -228,6 +245,7 @@ const CROWD_VERTEX_SHADER = /* glsl */ `
   uniform float elevations[ELEVATION_COUNT];
   varying vec2 vSheetUv;
   varying float vBrightness;
+  varying float vFrost;
   varying float vHeight;
 
   void main() {
@@ -258,6 +276,7 @@ const CROWD_VERTEX_SHADER = /* glsl */ `
     vec2 cell = vec2(look.x, directionRow * HEADING_COUNT + look.y);
     vSheetUv = (cell + vec2(position.x * mirror + 0.5, position.y + 0.5)) / vec2(POSE_COUNT, ROW_COUNT);
     vBrightness = look.z;
+    vFrost = look.w;
     vHeight = position.y + 0.5;
   }
 `;
@@ -265,8 +284,11 @@ const CROWD_VERTEX_SHADER = /* glsl */ `
 const CROWD_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D sheet;
   uniform float footShade;
+  uniform vec3 frostDark;
+  uniform vec3 frostLight;
   varying vec2 vSheetUv;
   varying float vBrightness;
+  varying float vFrost;
   varying float vHeight;
 
   void main() {
@@ -279,6 +301,9 @@ const CROWD_FRAGMENT_SHADER = /* glsl */ `
       float coverage = clamp((picture.a - 0.5) / max(fwidth(picture.a), 0.0001) + 0.5, 0.0, 1.0);
       if (coverage < 0.05) discard;
       vec3 color = picture.rgb / max(picture.a, 0.01) * vBrightness;
+      // By its strongest channel: the red of the horde is dark in all the others.
+      float light = max(color.r, max(color.g, color.b));
+      color = mix(color, mix(frostDark, frostLight, smoothstep(0.1, 1.0, light)), vFrost);
       color *= mix(1.0 - footShade, 1.0, smoothstep(0.12, 0.62, vHeight));
       gl_FragColor = vec4(color, coverage);
       #include <colorspace_fragment>

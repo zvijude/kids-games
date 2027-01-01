@@ -1,20 +1,25 @@
 import { expect, it } from 'vitest';
 import { SEEN_FAR_Z } from '../bridge-scene/bridge-camera';
+import { frostAt } from '../bridge-scene/frost';
 import { CONTAINER_SIZE } from '../bridge-scene/bridge-layout';
 import {
   ARMOURED_ZOMBIE,
   CIRCLE_MARK,
   CIRCLE_MARK_SECONDS,
+  DUST_BURST,
   EXPLOSION_SECONDS,
   FALLEN_ARMOUR_SECONDS,
   FALLEN_ZOMBIE_SECONDS,
+  FIRE_BURST,
   LEFT_PANEL,
   ORDINARY_ZOMBIE,
   PLUS_PANEL,
   RED_PANEL,
   RIGHT_PANEL,
+  RUNNER_REAR_SECONDS,
   RUNNER_ZOMBIE,
   SHOOTABLE_PANEL,
+  SPARK_BURST,
   STRIPE_MARK,
   WHOLE_PANEL,
   type BossKind,
@@ -28,6 +33,8 @@ it('holds everything that can appear in a stage', () => {
   const { zombies, panels } = view;
   expect([...zombies.kind.subarray(0, zombies.count)]).toEqual([ORDINARY_ZOMBIE, ARMOURED_ZOMBIE, RUNNER_ZOMBIE]);
   expect(zombies.armourLeft[1]).toBeGreaterThan(0);
+  // Running, so that its dust is drawn too.
+  expect(zombies.secondsSinceReared[2]).toBeGreaterThan(RUNNER_REAR_SECONDS);
   expect(Math.min(...view.fallenArmour.ageSeconds)).toBeLessThan(FALLEN_ARMOUR_SECONDS);
   expect(view.bosses.filter(({ isPresent }) => isPresent).map(({ kind }) => kind).sort()).toEqual([
     'brute',
@@ -53,10 +60,16 @@ it('holds everything that can appear in a stage', () => {
   ] satisfies ContainerCargo[]);
   // All of each container is in the picture, or its cargo would not be built.
   for (const { frontZ } of view.containers) expect(frontZ - CONTAINER_SIZE.length).toBeGreaterThan(SEEN_FAR_Z);
-  expect(view.freeze.secondsLeft).toBeGreaterThan(0);
+  // Everyone is frozen: the zombies, the bosses and the road up to the far end of the picture.
+  for (const z of [...zombies.z.subarray(0, zombies.count), ...view.bosses.map((boss) => boss.z), SEEN_FAR_Z]) {
+    expect(frostAt(view.freeze, z)).toBeGreaterThan(0.9);
+  }
   expect(view.bombWave.isActive).toBe(true);
   expect(view.bombWave.frontZ).toBeLessThan(0);
+  // Plates that stand and plates that fly off.
   expect(view.barrier.strength).toBeGreaterThan(0);
+  expect(view.barrier.levelsInLastHit).toBeGreaterThan(0);
+  expect(view.barrier.secondsSinceHit).toBeLessThan(0.3);
   const visiblePanels = [...panels.visible.keys()].filter((slot) => panels.visible[slot] === 1);
   // The halves of each kind look the same on both sides.
   expect(visiblePanels.map((slot) => [panels.kind[slot], panels.side[slot], panels.number[slot]])).toEqual([
@@ -73,6 +86,8 @@ it('holds everything that can appear in a stage', () => {
   const burstsSeenNow = [...view.explosions.ageSeconds.keys()].filter(
     (slot) => view.explosions.ageSeconds[slot]! < EXPLOSION_SECONDS,
   );
-  expect(burstsSeenNow.map((slot) => view.explosions.isDust[slot]).sort()).toEqual([0, 1]);
-  expect(Math.min(...view.fallenZombies.ageSeconds)).toBeLessThan(FALLEN_ZOMBIE_SECONDS);
+  expect(burstsSeenNow.map((slot) => view.explosions.look[slot]).sort()).toEqual([FIRE_BURST, DUST_BURST, SPARK_BURST]);
+  const { fallenZombies } = view;
+  const fallingSlots = [...fallenZombies.ageSeconds.keys()].filter((slot) => fallenZombies.ageSeconds[slot]! < FALLEN_ZOMBIE_SECONDS);
+  expect(fallingSlots.map((slot) => fallenZombies.kind[slot])).toEqual([ORDINARY_ZOMBIE, RUNNER_ZOMBIE]);
 });

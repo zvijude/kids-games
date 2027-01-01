@@ -1,12 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { CONTAINER_SIZE, DIVIDER_NEAR_Z, LEFT_LANE, LEFTMOST_SOLDIER_X, PANEL_X, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
-import { NOT_REARED, ORDINARY_ZOMBIE, RUNNER_REAR_SECONDS, RUNNER_ZOMBIE, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
-import { BARRIER_STRENGTH } from './barrier-rules';
+import { BARRIER_STRENGTH, NOT_REARED, ORDINARY_ZOMBIE, RUNNER_REAR_SECONDS, RUNNER_SPEED, RUNNER_ZOMBIE, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
 import type { BridgeSimulation } from './bridge-simulation';
 import { CONTAINER_X, ZOMBIE_COLUMN_COUNT, ZOMBIE_HALF_WIDTH, zombieColumnX, type PlannedZombie } from './bridge-stage-plan';
 import { STEP_SECONDS } from './game-step';
 import { breakContainer, ENDLESS_HITS, startPlannedStage, startPowerUpStage, stepUntil } from './power-up-test-stage';
-import { RUNNER_REAR_Z, RUNNER_SPEED } from './runner-rules';
+import { RUNNER_REAR_Z } from './runner-rules';
 import { RUNNER_HEALTH } from './zombie-rules';
 
 function runner(column: number, startZ: number): PlannedZombie {
