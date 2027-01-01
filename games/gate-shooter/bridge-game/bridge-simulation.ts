@@ -51,8 +51,11 @@ export const RIGHTMOST_SOLDIER_X = RIGHT_LANE.maxX - SOLDIER_HALF_WIDTH;
 
 export const SHOT_INTERVAL_SECONDS = 0.1;
 export const MINIGUN_FIRE_RATE_FACTOR = 2;
-/** What one bullet does at each power; the first number is for power 0, where nobody shoots. */
-export const BULLET_DAMAGE_BY_POWER: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
+/**
+ * What one bullet does at each power; the first number is for power 0, where nobody shoots. Every level adds the same,
+ * and the lowest ones are not far behind: a steeper scale makes the first lost level cost the next ones too.
+ */
+export const BULLET_DAMAGE_BY_POWER: readonly number[] = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 const TRACER_SPEED = 42;
 export const BULLET_RANGE = 40;
@@ -82,7 +85,7 @@ const PANEL_TAKE_Z = { from: SOLDIER_Z - 0.6, to: SOLDIER_Z + 0.6 };
 /** Right of this the soldier's body overlaps the panels. */
 export const PANEL_TAKE_MIN_X = PANEL_X - PANEL_SIZE.width / 2 - SOLDIER_HALF_WIDTH;
 
-const HELICOPTER_SHOT_INTERVAL_SECONDS = 0.5;
+const HELICOPTER_SHOT_INTERVAL_SECONDS = 0.8;
 const HELICOPTER_BLAST_RADIUS = 1.5;
 /** In the same scale as BULLET_DAMAGE_BY_POWER. */
 const HELICOPTER_BRUTE_DAMAGE = 14;

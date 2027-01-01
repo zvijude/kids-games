@@ -1,4 +1,4 @@
-import { DIVIDER_NEAR_Z, LEFT_LANE, PANEL_X, RIGHT_LANE, SOLDIER_Z } from '../bridge-scene/bridge-layout';
+import { DIVIDER_NEAR_Z, LEFT_LANE, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
 import {
   HIGHEST_SOLDIER_POWER,
   type BossView,
@@ -87,13 +87,14 @@ export function createLaneAlternatingPlayer(secondsInLane: number): ScriptedPlay
   };
 }
 
-export function createSweepingPlayer(secondsPerCrossing: number): ScriptedPlayer {
+/** Goes evenly from the left edge of the bridge to `rightmostX` and back, whatever comes. */
+export function createSweepingPlayer(secondsPerCrossing: number, rightmostX: number): ScriptedPlayer {
   let steps = 0;
   return (simulation) => {
     const crossings = steps / (secondsPerCrossing * STEPS_PER_SECOND);
     steps += 1;
     const share = Math.floor(crossings) % 2 === 0 ? crossings % 1 : 1 - (crossings % 1);
-    moveHandToward(simulation, LEFT_LANE.minX + share * (RIGHT_LANE.maxX - LEFT_LANE.minX));
+    moveHandToward(simulation, LEFTMOST_SOLDIER_X + share * (rightmostX - LEFTMOST_SOLDIER_X));
   };
 }
 

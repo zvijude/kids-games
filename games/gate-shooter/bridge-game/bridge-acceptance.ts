@@ -1,5 +1,5 @@
 import { LEFT_LANE, RIGHT_LANE } from '../bridge-scene/bridge-layout';
-import { BridgeSimulation } from './bridge-simulation';
+import { BridgeSimulation, RIGHTMOST_SOLDIER_X } from './bridge-simulation';
 import {
   createFixedPlacePlayer,
   createGoodPlayer,
@@ -28,7 +28,11 @@ export const LAZY_PLAYERS: readonly NamedPlayer[] = [
     name: `grows ${seconds} s then fights`,
     create: (seed: number) => createGrowThenFightPlayer(seconds, seed),
   })),
-  { name: 'sweeps slowly', create: () => createSweepingPlayer(8) },
+  ...[3, 8].map((seconds) => ({
+    name: `sweeps the whole bridge in ${seconds} s`,
+    create: () => createSweepingPlayer(seconds, RIGHTMOST_SOLDIER_X),
+  })),
+  { name: 'sweeps the fight lane in 3 s', create: () => createSweepingPlayer(3, LEFT_LANE.maxX) },
 ];
 
 export type StagePlaythrough = {
@@ -36,6 +40,8 @@ export type StagePlaythrough = {
   lossCause: string | null;
   seconds: number;
   highestPower: number;
+  /** Levels that zombies took from him, all together. */
+  lostPower: number;
   powerLeft: number;
   brokenContainers: number;
 };
@@ -45,10 +51,13 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
   simulation.start();
   let steps = 0;
   let highestPower = 0;
+  let lostPower = 0;
   while (simulation.phase === 'running' && steps < LONGEST_STAGE_SECONDS * 60) {
+    const powerBefore = simulation.soldierPower;
     player(simulation);
     simulation.step(1 / 60);
     highestPower = Math.max(highestPower, simulation.soldierPower);
+    lostPower += Math.max(0, powerBefore - simulation.soldierPower);
     steps += 1;
   }
   const { phase, lossCause, view } = simulation;
@@ -57,6 +66,7 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
     lossCause,
     seconds: steps / 60,
     highestPower,
+    lostPower,
     powerLeft: simulation.soldierPower,
     brokenContainers: view.containers.filter(({ brokenSeconds }) => brokenSeconds !== null).length,
   };

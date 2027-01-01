@@ -51,7 +51,8 @@ function describeGoodPlaythroughs(stageNumber: number, playthroughs: readonly St
     `stage ${stageNumber} good player: ${winRate(playthroughs).toFixed(2)}`,
     `win seconds ${range(wins.map(({ seconds }) => seconds))}`,
     `highest power ${range(wins.map(({ highestPower }) => highestPower))}`,
-    `power left ${range(wins.map(({ powerLeft }) => powerLeft))}`,
+    `levels lost on the way ${wins.map(({ lostPower }) => lostPower).join(',')}`,
+    `power left ${wins.map(({ powerLeft }) => powerLeft).join(',')}`,
     `containers broken ${wins.map(({ brokenContainers }) => brokenContainers).join('')}`,
     `losses: ${losses.join(', ') || 'none'}`,
   ].join(' | ');

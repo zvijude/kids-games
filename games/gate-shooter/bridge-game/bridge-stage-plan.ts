@@ -37,10 +37,15 @@ export const CONTAINER_SINK_FRONT_Z = DIVIDER_NEAR_Z - 1.5;
 
 type StageStrength = {
   walkSpeed: number;
-  /** Zombies in a wave that arrives after 10 s and in one that arrives after 55 s. */
+  /** Zombies in a typical wave that arrives after 10 s and in one that arrives after 55 s or later. */
   firstWave: number;
   lastWave: number;
-  /** In the order of their arrival. */
+  /** When the last brute reaches the soldier, give or take a few seconds. */
+  lastBruteSeconds: number;
+  /**
+   * In the order of their arrival. The health of the last one is what beats a player who sweeps the bridge without
+   * looking: his bullets meet the horde well enough, but only a sustained aim brings down a brute in time.
+   */
   bruteHealths: readonly number[];
   /** Zero when the stage has no such container. */
   minigunHits: number;
@@ -48,26 +53,38 @@ type StageStrength = {
 };
 /** Stage 1 first. Every stage after the last one here is as hard as the last one. */
 const STAGE_STRENGTHS: readonly StageStrength[] = [
-  { walkSpeed: 2.4, firstWave: 8, lastWave: 40, bruteHealths: [700], minigunHits: 0, helicopterHits: 0 },
-  { walkSpeed: 2.5, firstWave: 9, lastWave: 65, bruteHealths: [1200], minigunHits: 140, helicopterHits: 0 },
-  { walkSpeed: 2.6, firstWave: 11, lastWave: 110, bruteHealths: [2200], minigunHits: 180, helicopterHits: 360 },
-  { walkSpeed: 2.65, firstWave: 11, lastWave: 120, bruteHealths: [700, 2300], minigunHits: 185, helicopterHits: 370 },
-  { walkSpeed: 2.7, firstWave: 12, lastWave: 130, bruteHealths: [750, 2400], minigunHits: 190, helicopterHits: 380 },
-  { walkSpeed: 2.75, firstWave: 12, lastWave: 138, bruteHealths: [800, 2500], minigunHits: 195, helicopterHits: 390 },
-  { walkSpeed: 2.8, firstWave: 12, lastWave: 146, bruteHealths: [850, 2600], minigunHits: 200, helicopterHits: 400 },
-  { walkSpeed: 2.85, firstWave: 13, lastWave: 152, bruteHealths: [900, 2700], minigunHits: 205, helicopterHits: 410 },
-  { walkSpeed: 2.88, firstWave: 13, lastWave: 158, bruteHealths: [950, 2800], minigunHits: 210, helicopterHits: 420 },
-  { walkSpeed: 2.9, firstWave: 13, lastWave: 164, bruteHealths: [1000, 2900], minigunHits: 215, helicopterHits: 430 },
+  { walkSpeed: 2.4, firstWave: 6, lastWave: 16, lastBruteSeconds: 62, bruteHealths: [480], minigunHits: 0, helicopterHits: 0 },
+  { walkSpeed: 2.6, firstWave: 8, lastWave: 22, lastBruteSeconds: 63, bruteHealths: [1200], minigunHits: 140, helicopterHits: 0 },
+  { walkSpeed: 2.7, firstWave: 9, lastWave: 38, lastBruteSeconds: 66, bruteHealths: [3250], minigunHits: 180, helicopterHits: 360 },
+  { walkSpeed: 2.75, firstWave: 9, lastWave: 39, lastBruteSeconds: 69, bruteHealths: [950, 3150], minigunHits: 185, helicopterHits: 370 },
+  { walkSpeed: 2.8, firstWave: 10, lastWave: 41, lastBruteSeconds: 72, bruteHealths: [950, 3050], minigunHits: 190, helicopterHits: 380 },
+  { walkSpeed: 2.88, firstWave: 10, lastWave: 42, lastBruteSeconds: 74, bruteHealths: [950, 3000], minigunHits: 195, helicopterHits: 390 },
+  { walkSpeed: 2.95, firstWave: 10, lastWave: 43, lastBruteSeconds: 75, bruteHealths: [950, 3000], minigunHits: 200, helicopterHits: 400 },
+  { walkSpeed: 3, firstWave: 11, lastWave: 44, lastBruteSeconds: 76, bruteHealths: [950, 3000], minigunHits: 205, helicopterHits: 410 },
+  { walkSpeed: 3.05, firstWave: 11, lastWave: 45, lastBruteSeconds: 77, bruteHealths: [1000, 3000], minigunHits: 210, helicopterHits: 420 },
+  { walkSpeed: 3.06, firstWave: 11, lastWave: 46, lastBruteSeconds: 78, bruteHealths: [1000, 3000], minigunHits: 215, helicopterHits: 430 },
 ];
 
 const FIRST_WAVE_START_Z = -29;
 /** A wave is this much deeper for each zombie in it. */
-const WAVE_DEPTH_PER_ZOMBIE = 0.13;
+const WAVE_DEPTH_PER_ZOMBIE = 0.15;
+/**
+ * Very uneven waves with long pauses: a great wave may break through and cost a few levels, and the pause after it is
+ * the time to win them back at the gates. An even horde either never breaks through or never stops once it does.
+ */
+const WAVE_SIZE_FACTOR = { low: 0.3, high: 2 };
+const WAVE_PAUSE_SECONDS = { low: 3, high: 6 };
 /** The part of a wave that is spread evenly over the lane; the others stand in clumps, so it matters where to aim. */
-const SCATTERED_SHARE = 0.45;
+const SCATTERED_SHARE = 0.5;
+/** One in each third of the lane, so that the smallest wave too comes over its whole width. */
+const FEWEST_SCATTERED = 3;
+/** A wave gets a second clump only when each of them has this many: smaller ones do not look like clumps. */
+const FEWEST_IN_CLUMP = 8;
 /** From the middle of a clump to its farthest zombie, in columns and in units of depth. */
 const CLUMP_REACH = { columns: 2, depth: 1.8 };
 const PANEL_SPACING = 4.2;
+/** Long enough that the soldier still grows in the last third of the stage: at the highest power a gate means nothing. */
+const PANEL_PAUSE_SECONDS = { low: 12, high: 16 };
 /** So that the last brute is fought in the middle of the horde, and neither lane is ever empty behind it. */
 const SECONDS_OF_ROAD_BEHIND_LAST_BRUTE = 12;
 
@@ -101,8 +118,8 @@ export function createBridgeStagePlan(stageNumber: number, seed: number): Bridge
 
 type RandomBetween = (low: number, high: number) => number;
 
-function planBrutes({ bruteHealths }: StageStrength, between: RandomBetween): PlannedBrute[] {
-  const lastArrivalSeconds = between(56, 64);
+function planBrutes({ lastBruteSeconds, bruteHealths }: StageStrength, between: RandomBetween): PlannedBrute[] {
+  const lastArrivalSeconds = lastBruteSeconds + between(-4, 4);
   const planBrute = (arrivalSeconds: number, health: number): PlannedBrute => ({
     x: between(LEFT_LANE.minX + 1.6, LEFT_LANE.maxX - 1.6),
     startZ: -arrivalSeconds * BRUTE_SPEED,
@@ -110,7 +127,7 @@ function planBrutes({ bruteHealths }: StageStrength, between: RandomBetween): Pl
   });
   const lastBrute = planBrute(lastArrivalSeconds, bruteHealths[bruteHealths.length - 1]!);
   if (bruteHealths.length === 1) return [lastBrute];
-  return [planBrute(lastArrivalSeconds - between(12, 18), bruteHealths[0]!), lastBrute];
+  return [planBrute(lastArrivalSeconds - between(18, 24), bruteHealths[0]!), lastBrute];
 }
 
 /** Waves of irregular size at irregular distances, each over the whole width of the lane and thicker at some places. */
@@ -123,15 +140,16 @@ function planZombies(
   let waveStartZ = FIRST_WAVE_START_Z;
   while (-waveStartZ / walkSpeed < untilSeconds) {
     const arrivalSeconds = -waveStartZ / walkSpeed;
-    const stageShare = Math.max(0, (arrivalSeconds - 10) / 45);
-    const typicalSize = firstWave + (lastWave - firstWave) * stageShare ** 1.3;
-    const size = Math.round(typicalSize * between(0.7, 1.3));
+    const stageShare = Math.min(1, Math.max(0, (arrivalSeconds - 10) / 45));
+    const typicalSize = firstWave + (lastWave - firstWave) * stageShare;
+    const size = Math.round(typicalSize * between(WAVE_SIZE_FACTOR.low, WAVE_SIZE_FACTOR.high));
     const depth = size * WAVE_DEPTH_PER_ZOMBIE * between(0.8, 1.4);
-    const scatteredCount = Math.round(size * SCATTERED_SHARE);
+    const scatteredCount = Math.max(FEWEST_SCATTERED, Math.round(size * SCATTERED_SHARE));
     for (let index = 0; index < scatteredCount; index++) {
       zombies.push({ column: columnInThird(index % 3, between), startZ: waveStartZ - between(0, depth) });
     }
-    const clumps = Array.from({ length: Math.round(between(1, 2.5)) }, () => ({
+    const mostClumps = Math.max(1, Math.floor((size - scatteredCount) / FEWEST_IN_CLUMP));
+    const clumps = Array.from({ length: Math.min(mostClumps, Math.round(between(1, 2.5))) }, () => ({
       column: between(0, ZOMBIE_COLUMN_COUNT - 1),
       z: waveStartZ - between(0, depth),
     }));
@@ -143,7 +161,7 @@ function planZombies(
         startZ: Math.min(waveStartZ, clump.z + between(-1, 1) * CLUMP_REACH.depth),
       });
     }
-    waveStartZ -= depth + between(2, 4.5) * walkSpeed;
+    waveStartZ -= depth + between(WAVE_PAUSE_SECONDS.low, WAVE_PAUSE_SECONDS.high) * walkSpeed;
   }
   return zombies.sort((first, second) => second.startZ - first.startZ);
 }
@@ -164,7 +182,7 @@ function planPanels(untilSeconds: number, between: RandomBetween): number[] {
       startZs.push(nextZ);
       nextZ -= PANEL_SPACING;
     }
-    nextZ -= between(2.5, 6) * PANEL_SPEED;
+    nextZ -= between(PANEL_PAUSE_SECONDS.low, PANEL_PAUSE_SECONDS.high) * PANEL_SPEED;
   }
   return startZs;
 }
