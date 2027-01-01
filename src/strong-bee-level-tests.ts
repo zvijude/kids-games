@@ -1,12 +1,16 @@
-// The tests every strong-bee level (21 to 40) and every lifting-bee level (41 and on) must pass, and the helpers that
-// build their lazy strokes. Each range of levels has its own test file that holds only the solutions and the lazy
-// strokes and calls registerStrongBeeLevelTests or registerLiftingBeeLevelTests.
+// The tests every strong-bee level (21 to 40), every lifting-bee level (41 to 60) and every opening-bee level (61 and
+// on) must pass, and the helpers that build their lazy strokes. Each range of levels has its own test file that holds
+// only the solutions and the lazy strokes and calls registerStrongBeeLevelTests, registerLiftingBeeLevelTests or
+// registerOpeningBeeLevelTests.
 import { expect, test } from 'vitest';
 import { levelAcceptanceReport, MAXIMUM_HIVE_RELEASE_SECONDS, strokeWinRate, type NaiveStroke } from './level-acceptance';
 import type { LevelDefinition, WorldPoint } from './level-definitions';
 
 // The lazy strokes are the moves a player tries on this level's own terrain, beyond the naive strokes of every level.
 export type StrongBeeLevelSolution = { solutionStroke: WorldPoint[]; lazyStrokes: NaiveStroke[] };
+// The stroke is the line a player of levels 41 to 60 draws on this level's terrain: it wins there, where a lifted line
+// that leaves an opening is not entered, and loses here. It is what shows that the level is about the openings.
+export type OpeningBeeLevelSolution = StrongBeeLevelSolution & { strokeThatHoldsOnlyAgainstStraightBees: WorldPoint[] };
 
 // Eight times the limit of levels 1 to 20: a strong-bee run rarely ends early on calm and has more bees, so the report
 // of the slowest level takes 75 seconds on a quiet machine, and the deploy runs these files on a slower one, six level
@@ -94,10 +98,52 @@ export function registerLiftingBeeLevelTests(
   });
 }
 
+/** The parameters are those of registerStrongBeeLevelTests, with one more stroke per level. */
+export function registerOpeningBeeLevelTests(
+  levelDefinitions: LevelDefinition[],
+  firstLevelNumber: number,
+  levelSolutions: OpeningBeeLevelSolution[],
+): void {
+  registerSolutionTests(levelDefinitions, firstLevelNumber, levelSolutions, {
+    name: 'has light bees that lift the line and fly through openings, and no other hazard',
+    expectOfLevel: (levelDefinition) => {
+      expect(levelDefinition.beesLiftDrawnLine).toBe(true);
+      expect(levelDefinition.beesFlyThroughOpenings).toBe(true);
+      expect(levelDefinition.beeDensity).toBeUndefined();
+      expectBeesToBeTheOnlyHazard(levelDefinition);
+    },
+  });
+
+  const numberedLevels = levelsNumberedWithSolutions(levelDefinitions, firstLevelNumber, levelSolutions);
+  if (numberedLevels.length === 0) return;
+
+  test.each(numberedLevels)(
+    'level $levelNumber has a line that holds against bees that aim straight and not against its own',
+    ({ levelDefinition, levelSolution }) => {
+      const stroke = levelSolution.strokeThatHoldsOnlyAgainstStraightBees;
+      const levelWithStraightBees = { ...levelDefinition, beesFlyThroughOpenings: false };
+      expect(strokeWinRate(levelWithStraightBees, stroke, LAZY_SEED_COUNT, 0)).toBeGreaterThanOrEqual(0.8);
+      expect(strokeWinRate(levelDefinition, stroke, LAZY_SEED_COUNT, 0)).toBeLessThanOrEqual(0.15);
+    },
+    LONGEST_REPORT_MILLISECONDS,
+  );
+}
+
 function expectBeesToBeTheOnlyHazard(levelDefinition: LevelDefinition): void {
   expect(levelDefinition.beeHives.length).toBeGreaterThan(0);
   const { spikeStrips, looseBoxes, lavaPools, lavaDrippers, boulders, bombs, sawBlades } = levelDefinition;
   expect([spikeStrips, looseBoxes, lavaPools, lavaDrippers, boulders, bombs, sawBlades].flat()).toHaveLength(0);
+}
+
+function levelsNumberedWithSolutions<LevelSolution>(
+  levelDefinitions: LevelDefinition[],
+  firstLevelNumber: number,
+  levelSolutions: LevelSolution[],
+): { levelDefinition: LevelDefinition; levelSolution: LevelSolution; levelNumber: number }[] {
+  return levelDefinitions.flatMap((levelDefinition, levelIndex) => {
+    const levelSolution = levelSolutions[levelIndex];
+    return levelSolution ? [{ levelDefinition, levelSolution, levelNumber: firstLevelNumber + levelIndex }] : [];
+  });
 }
 
 function registerSolutionTests(
@@ -111,10 +157,7 @@ function registerSolutionTests(
     expect(levelSolutions).toHaveLength(levelDefinitions.length);
   });
 
-  const numberedLevels = levelDefinitions.flatMap((levelDefinition, levelIndex) => {
-    const levelSolution = levelSolutions[levelIndex];
-    return levelSolution ? [{ levelDefinition, levelSolution, levelNumber: firstLevelNumber + levelIndex }] : [];
-  });
+  const numberedLevels = levelsNumberedWithSolutions(levelDefinitions, firstLevelNumber, levelSolutions);
   // test.each of an empty list is an error in vitest, and a range file is empty until its first level is written.
   if (numberedLevels.length === 0) return;
 

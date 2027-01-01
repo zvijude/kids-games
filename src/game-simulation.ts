@@ -11,6 +11,19 @@ import {
   type SpikeStrip,
   type WorldPoint,
 } from './level-definitions';
+import {
+  beeRouteCellsBlockedByTerrain,
+  beeRouteFieldToPet,
+  isSegmentBlockedByPath,
+  nextBeeRoutePoint,
+  type BeeRouteField,
+} from './bee-route';
+import {
+  distanceBetweenPoints,
+  distanceFromPointToSegment,
+  distanceFromSegmentToConvexPolygon,
+  nearestPointOnPath,
+} from './plane-geometry';
 
 export const PET_RADIUS_METERS = 0.6;
 export const BEE_RADIUS_METERS = 0.24;
@@ -96,6 +109,26 @@ const LINE_THROW_TURN_RADIANS_PER_SECOND = 2.5;
 // A line nearer than this to the middle of the pets is over them, and has no side that is away from them.
 const LINE_OVER_PETS_METERS = 0.5;
 
+// Bees that fly around the drawn line through an opening. An opening lasts only while other bees hold the line up,
+// between one and two seconds, so a bee on a route has to follow it fast and exactly. Measured on level 50's line
+// and on three lines that open on a first terrain of level 61, 20 seeds each: with a bee that aims every 20 steps at
+// a random speed such a line won 1 to 4 runs and the sting came 3 to 4 seconds after the first opening; with the
+// values below it won 0 to 3 runs and the sting came 2 to 3 seconds after it.
+// A bee that aims only every 20 steps flies past the turns of a route into the line or the terrain.
+const STEPS_BETWEEN_BEE_ROUTE_AIMS = 5;
+// A passage as narrow as the bee leaves no room for the spread of a straight bee: with more than this the bee hits
+// the edge of the passage, and with none the bees fly one exact way and stand in each other's way.
+const BEE_ROUTE_AIM_JITTER_RADIANS = 0.15;
+// One speed for every bee on a route, so that none dawdles in a passage in front of the others. At the fastest
+// speed of a straight bee the bees overshoot the turns and pass no sooner.
+const BEE_ROUTE_METERS_PER_SECOND = 9;
+// On a level whose bees fly through openings, a bee does not grab a line that this many bees already hold. Without
+// the limit every bee that reaches a shut line grabs it, and a bee grabs once in its life: when the opening appears
+// no bee is free to enter it, and when the bees that held are free no bee is left to lift. Measured on level 61 and
+// on level 50's line, 20 seeds each: with 4 the lines that leave an opening lose in 19 or 20 runs, without a limit
+// some of them win in 2 to 5 runs, with 3 level 50's line wins in 6, and with 2 the line is hardly lifted at all.
+const MOST_BEES_HOLDING_LINE_WHILE_OTHERS_FLY_THROUGH = 4;
+
 // With continuous collision every touch of a long scribble checks all of its shapes again, and one step can take
 // seconds. Without it nothing gets through the line: the fastest bee moves less in a step than its own radius.
 const LONGEST_STROKE_WITH_CONTINUOUS_COLLISION_METERS = 20;
@@ -137,6 +170,9 @@ type Bee = {
   lineGrip: LineGrip | null;
   // A bee grabs the line once in its life: from then on it only bounces off it.
   mayGrabDrawnLine: boolean;
+  // Whether its latest aim was at a point of a route around the drawn line. Always false on a level without
+  // beesFlyThroughOpenings.
+  isOnRoute: boolean;
 };
 type LooseBoxPiece = { body: Body; width: number; height: number };
 type RollingBoulder = { body: Body; radius: number };
@@ -163,6 +199,10 @@ export class GameSimulation {
   // Collected during a physics step, in which the engine forbids creating a joint.
   private readonly bodiesThatTouchedDrawnLine = new Set<Body>();
   private readonly explosions: Explosion[] = [];
+  // null on a level whose bees only aim straight at the pet: nothing of the routes runs there.
+  private readonly beeRouteCellsBlockedByTerrain: Uint8Array | null;
+  // The routes to a pet are worked out at most once in a step, however many bees ask for them in it.
+  private readonly latestBeeRouteByPet = new Map<Pet, { computedAtStep: number; beeRouteField: BeeRouteField }>();
   private liveBombs: LiveBomb[];
   private bees: Bee[] = [];
   private drawnPoints: WorldPoint[] = [];
@@ -179,6 +219,9 @@ export class GameSimulation {
     this.nextRandom = createSeededRandom(randomSeed);
     this.world = new World({ gravity: new Vec2(0, GRAVITY_METERS_PER_SECOND_SQUARED) });
 
+    this.beeRouteCellsBlockedByTerrain = levelDefinition.beesFlyThroughOpenings
+      ? beeRouteCellsBlockedByTerrain(levelDefinition.terrainPolygons, BEE_RADIUS_METERS)
+      : null;
     this.createBoundaryWalls();
     for (const terrainPolygon of levelDefinition.terrainPolygons) {
       const body = this.world.createBody({ type: 'static' });
@@ -716,6 +759,7 @@ export class GameSimulation {
       spawnedAtStep: this.completedSteps,
       lineGrip: null,
       mayGrabDrawnLine: this.levelDefinition.beesLiftDrawnLine ?? false,
+      isOnRoute: false,
     });
   }
 
@@ -735,8 +779,23 @@ export class GameSimulation {
   }
 
   private updateLineGrips(drawnLineBody: Body): void {
+    // No limit on a level without beesFlyThroughOpenings: there every bee that touches the line grabs it.
+    const mostBeesHoldingLine = this.beeRouteCellsBlockedByTerrain
+      ? MOST_BEES_HOLDING_LINE_WHILE_OTHERS_FLY_THROUGH
+      : Infinity;
+    let beesHoldingLineCount = this.bees.filter((bee) => bee.lineGrip !== null).length;
     for (const bee of this.bees) {
-      if (bee.mayGrabDrawnLine && this.bodiesThatTouchedDrawnLine.has(bee.body)) this.grabDrawnLine(bee, drawnLineBody);
+      // A bee on a route that brushes the line does not grab it: it would hang in the passage it was flying through
+      // and shut it for the bees behind it.
+      if (
+        bee.mayGrabDrawnLine &&
+        !bee.isOnRoute &&
+        beesHoldingLineCount < mostBeesHoldingLine &&
+        this.bodiesThatTouchedDrawnLine.has(bee.body)
+      ) {
+        this.grabDrawnLine(bee, drawnLineBody);
+        beesHoldingLineCount += 1;
+      }
     }
     this.bodiesThatTouchedDrawnLine.clear();
 
@@ -800,9 +859,32 @@ export class GameSimulation {
   private aimDueBees(): void {
     for (const bee of this.bees) {
       if (bee.lineGrip) continue;
-      if ((this.completedSteps - bee.spawnedAtStep) % STEPS_BETWEEN_BEE_AIMS !== 0) continue;
+      const stepsSinceSpawn = this.completedSteps - bee.spawnedAtStep;
+      const isDueForStraightAim = stepsSinceSpawn % STEPS_BETWEEN_BEE_AIMS === 0;
+      const isDueForRouteAim = bee.isOnRoute && stepsSinceSpawn % STEPS_BETWEEN_BEE_ROUTE_AIMS === 0;
+      if (!isDueForStraightAim && !isDueForRouteAim) continue;
       const beePosition = bee.body.getPosition();
       const petPosition = bee.targetPet.body.getPosition();
+      const routePoint = this.beeRouteCellsBlockedByTerrain
+        ? this.routePointAroundDrawnLine(beePosition, bee.targetPet, this.beeRouteCellsBlockedByTerrain)
+        : null;
+      bee.isOnRoute = routePoint !== null;
+      if (routePoint) {
+        // One draw of the random stream where a straight aim takes two: only levels with beesFlyThroughOpenings get
+        // here, and the proofs of the others rest on their stream staying as it is.
+        const routeAimAngle =
+          Math.atan2(routePoint.y - beePosition.y, routePoint.x - beePosition.x) +
+          (this.nextRandom() * 2 - 1) * BEE_ROUTE_AIM_JITTER_RADIANS;
+        // Slower only when the point is nearer than one aim away, so the bee does not fly past it.
+        const routeSpeed = Math.min(
+          BEE_ROUTE_METERS_PER_SECOND,
+          (distanceBetweenPoints(beePosition, routePoint) * STEPS_PER_SECOND) / STEPS_BETWEEN_BEE_ROUTE_AIMS,
+        );
+        bee.body.setLinearVelocity(new Vec2(Math.cos(routeAimAngle) * routeSpeed, Math.sin(routeAimAngle) * routeSpeed));
+        continue;
+      }
+      // A bee whose route has just ended keeps its direction until its next straight aim.
+      if (!isDueForStraightAim) continue;
       const aimAngle =
         Math.atan2(petPosition.y - beePosition.y, petPosition.x - beePosition.x) +
         (this.nextRandom() * 2 - 1) * BEE_AIM_JITTER_RADIANS;
@@ -811,6 +893,42 @@ export class GameSimulation {
         this.nextRandom() * (FASTEST_BEE_METERS_PER_SECOND - SLOWEST_BEE_METERS_PER_SECOND);
       bee.body.setLinearVelocity(new Vec2(Math.cos(aimAngle) * speed, Math.sin(aimAngle) * speed));
     }
+  }
+
+  // The next point of the open way around the drawn line from beePosition to the pet. null when the bee aims straight
+  // at the pet as on every other level: the line is not in its straight way, or no open way leads around the line.
+  private routePointAroundDrawnLine(
+    beePosition: WorldPoint,
+    targetPet: Pet,
+    cellsBlockedByTerrain: Uint8Array,
+  ): WorldPoint | null {
+    if (!this.drawnLineBody) return null;
+    const petPosition = targetPet.body.getPosition();
+    const drawnLinePoints = this.drawnLineWorldPoints();
+    const isDrawnLineInStraightWay = isSegmentBlockedByPath(
+      beePosition,
+      petPosition,
+      drawnLinePoints,
+      DRAWN_LINE_THICKNESS_METERS / 2 + BEE_RADIUS_METERS,
+    );
+    if (!isDrawnLineInStraightWay) return null;
+    let latestBeeRoute = this.latestBeeRouteByPet.get(targetPet);
+    if (!latestBeeRoute || latestBeeRoute.computedAtStep !== this.completedSteps) {
+      latestBeeRoute = {
+        computedAtStep: this.completedSteps,
+        beeRouteField: beeRouteFieldToPet(
+          cellsBlockedByTerrain,
+          drawnLinePoints,
+          DRAWN_LINE_THICKNESS_METERS / 2,
+          this.bees.filter((bee) => bee.lineGrip !== null).map((bee) => bee.body.getPosition()),
+          BEE_RADIUS_METERS,
+          petPosition,
+          PET_RADIUS_METERS,
+        ),
+      };
+      this.latestBeeRouteByPet.set(targetPet, latestBeeRoute);
+    }
+    return nextBeeRoutePoint(latestBeeRoute.beeRouteField, beePosition);
   }
 
   // A line that starts out overlapping a body is thrown away from it by the physics when the run begins.
@@ -903,96 +1021,4 @@ function cornersOfBox(box: SpikeStrip | LooseBox): WorldPoint[] {
     x: box.centerX + corner.x * cosine - corner.y * sine,
     y: box.centerY + corner.x * sine + corner.y * cosine,
   }));
-}
-
-function distanceBetweenPoints(firstPoint: WorldPoint, secondPoint: WorldPoint): number {
-  return Math.hypot(secondPoint.x - firstPoint.x, secondPoint.y - firstPoint.y);
-}
-
-function nearestPointOnSegment(point: WorldPoint, segmentStart: WorldPoint, segmentEnd: WorldPoint): WorldPoint {
-  const segmentX = segmentEnd.x - segmentStart.x;
-  const segmentY = segmentEnd.y - segmentStart.y;
-  const squaredLength = segmentX * segmentX + segmentY * segmentY;
-  if (squaredLength === 0) return segmentStart;
-  const projection = ((point.x - segmentStart.x) * segmentX + (point.y - segmentStart.y) * segmentY) / squaredLength;
-  const nearestFraction = Math.min(1, Math.max(0, projection));
-  return {
-    x: segmentStart.x + segmentX * nearestFraction,
-    y: segmentStart.y + segmentY * nearestFraction,
-  };
-}
-
-function nearestPointOnPath(point: WorldPoint, pathPoints: WorldPoint[]): WorldPoint {
-  let nearestPoint: WorldPoint = { x: Infinity, y: Infinity };
-  let previousPathPoint: WorldPoint | null = null;
-  for (const pathPoint of pathPoints) {
-    const candidatePoint = nearestPointOnSegment(point, previousPathPoint ?? pathPoint, pathPoint);
-    if (distanceBetweenPoints(point, candidatePoint) < distanceBetweenPoints(point, nearestPoint)) {
-      nearestPoint = candidatePoint;
-    }
-    previousPathPoint = pathPoint;
-  }
-  return nearestPoint;
-}
-
-function distanceFromPointToSegment(point: WorldPoint, segmentStart: WorldPoint, segmentEnd: WorldPoint): number {
-  return distanceBetweenPoints(point, nearestPointOnSegment(point, segmentStart, segmentEnd));
-}
-
-function distanceFromSegmentToConvexPolygon(
-  polygon: WorldPoint[],
-  segmentStart: WorldPoint,
-  segmentEnd: WorldPoint,
-): number {
-  if (isPointInsideConvexPolygon(polygon, segmentStart)) return 0;
-  let shortestDistance = Infinity;
-  let previousVertex = polygon.at(-1);
-  for (const vertex of polygon) {
-    if (previousVertex) {
-      if (doSegmentsCross(previousVertex, vertex, segmentStart, segmentEnd)) return 0;
-      // Two segments that do not cross are nearest at an end of one of them.
-      shortestDistance = Math.min(
-        shortestDistance,
-        distanceFromPointToSegment(vertex, segmentStart, segmentEnd),
-        distanceFromPointToSegment(segmentStart, previousVertex, vertex),
-        distanceFromPointToSegment(segmentEnd, previousVertex, vertex),
-      );
-    }
-    previousVertex = vertex;
-  }
-  return shortestDistance;
-}
-
-function isPointInsideConvexPolygon(polygon: WorldPoint[], point: WorldPoint): boolean {
-  let hasEdgeWithPointOnOneSide = false;
-  let hasEdgeWithPointOnOtherSide = false;
-  let previousVertex = polygon.at(-1);
-  for (const vertex of polygon) {
-    if (previousVertex) {
-      const side = sideOfLine(previousVertex, vertex, point);
-      if (side < 0) hasEdgeWithPointOnOneSide = true;
-      if (side > 0) hasEdgeWithPointOnOtherSide = true;
-    }
-    previousVertex = vertex;
-  }
-  return !(hasEdgeWithPointOnOneSide && hasEdgeWithPointOnOtherSide);
-}
-
-function doSegmentsCross(
-  firstStart: WorldPoint,
-  firstEnd: WorldPoint,
-  secondStart: WorldPoint,
-  secondEnd: WorldPoint,
-): boolean {
-  return (
-    sideOfLine(firstStart, firstEnd, secondStart) * sideOfLine(firstStart, firstEnd, secondEnd) < 0 &&
-    sideOfLine(secondStart, secondEnd, firstStart) * sideOfLine(secondStart, secondEnd, firstEnd) < 0
-  );
-}
-
-// The sign tells the side of the line on which the point lies; 0 is on the line.
-function sideOfLine(lineStart: WorldPoint, lineEnd: WorldPoint, point: WorldPoint): number {
-  return (
-    (lineEnd.x - lineStart.x) * (point.y - lineStart.y) - (lineEnd.y - lineStart.y) * (point.x - lineStart.x)
-  );
 }
