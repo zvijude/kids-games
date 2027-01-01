@@ -3,7 +3,14 @@ import {
   DIVIDER_NEAR_Z,
   LEFT_LANE,
 } from '../bridge-scene/bridge-layout';
-import { ORDINARY_ZOMBIE, type BossKind, type ContainerCargo, type ZombieKind } from '../bridge-scene/bridge-world-view';
+import {
+  ARMOURED_ZOMBIE,
+  ORDINARY_ZOMBIE,
+  RUNNER_ZOMBIE,
+  type BossKind,
+  type ContainerCargo,
+  type ZombieKind,
+} from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
 
 /**
@@ -16,8 +23,8 @@ export type BridgeStagePlan = {
   zombies: PlannedZombie[];
   /** From the nearest to the farthest. */
   panelRows: PlannedPanelRow[];
+  /** These and the bosses from the nearest to the farthest too: the simulation lets them in by this order. */
   containers: PlannedContainer[];
-  /** From the nearest to the farthest: the simulation lets them in by this order. */
   bosses: PlannedBoss[];
 };
 export type PlannedZombie = { kind: ZombieKind; column: number; startZ: number };
@@ -57,22 +64,129 @@ type StageStrength = {
   bosses: readonly { kind: BossKind; health: number }[];
   /** From the first attack of the first boss to that of the second, give or take a few seconds. */
   secondsBetweenBosses: number;
-  /** Zero when the stage has no such container. */
-  minigunHits: number;
-  helicopterHits: number;
+  /** The part of the zombies that wear armour, and the part that run. */
+  armouredShare: number;
+  runnerShare: number;
+  /** The part of the rows of panels that are red in one half. */
+  redShare: number;
+  /** Whether each burst of panels after the first one has a panel that is shot to raise its number. */
+  hasShootablePanels: boolean;
+  /**
+   * `sinkSeconds` is when it goes under if nobody breaks it, give or take `sinkSpread`. Two of them need about 8 s
+   * between them, or the zombies have no place behind the nearer one.
+   */
+  containers: readonly { cargo: ContainerCargo; hits: number; sinkSeconds: number }[];
+  sinkSpread: number;
 };
+/** What a stage has unless it says otherwise. */
+const PLAIN_STAGE = { armouredShare: 0, runnerShare: 0, redShare: 0, hasShootablePanels: false, sinkSpread: 2.5 } as const;
 /** Stage 1 first. Every stage after the last one here is as hard as the last one. */
 const STAGE_STRENGTHS: readonly StageStrength[] = [
-  { walkSpeed: 2.4, firstWave: 6, lastWave: 16, lastBossSeconds: 62, bosses: [{ kind: 'brute', health: 480 }], secondsBetweenBosses: 0, minigunHits: 0, helicopterHits: 0 },
-  { walkSpeed: 2.6, firstWave: 8, lastWave: 22, lastBossSeconds: 60, bosses: [{ kind: 'charger', health: 1200 }], secondsBetweenBosses: 0, minigunHits: 140, helicopterHits: 0 },
-  { walkSpeed: 2.7, firstWave: 9, lastWave: 37, lastBossSeconds: 66, bosses: [{ kind: 'thrower', health: 3000 }], secondsBetweenBosses: 0, minigunHits: 180, helicopterHits: 360 },
-  { walkSpeed: 2.75, firstWave: 9, lastWave: 39, lastBossSeconds: 70, bosses: [{ kind: 'brute', health: 900 }, { kind: 'charger', health: 2800 }], secondsBetweenBosses: 21, minigunHits: 185, helicopterHits: 370 },
-  { walkSpeed: 2.8, firstWave: 10, lastWave: 41, lastBossSeconds: 78, bosses: [{ kind: 'brute', health: 900 }, { kind: 'thrower', health: 3100 }], secondsBetweenBosses: 21, minigunHits: 190, helicopterHits: 380 },
-  { walkSpeed: 2.88, firstWave: 10, lastWave: 42, lastBossSeconds: 74, bosses: [{ kind: 'charger', health: 500 }, { kind: 'thrower', health: 2600 }], secondsBetweenBosses: 21, minigunHits: 195, helicopterHits: 390 },
-  { walkSpeed: 2.95, firstWave: 10, lastWave: 43, lastBossSeconds: 75, bosses: [{ kind: 'thrower', health: 900 }, { kind: 'charger', health: 2400 }], secondsBetweenBosses: 21, minigunHits: 200, helicopterHits: 400 },
-  { walkSpeed: 3, firstWave: 11, lastWave: 44, lastBossSeconds: 78, bosses: [{ kind: 'charger', health: 2000 }, { kind: 'brute', health: 1600 }], secondsBetweenBosses: 14, minigunHits: 205, helicopterHits: 410 },
-  { walkSpeed: 3.05, firstWave: 11, lastWave: 45, lastBossSeconds: 80, bosses: [{ kind: 'thrower', health: 2100 }, { kind: 'brute', health: 1600 }], secondsBetweenBosses: 15, minigunHits: 210, helicopterHits: 420 },
-  { walkSpeed: 3.06, firstWave: 11, lastWave: 46, lastBossSeconds: 83, bosses: [{ kind: 'charger', health: 700 }, { kind: 'thrower', health: 2300 }], secondsBetweenBosses: 21, minigunHits: 215, helicopterHits: 430 },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 2.4, firstWave: 6, lastWave: 16, lastBossSeconds: 62,
+    bosses: [{ kind: 'brute', health: 480 }], secondsBetweenBosses: 0,
+    containers: [],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 2.6, firstWave: 8, lastWave: 22, lastBossSeconds: 60,
+    bosses: [{ kind: 'charger', health: 1200 }], secondsBetweenBosses: 0,
+    containers: [
+      { cargo: 'minigun', hits: 140, sinkSeconds: 28.5 },
+    ],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 2.7, firstWave: 9, lastWave: 37, lastBossSeconds: 66,
+    bosses: [{ kind: 'thrower', health: 3000 }], secondsBetweenBosses: 0,
+    containers: [
+      { cargo: 'minigun', hits: 180, sinkSeconds: 28.5 },
+      { cargo: 'helicopter', hits: 360, sinkSeconds: 45.5 },
+    ],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 2.7, firstWave: 7, lastWave: 38, lastBossSeconds: 74,
+    bosses: [{ kind: 'brute', health: 750 }, { kind: 'charger', health: 2750 }], secondsBetweenBosses: 21,
+    armouredShare: 0.1,
+    containers: [
+      { cargo: 'minigun', hits: 185, sinkSeconds: 28.5 },
+      { cargo: 'helicopter', hits: 310, sinkSeconds: 45.5 },
+    ],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 2.8, firstWave: 9, lastWave: 42, lastBossSeconds: 80,
+    bosses: [{ kind: 'brute', health: 900 }, { kind: 'thrower', health: 3100 }], secondsBetweenBosses: 21,
+    armouredShare: 0.1,
+    sinkSpread: 1,
+    containers: [
+      { cargo: 'minigun', hits: 190, sinkSeconds: 27 },
+      { cargo: 'helicopter', hits: 380, sinkSeconds: 37 },
+      { cargo: 'freeze', hits: 350, sinkSeconds: 47 },
+    ],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 2.88, firstWave: 9, lastWave: 45, lastBossSeconds: 76,
+    bosses: [{ kind: 'charger', health: 500 }, { kind: 'thrower', health: 2600 }], secondsBetweenBosses: 21,
+    redShare: 0.6,
+    sinkSpread: 1,
+    containers: [
+      { cargo: 'minigun', hits: 195, sinkSeconds: 27 },
+      { cargo: 'helicopter', hits: 390, sinkSeconds: 37 },
+      { cargo: 'freeze', hits: 360, sinkSeconds: 47 },
+    ],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 2.95, firstWave: 9, lastWave: 45, lastBossSeconds: 79,
+    bosses: [{ kind: 'thrower', health: 900 }, { kind: 'charger', health: 2900 }], secondsBetweenBosses: 21,
+    armouredShare: 0.15,
+    sinkSpread: 1,
+    containers: [
+      { cargo: 'minigun', hits: 200, sinkSeconds: 27 },
+      { cargo: 'helicopter', hits: 400, sinkSeconds: 37 },
+      { cargo: 'bomb', hits: 450, sinkSeconds: 47 },
+    ],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 3, firstWave: 9, lastWave: 46, lastBossSeconds: 82,
+    bosses: [{ kind: 'charger', health: 2200 }, { kind: 'brute', health: 2100 }], secondsBetweenBosses: 14,
+    runnerShare: 0.08, redShare: 0.5,
+    sinkSpread: 1,
+    containers: [
+      { cargo: 'minigun', hits: 205, sinkSeconds: 27 },
+      { cargo: 'helicopter', hits: 410, sinkSeconds: 37 },
+      { cargo: 'bomb', hits: 470, sinkSeconds: 47 },
+    ],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 3.05, firstWave: 9, lastWave: 42, lastBossSeconds: 84,
+    bosses: [{ kind: 'thrower', health: 2200 }, { kind: 'brute', health: 1750 }], secondsBetweenBosses: 15,
+    runnerShare: 0.06, armouredShare: 0.08,
+    sinkSpread: 1,
+    containers: [
+      { cargo: 'minigun', hits: 210, sinkSeconds: 27 },
+      { cargo: 'barrier', hits: 150, sinkSeconds: 37 },
+      { cargo: 'helicopter', hits: 420, sinkSeconds: 47 },
+    ],
+  },
+  {
+    ...PLAIN_STAGE,
+    walkSpeed: 3.06, firstWave: 10, lastWave: 49, lastBossSeconds: 83,
+    bosses: [{ kind: 'charger', health: 800 }, { kind: 'thrower', health: 2900 }], secondsBetweenBosses: 21,
+    runnerShare: 0.07, redShare: 0.6, hasShootablePanels: true,
+    sinkSpread: 1,
+    containers: [
+      { cargo: 'minigun', hits: 215, sinkSeconds: 27 },
+      { cargo: 'barrier', hits: 150, sinkSeconds: 37 },
+      { cargo: 'helicopter', hits: 430, sinkSeconds: 47 },
+    ],
+  },
 ];
 
 /**
@@ -129,13 +243,13 @@ export function createBridgeStagePlan(stageNumber: number, seed: number): Bridge
   const lastBossSeconds = strength.lastBossSeconds + between(-4, 4);
   const bosses = planBosses(strength, lastBossSeconds, between);
   const untilSeconds = lastBossSeconds + SECONDS_OF_ROAD_BEHIND_LAST_BOSS;
-  return {
-    zombieWalkSpeed: strength.walkSpeed,
-    zombies: planZombies(strength, untilSeconds, between),
-    panelRows: planPanels(untilSeconds, between),
-    containers: planContainers(strength, between),
-    bosses,
-  };
+  const zombies = planZombies(strength, untilSeconds, between);
+  const panelBursts = planPanelBursts(untilSeconds, between);
+  const containers = planContainers(strength, between);
+  // What only some stages have is drawn last: a draw before this would change the layouts of the first stages.
+  giveKindsToZombies(zombies, strength, between);
+  giveContentToPanels(panelBursts, strength, between);
+  return { zombieWalkSpeed: strength.walkSpeed, zombies, panelRows: panelBursts.flat(), containers, bosses };
 }
 
 type RandomBetween = (low: number, high: number) => number;
@@ -205,30 +319,57 @@ function columnInThird(third: number, between: RandomBetween): number {
   return Math.floor(between(firstColumn, columnAfterLast));
 }
 
-function planPanels(untilSeconds: number, between: RandomBetween): PlannedPanelRow[] {
-  const rows: PlannedPanelRow[] = [];
-  let nextZ = -between(3, 6) * PANEL_SPEED;
-  while (-nextZ / PANEL_SPEED < untilSeconds) {
-    const burstCount = Math.round(between(1, 3));
-    for (let index = 0; index < burstCount; index++) {
-      rows.push({ content: 'plus', startZ: nextZ });
-      nextZ -= PANEL_SPACING;
-    }
-    nextZ -= between(PANEL_PAUSE_SECONDS.low, PANEL_PAUSE_SECONDS.high) * PANEL_SPEED;
+function giveKindsToZombies(
+  zombies: PlannedZombie[],
+  { armouredShare, runnerShare }: StageStrength,
+  between: RandomBetween,
+): void {
+  if (armouredShare + runnerShare === 0) return;
+  for (const zombie of zombies) {
+    const draw = between(0, 1);
+    if (draw < armouredShare) zombie.kind = ARMOURED_ZOMBIE;
+    else if (draw < armouredShare + runnerShare) zombie.kind = RUNNER_ZOMBIE;
   }
-  return rows;
 }
 
-function planContainers(strength: StageStrength, between: RandomBetween): PlannedContainer[] {
-  const planContainer = (cargo: ContainerCargo, hits: number, sinkSeconds: number): PlannedContainer => ({
+/** A few rows close together, and then a pause. All of them are "+1" here. */
+function planPanelBursts(untilSeconds: number, between: RandomBetween): PlannedPanelRow[][] {
+  const bursts: PlannedPanelRow[][] = [];
+  let nextZ = -between(3, 6) * PANEL_SPEED;
+  while (-nextZ / PANEL_SPEED < untilSeconds) {
+    const burst: PlannedPanelRow[] = [];
+    const burstCount = Math.round(between(1, 3));
+    for (let index = 0; index < burstCount; index++) {
+      burst.push({ content: 'plus', startZ: nextZ });
+      nextZ -= PANEL_SPACING;
+    }
+    bursts.push(burst);
+    nextZ -= between(PANEL_PAUSE_SECONDS.low, PANEL_PAUSE_SECONDS.high) * PANEL_SPEED;
+  }
+  return bursts;
+}
+
+function giveContentToPanels(
+  bursts: readonly PlannedPanelRow[][],
+  { redShare, hasShootablePanels }: StageStrength,
+  between: RandomBetween,
+): void {
+  if (redShare > 0) {
+    // The first row always, so that nobody plays such a stage without meeting a red one early.
+    for (const [index, row] of bursts.flat().entries()) {
+      const isRed = between(0, 1) < redShare || index === 0;
+      if (isRed) row.content = between(0, 1) < 0.5 ? 'redLeft' : 'redRight';
+    }
+  }
+  if (!hasShootablePanels) return;
+  // None in the first burst: whoever only waits there for the first panels would fill it without deciding anything.
+  for (const burst of bursts.slice(1)) burst[Math.floor(between(0, burst.length))]!.content = 'shootable';
+}
+
+function planContainers({ containers, sinkSpread }: StageStrength, between: RandomBetween): PlannedContainer[] {
+  return containers.map(({ cargo, hits, sinkSeconds }) => ({
     cargo,
     hits,
-    startFrontZ: CONTAINER_SINK_FRONT_Z - sinkSeconds * CONTAINER_SPEED,
-  });
-  const containers: PlannedContainer[] = [];
-  if (strength.minigunHits > 0) containers.push(planContainer('minigun', strength.minigunHits, between(26, 31)));
-  if (strength.helicopterHits > 0) {
-    containers.push(planContainer('helicopter', strength.helicopterHits, between(43, 48)));
-  }
-  return containers;
+    startFrontZ: CONTAINER_SINK_FRONT_Z - between(sinkSeconds - sinkSpread, sinkSeconds + sinkSpread) * CONTAINER_SPEED,
+  }));
 }

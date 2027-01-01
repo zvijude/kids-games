@@ -26,6 +26,8 @@ import {
 
 const STEP_SECONDS = 1 / 60;
 const LONGEST_FIGHT_SECONDS = 150;
+/** Tens of whole fights: on a busy machine they take longer than the five seconds that vitest gives a test. */
+const LONGEST_CHECK_MILLISECONDS = 30_000;
 const SEEDS = [1, 2, 3, 4, 5];
 const ENDLESS_HEALTH = 1_000_000;
 
@@ -165,7 +167,7 @@ describe.each(BOSS_GROUPS)('%s', (_, bosses) => {
       }
     }
     expect(hits).toBeGreaterThan(20);
-  });
+  }, LONGEST_CHECK_MILLISECONDS);
 
   test('never hits a slow child who steps out of the marks', () => {
     for (const seed of SEEDS) {
@@ -184,7 +186,7 @@ describe.each(BOSS_GROUPS)('%s', (_, bosses) => {
         expect(watch.all.length).toBeGreaterThanOrEqual(3);
       }
     }
-  });
+  }, LONGEST_CHECK_MILLISECONDS);
 
   test('ends the stage by itself, whatever the player does', () => {
     for (const seed of SEEDS) {

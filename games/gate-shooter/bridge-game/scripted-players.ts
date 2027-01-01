@@ -1,10 +1,25 @@
-import { DIVIDER_NEAR_Z, LEFT_LANE, LEFTMOST_SOLDIER_X, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
+import {
+  DIVIDER_NEAR_Z,
+  HALF_PANEL,
+  LEFT_LANE,
+  LEFTMOST_SOLDIER_X,
+  PANEL_X,
+  SOLDIER_Z,
+} from '../bridge-scene/bridge-layout';
 import {
   HIGHEST_SOLDIER_POWER,
+  LEFT_PANEL,
   NO_MARK,
+  NOT_REARED,
+  RED_PANEL,
+  RUNNER_REAR_SECONDS,
+  RUNNER_ZOMBIE,
+  SHOOTABLE_PANEL,
+  WHOLE_PANEL,
   type BossView,
   type BridgeWorldView,
   type ContainerView,
+  type ZombieKind,
 } from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
 import { nearestPlaceOutsideMarks } from './attack-mark-rules';
@@ -17,7 +32,9 @@ import {
   type BridgeSimulation,
 } from './bridge-simulation';
 import { BOSS_APPROACHES, BOSS_WALK_SPEED, PANEL_SPEED, ZOMBIE_COLUMN_COUNT, zombieColumnAt, zombieColumnX } from './bridge-stage-plan';
-import { ZOMBIE_HEALTH } from './zombie-rules';
+import { HIGHEST_SHOOTABLE_NUMBER, HITS_PER_PANEL_NUMBER } from './panel-rules';
+import { RUNNER_REAR_Z, RUNNER_SPEED } from './runner-rules';
+import { zombieHealthOf } from './zombie-rules';
 
 /** Plays by calling `moveSoldier` only, and looks only at what a person sees. Called once per fixed step. */
 export type ScriptedPlayer = (simulation: BridgeSimulation) => void;
@@ -38,6 +55,19 @@ const GUESSED_HIT_SHARE = 0.55;
 /** What the helicopter does in a second, in the damage of bullets. */
 const GUESSED_HELICOPTER_DAMAGE = 14;
 const PANEL_LEAD_SECONDS = 0.8;
+/** To the right half he has to come through the left one, so he sets out early enough to be past it before the row comes. */
+const RIGHT_HALF_LEAD_SECONDS = 1.15;
+/** Where he stands for a half: well inside it, also when his hand trembles. */
+const LEFT_HALF_X = PANEL_X - HALF_PANEL.asideX - 0.15;
+const RIGHT_HALF_X = PANEL_X + HALF_PANEL.asideX;
+/** What the horde has to leave him beyond the filling itself before he sets out to fill a shootable panel. */
+const SPARE_SECONDS_FOR_FILLING = 0.5;
+/** For the way to it, and for the look and the hand that come late. */
+const SECONDS_EARLY_TO_FILL = 1.4;
+/** How much less spare time he wants to keep while a barrier takes the hits. */
+const SECONDS_RISKED_BEHIND_BARRIER = 1;
+/** What holds the horde back is worth breaking also, and most of all, when the horde is near, if it takes no longer. */
+const SECONDS_TO_RESCUE = 1.2;
 const SPARE_SECONDS_TO_START_GROWING = 1.2;
 const SPARE_SECONDS_TO_KEEP_GROWING = 0.7;
 const SPARE_SECONDS_FOR_CONTAINER = 2;
@@ -68,17 +98,25 @@ function moveHandToward(simulation: BridgeSimulation, x: number, unitsPerSecond 
 
 /** Reads the road: takes panels while the horde leaves time for it, and otherwise aims at what is urgent. */
 export function createGoodPlayer(seed: number): ScriptedPlayer {
-  return createReadingPlayer(seed, { mayGrow: true, seesMarks: true });
+  return createReadingPlayer(seed, { mayGrow: true, seesMarks: true, seesPanelColour: true });
+}
+
+/**
+ * The good player, but for the colour of a panel: where a row has two halves he always goes to the right one. How much he
+ * loses by it says how much the red panels matter.
+ */
+export function createColourBlindPlayer(seed: number): ScriptedPlayer {
+  return createReadingPlayer(seed, { mayGrow: true, seesMarks: true, seesPanelColour: false });
 }
 
 /** The good player, but for the marks of the bosses: how much he loses by it says how much their attacks matter. */
 export function createMarkIgnoringPlayer(seed: number): ScriptedPlayer {
-  return createReadingPlayer(seed, { mayGrow: true, seesMarks: false });
+  return createReadingPlayer(seed, { mayGrow: true, seesMarks: false, seesPanelColour: true });
 }
 
 /** Takes every panel for some time, and then never leaves the left lane again but aims there as the good player does. */
 export function createGrowThenFightPlayer(growSeconds: number, seed: number): ScriptedPlayer {
-  const fight = createReadingPlayer(seed, { mayGrow: false, seesMarks: true });
+  const fight = createReadingPlayer(seed, { mayGrow: false, seesMarks: true, seesPanelColour: true });
   let steps = 0;
   return (simulation) => {
     steps += 1;
@@ -147,6 +185,24 @@ export function createMarkDodgingSweeper(secondsPerCrossing: number): ScriptedPl
   };
 }
 
+/** Goes through every row of panels at `panelX`, whatever stands there, and sweeps the fight lane between them. */
+export function createBlindPanelPlayer(panelX: number, secondsPerCrossing: number): ScriptedPlayer {
+  const sweep = createSweepingPlayer(secondsPerCrossing, LEFT_LANE.maxX);
+  return (simulation) => {
+    const row = nextPanelRow(simulation.view);
+    if (row !== undefined && row.seconds < RIGHT_HALF_LEAD_SECONDS) moveHandToward(simulation, panelX);
+    else sweep(simulation);
+  };
+}
+
+/** Never leaves the gate lane: fills every shootable panel, takes every blue half, and lets the horde come. */
+export function createPanelOnlyPlayer(): ScriptedPlayer {
+  return (simulation) => {
+    const row = nextPanelRow(simulation.view);
+    moveHandToward(simulation, row === undefined ? PANEL_X : placeForPanelRow(row, true));
+  };
+}
+
 /** Goes to `startX` and then moves only out of the marks of the bosses, late and slowly. Every attack has to let him. */
 export function createSlowChildPlayer(startX: number): ScriptedPlayer {
   let hasArrived = false;
@@ -165,7 +221,12 @@ export function createSlowChildPlayer(startX: number): ScriptedPlayer {
   };
 }
 
-function createReadingPlayer(seed: number, { mayGrow, seesMarks }: { mayGrow: boolean; seesMarks: boolean }): ScriptedPlayer {
+type ReadingPlayerOptions = { mayGrow: boolean; seesMarks: boolean; seesPanelColour: boolean };
+
+function createReadingPlayer(
+  seed: number,
+  { mayGrow, seesMarks, seesPanelColour }: ReadingPlayerOptions,
+): ScriptedPlayer {
   const random = createSeededRandom(seed * 2654435);
   let steps = 0;
   let isGrowing = false;
@@ -179,13 +240,18 @@ function createReadingPlayer(seed: number, { mayGrow, seesMarks }: { mayGrow: bo
       handTargetX = nextTargetX;
       const { view } = simulation;
       const spareSeconds = secondsToSpare(view);
-      const neededSpareSeconds = isGrowing ? SPARE_SECONDS_TO_KEEP_GROWING : SPARE_SECONDS_TO_START_GROWING;
+      const neededSpareSeconds =
+        (isGrowing ? SPARE_SECONDS_TO_KEEP_GROWING : SPARE_SECONDS_TO_START_GROWING) -
+        (view.barrier.strength > 0 ? SECONDS_RISKED_BEHIND_BARRIER : 0);
+      const row = nextPanelRow(view);
+      const panelX = row === undefined ? PANEL_X : placeForPanelRow(row, seesPanelColour);
+      const isPanelDue =
+        row !== undefined && row.seconds < (panelX === RIGHT_HALF_X ? RIGHT_HALF_LEAD_SECONDS : PANEL_LEAD_SECONDS);
       isGrowing =
         mayGrow &&
         view.soldier.power < HIGHEST_SOLDIER_POWER &&
-        secondsToNextPanel(view) < PANEL_LEAD_SECONDS &&
-        spareSeconds > neededSpareSeconds;
-      const wantedX = isGrowing ? PANEL_X : chooseAimX(view, spareSeconds, intendedX);
+        ((isPanelDue && spareSeconds > neededSpareSeconds) || isTimeToFillPanel(view, spareSeconds, isGrowing));
+      const wantedX = isGrowing ? panelX : chooseAimX(view, spareSeconds, intendedX);
       // A hand that is already where it wants to be rests there and does not tremble.
       if (Math.abs(wantedX - intendedX) > 0.3) {
         intendedX = wantedX;
@@ -206,18 +272,77 @@ function stepOutOfMarks({ attackMarks }: BridgeWorldView, x: number): number {
   return nearestPlaceOutsideMarks(attackMarks, fartherX) === fartherX ? fartherX : freeX;
 }
 
-function secondsToNextPanel({ panels }: BridgeWorldView): number {
-  let nearestSeconds = Infinity;
+type PanelRow = { seconds: number; redSide: 'left' | 'right' | null };
+
+/** The nearest row that has not come to the soldier yet. */
+function nextPanelRow({ panels }: BridgeWorldView): PanelRow | undefined {
+  let nearest: PanelRow | undefined;
   for (let slot = 0; slot < panels.capacity; slot++) {
     const seconds = (SOLDIER_Z - panels.z[slot]!) / PANEL_SPEED;
-    if (panels.visible[slot] === 1 && seconds > 0) nearestSeconds = Math.min(nearestSeconds, seconds);
+    if (panels.visible[slot] === 0 || seconds <= 0 || seconds > (nearest?.seconds ?? Infinity)) continue;
+    if (panels.side[slot] === WHOLE_PANEL) nearest = { seconds, redSide: null };
+    // Of two halves the red one tells all.
+    else if (panels.kind[slot] === RED_PANEL) {
+      nearest = { seconds, redSide: panels.side[slot] === LEFT_PANEL ? 'left' : 'right' };
+    }
   }
-  return nearestSeconds;
+  return nearest;
 }
 
-function secondsToArrival(zombieZ: number): number {
-  if (zombieZ > DIVIDER_NEAR_Z) return (SOLDIER_Z - zombieZ) / ZOMBIE_RUN_SPEED;
-  return (DIVIDER_NEAR_Z - zombieZ) / GUESSED_ZOMBIE_WALK_SPEED + (SOLDIER_Z - DIVIDER_NEAR_Z) / ZOMBIE_RUN_SPEED;
+function placeForPanelRow({ redSide }: PanelRow, seesPanelColour: boolean): number {
+  if (redSide === null) return PANEL_X;
+  return redSide === 'right' && seesPanelColour ? LEFT_HALF_X : RIGHT_HALF_X;
+}
+
+/**
+ * Whether a shootable panel is in reach that he has use for, and the horde leaves the time to fill it. He comes as late
+ * as he can: until then his bullets are worth more in the fight lane.
+ */
+function isTimeToFillPanel(view: BridgeWorldView, spareSeconds: number, isGrowing: boolean): boolean {
+  const { panels, soldier } = view;
+  for (let slot = 0; slot < panels.capacity; slot++) {
+    if (panels.visible[slot] === 0 || panels.kind[slot] !== SHOOTABLE_PANEL) continue;
+    const seconds = (SOLDIER_Z - panels.z[slot]!) / PANEL_SPEED;
+    const number = panels.number[slot]!;
+    if (seconds <= 0 || seconds * PANEL_SPEED > BULLET_RANGE) continue;
+    if (number === HIGHEST_SHOOTABLE_NUMBER || soldier.power + number >= HIGHEST_SOLDIER_POWER) continue;
+    const hitsLeft = (HIGHEST_SHOOTABLE_NUMBER - number - panels.fillShare[slot]!) * HITS_PER_PANEL_NUMBER;
+    const fillSeconds = hitsLeft / shotsPerSecond(view);
+    if (seconds > fillSeconds + SECONDS_EARLY_TO_FILL) continue;
+    const neededSpareSeconds = isGrowing
+      ? SPARE_SECONDS_TO_KEEP_GROWING
+      : Math.min(seconds, fillSeconds) + SPARE_SECONDS_FOR_FILLING;
+    return spareSeconds > neededSpareSeconds;
+  }
+  return false;
+}
+
+/** Of a zombie of any kind, and after the freeze if there is one. */
+function secondsToArrival({ zombies, freeze }: BridgeWorldView, index: number): number {
+  const z = zombies.z[index]!;
+  const secondsSinceReared = zombies.secondsSinceReared[index]!;
+  if (zombies.kind[index] === RUNNER_ZOMBIE) {
+    const distanceToRear = secondsSinceReared === NOT_REARED ? Math.max(0, RUNNER_REAR_Z - z) : 0;
+    const secondsOfRearing = Math.max(0, RUNNER_REAR_SECONDS - Math.max(0, secondsSinceReared));
+    const runZ = Math.max(z, RUNNER_REAR_Z);
+    return (
+      freeze.secondsLeft +
+      distanceToRear / GUESSED_ZOMBIE_WALK_SPEED +
+      secondsOfRearing +
+      (SOLDIER_Z - runZ) / RUNNER_SPEED
+    );
+  }
+  if (z > DIVIDER_NEAR_Z) return freeze.secondsLeft + (SOLDIER_Z - z) / ZOMBIE_RUN_SPEED;
+  return (
+    freeze.secondsLeft +
+    ((DIVIDER_NEAR_Z - z) / GUESSED_ZOMBIE_WALK_SPEED + (SOLDIER_Z - DIVIDER_NEAR_Z) / ZOMBIE_RUN_SPEED)
+  );
+}
+
+/** The damage that a zombie takes, its armour too: a piece of it takes a whole bullet, however strong. */
+function damageToKill({ zombies, soldier }: BridgeWorldView, index: number): number {
+  const armourLeft = zombies.armourLeft[index]!;
+  return zombieHealthOf(zombies.kind[index] as ZombieKind) + armourLeft * BULLET_DAMAGE_BY_POWER[soldier.power]!;
 }
 
 /** As a person sees it: where the boss is and what it does now, and not how many attacks it has left. */
@@ -239,9 +364,12 @@ function secondsToBossArrival({ kind, act, z }: BossView): number {
 
 /** Of the one stream of bullets, when every one of them hits. What a kill leaves over flies on, so nothing is lost. */
 function streamDamagePerSecond(view: BridgeWorldView): number {
-  const hasMinigun = view.containers.some(({ cargo, brokenSeconds }) => cargo === 'minigun' && brokenSeconds !== null);
-  const damagePerSecond = BULLET_DAMAGE_BY_POWER[view.soldier.power]! / SHOT_INTERVAL_SECONDS;
-  return damagePerSecond * (hasMinigun ? MINIGUN_FIRE_RATE_FACTOR : 1);
+  return BULLET_DAMAGE_BY_POWER[view.soldier.power]! * shotsPerSecond(view);
+}
+
+function shotsPerSecond({ containers }: BridgeWorldView): number {
+  const hasMinigun = containers.some(({ cargo, brokenSeconds }) => cargo === 'minigun' && brokenSeconds !== null);
+  return (hasMinigun ? MINIGUN_FIRE_RATE_FACTOR : 1) / SHOT_INTERVAL_SECONDS;
 }
 
 /** How long the soldier can do something else and still kill everything before it arrives. */
@@ -249,19 +377,24 @@ function secondsToSpare(view: BridgeWorldView): number {
   const damagePerSecond =
     streamDamagePerSecond(view) * GUESSED_HIT_SHARE + (view.helicopter.isActive ? GUESSED_HELICOPTER_DAMAGE : 0);
   const { zombies } = view;
-  const arrivals = Array.from({ length: zombies.count }, (_, index) => secondsToArrival(zombies.z[index]!));
-  arrivals.sort((first, second) => first - second);
+  const arrivals = Array.from({ length: zombies.count }, (_, index) => ({
+    seconds: secondsToArrival(view, index),
+    damage: damageToKill(view, index),
+  }));
+  arrivals.sort((first, second) => first.seconds - second.seconds);
   let spareSeconds = Infinity;
-  arrivals.forEach((arrivalSeconds, index) => {
-    if (arrivalSeconds > PLANNING_SECONDS) return;
-    spareSeconds = Math.min(spareSeconds, arrivalSeconds - ((index + 1) * ZOMBIE_HEALTH) / damagePerSecond);
-  });
+  let damageSoFar = 0;
+  for (const { seconds, damage } of arrivals) {
+    if (seconds > PLANNING_SECONDS) break;
+    damageSoFar += damage;
+    spareSeconds = Math.min(spareSeconds, seconds - damageSoFar / damagePerSecond);
+  }
   for (const boss of view.bosses) {
     if (!isBossStanding(boss)) continue;
-    const arrivalSeconds = secondsToBossArrival(boss);
+    const arrivalSeconds = view.freeze.secondsLeft + secondsToBossArrival(boss);
     if (arrivalSeconds > PLANNING_SECONDS_FOR_BOSS) continue;
-    const zombiesBefore = arrivals.filter((seconds) => seconds < arrivalSeconds).length;
-    const damageBefore = boss.health * 1.2 + zombiesBefore * ZOMBIE_HEALTH;
+    const zombiesBefore = arrivals.filter(({ seconds }) => seconds < arrivalSeconds);
+    const damageBefore = boss.health * 1.2 + zombiesBefore.reduce((sum, { damage }) => sum + damage, 0);
     spareSeconds = Math.min(spareSeconds, arrivalSeconds - 2 - damageBefore / damagePerSecond);
   }
   return spareSeconds;
@@ -325,12 +458,12 @@ function targetsInReach(view: BridgeWorldView, spareSeconds: number): AimTarget[
   for (let index = 0; index < zombies.count; index++) {
     const z = zombies.z[index]!;
     if (z < SOLDIER_Z - BULLET_RANGE) continue;
-    const worthPerDamage = Math.exp(-secondsToArrival(z) / 2.5);
-    addToColumns(zombies.x[index]!, STREAM_HALF_WIDTH, { z, health: ZOMBIE_HEALTH, worthPerDamage });
+    const worthPerDamage = Math.exp(-secondsToArrival(view, index) / 2.5);
+    addToColumns(zombies.x[index]!, STREAM_HALF_WIDTH, { z, health: damageToKill(view, index), worthPerDamage });
   }
   for (const boss of view.bosses) {
     if (!isBossStanding(boss) || boss.z < SOLDIER_Z - BULLET_RANGE) continue;
-    const arrivalSeconds = secondsToBossArrival(boss);
+    const arrivalSeconds = view.freeze.secondsLeft + secondsToBossArrival(boss);
     // Its whole health has to be gone in time, so it is urgent long before it is near.
     const secondsToKill = boss.health / (streamDamagePerSecond(view) * GUESSED_HIT_SHARE);
     const worthPerDamage = Math.exp(-Math.max(0, arrivalSeconds - 2 - secondsToKill) / 4);
@@ -338,9 +471,19 @@ function targetsInReach(view: BridgeWorldView, spareSeconds: number): AimTarget[
   }
   for (const container of view.containers) {
     if (!isContainerInReach(container)) continue;
-    const worthPerDamage = spareSeconds < SPARE_SECONDS_FOR_CONTAINER ? 0 : 0.5;
+    const worthPerDamage = containerWorthPerDamage(view, container, spareSeconds);
     addToColumns(container.x, 1.8, { z: container.frontZ, health: container.remainingHits, worthPerDamage });
   }
   for (const targets of targetsByColumn) targets.sort((first, second) => second.z - first.z);
   return targetsByColumn;
+}
+
+function containerWorthPerDamage(
+  view: BridgeWorldView,
+  { cargo, remainingHits }: ContainerView,
+  spareSeconds: number,
+): number {
+  if (spareSeconds >= SPARE_SECONDS_FOR_CONTAINER) return 0.5;
+  const holdsHordeBack = cargo === 'freeze' || cargo === 'bomb' || cargo === 'barrier';
+  return holdsHordeBack && remainingHits / streamDamagePerSecond(view) < SECONDS_TO_RESCUE ? 1 : 0;
 }

@@ -6,7 +6,8 @@ import { createMarkIgnoringPlayer } from './scripted-players';
 const LAST_TEACHING_STAGE = 2;
 const LOWEST_GOOD_WIN_RATE = 0.9;
 const HIGHEST_LAZY_WIN_RATE = 0.15;
-const LONGEST_CHECK_MILLISECONDS = 120_000;
+/** Not a limit of the game: hundreds of stages are played, and a busy machine needs several times as long as an idle one. */
+export const LONGEST_CHECK_MILLISECONDS = 400_000;
 
 /** Each stage has a test file of its own, so that vitest checks the stages at the same time. */
 export function checkBridgeStage(stageNumber: number): void {
