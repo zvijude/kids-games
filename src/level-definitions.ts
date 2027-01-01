@@ -46,6 +46,10 @@ export type LevelDefinition = {
   // Whether the bees grab the drawn line, carry it up and throw it aside, so that only a line caught under terrain
   // stays. Left out in levels 1 to 40, whose proofs hold only with bees that bounce off the line; set from level 41 on.
   beesLiftDrawnLine?: boolean;
+  // Whether a bee whose straight way to its pet is blocked by the drawn line flies around the line when an open way
+  // exists, so that a passage the bees themselves open by lifting the line is entered. Left out in levels 1 to 60,
+  // whose proofs hold only with bees that aim straight at the pet; set from level 61 on.
+  beesFlyThroughOpenings?: boolean;
   // The longest line that can be drawn on this level, and what the stars are measured against. Without a limit every
   // level is won by a line so heavy that nothing moves it.
   inkLimitMeters: number;

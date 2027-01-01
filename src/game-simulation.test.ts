@@ -12,7 +12,10 @@ import {
   type GamePhase,
   type HurtCause,
 } from './game-simulation';
+import { strokeWinRate } from './level-acceptance';
 import type { LevelDefinition, WorldPoint } from './level-definitions';
+import { LEVELS_46_TO_50 } from './levels-46-to-50';
+import { pointsThrough, tracedUntilInkRunsOut } from './strong-bee-level-tests';
 
 const STEP_SECONDS = 1 / 60;
 
@@ -921,6 +924,60 @@ describe('bees that lift the drawn line', () => {
       lastStepBeforeThrow * STEP_SECONDS + EARLY_WIN_CALM_SECONDS - 0.5,
     );
   });
+});
+
+describe('bees that fly through openings', () => {
+  // Several runs of a whole level each.
+  const LONGEST_TEST_MILLISECONDS = 180_000;
+  const [level46, , level48, level49, level50] = LEVELS_46_TO_50;
+  const withOpeningBees = (levelDefinition: LevelDefinition): LevelDefinition => ({
+    ...levelDefinition,
+    beesFlyThroughOpenings: true,
+  });
+  // The solution of level 50: it lies on both banks, and the bees that lift one side of it open the other.
+  const lineThatIsLiftedOpen = pointsThrough([{ x: 0.6, y: 4.45 }, { x: 2, y: 4.95 }, { x: 2.75, y: 5.5 }, { x: 3.65, y: 7.6 }, { x: 5.9, y: 7.6 }, { x: 7.4, y: 5.5 }, { x: 8.5, y: 4.9 }]);
+
+  test(
+    'a line that is lifted open on one side holds against bees that aim straight and is entered by these',
+    () => {
+      if (!level50) throw new Error('level 50 is missing');
+      expect(strokeWinRate(level50, lineThatIsLiftedOpen, 20, 0)).toBeGreaterThanOrEqual(0.9);
+      expect(strokeWinRate(withOpeningBees(level50), lineThatIsLiftedOpen, 20, 0)).toBeLessThanOrEqual(0.25);
+    },
+    LONGEST_TEST_MILLISECONDS,
+  );
+
+  test(
+    'a line traced until the ink of the longest level runs out is entered the same way',
+    () => {
+      if (!level50) throw new Error('level 50 is missing');
+      // 41 meters is the largest ink limit of the game; the traced line has five times the shapes of the single one.
+      const levelWithMostInk = withOpeningBees({ ...level50, inkLimitMeters: 41 });
+      expect(strokeWinRate(levelWithMostInk, tracedUntilInkRunsOut(lineThatIsLiftedOpen), 10, 0)).toBeLessThanOrEqual(0.2);
+    },
+    LONGEST_TEST_MILLISECONDS,
+  );
+
+  test(
+    'a line that stays shut while it is lifted holds against these bees as against bees that aim straight',
+    () => {
+      // The solutions of levels 46, 48 and 49.
+      const shutLines = [
+        { levelDefinition: level46, stroke: pointsThrough([{ x: 3.33, y: 7 }, { x: 8.45, y: 7 }]) },
+        { levelDefinition: level48, stroke: pointsThrough([{ x: 1.3, y: 6.9 }, { x: 1.4, y: 7.65 }, { x: 7.05, y: 7.65 }]) },
+        { levelDefinition: level49, stroke: pointsThrough([{ x: 2.6, y: 7 }, { x: 4.6, y: 7 }, { x: 5.8, y: 8 }, { x: 8.3, y: 8 }]) },
+      ];
+      for (const { levelDefinition, stroke } of shutLines) {
+        if (!levelDefinition) throw new Error('a level of 46 to 50 is missing');
+        const winRateAgainstStraightBees = strokeWinRate(levelDefinition, stroke, 10, 0);
+        expect(winRateAgainstStraightBees).toBeGreaterThanOrEqual(0.9);
+        expect(strokeWinRate(withOpeningBees(levelDefinition), stroke, 10, 0)).toBeGreaterThanOrEqual(
+          winRateAgainstStraightBees,
+        );
+      }
+    },
+    LONGEST_TEST_MILLISECONDS,
+  );
 });
 
 test('a hive releases its bees one after the other within 0.4 seconds of its release time', () => {
