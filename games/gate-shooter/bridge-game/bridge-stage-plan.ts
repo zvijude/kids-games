@@ -3,7 +3,7 @@ import {
   DIVIDER_NEAR_Z,
   LEFT_LANE,
 } from '../bridge-scene/bridge-layout';
-import type { BossKind, ContainerCargo } from '../bridge-scene/bridge-world-view';
+import { ORDINARY_ZOMBIE, type BossKind, type ContainerCargo, type ZombieKind } from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
 
 /**
@@ -15,18 +15,25 @@ export type BridgeStagePlan = {
   /** From the nearest to the farthest. */
   zombies: PlannedZombie[];
   /** From the nearest to the farthest. */
-  panelStartZs: number[];
+  panelRows: PlannedPanelRow[];
   containers: PlannedContainer[];
   /** From the nearest to the farthest: the simulation lets them in by this order. */
   bosses: PlannedBoss[];
 };
-export type PlannedZombie = { column: number; startZ: number };
+export type PlannedZombie = { kind: ZombieKind; column: number; startZ: number };
+/**
+ * What stands across the gate lane: one "+1" over its whole width, one that is shot to raise its number, or a red "-1"
+ * in the left or in the right half with a "+1" in the other one.
+ */
+export type PanelRowContent = 'plus' | 'shootable' | 'redLeft' | 'redRight';
+export type PlannedPanelRow = { content: PanelRowContent; startZ: number };
 export type PlannedContainer = { cargo: ContainerCargo; hits: number; startFrontZ: number };
 export type PlannedBoss = { kind: BossKind; x: number; startZ: number; health: number };
 
 const ZOMBIE_COLUMN_SPACING = 0.68;
 const FIRST_ZOMBIE_COLUMN_X = LEFT_LANE.minX + 0.55;
 export const ZOMBIE_COLUMN_COUNT = 17;
+export const ZOMBIE_HALF_WIDTH = 0.4;
 
 export const PANEL_SPEED = 3.2;
 export const CONTAINER_SPEED = 1.3;
@@ -125,7 +132,7 @@ export function createBridgeStagePlan(stageNumber: number, seed: number): Bridge
   return {
     zombieWalkSpeed: strength.walkSpeed,
     zombies: planZombies(strength, untilSeconds, between),
-    panelStartZs: planPanels(untilSeconds, between),
+    panelRows: planPanels(untilSeconds, between),
     containers: planContainers(strength, between),
     bosses,
   };
@@ -169,7 +176,8 @@ function planZombies(
     const depth = size * WAVE_DEPTH_PER_ZOMBIE * between(0.8, 1.4);
     const scatteredCount = Math.max(FEWEST_SCATTERED, Math.round(size * SCATTERED_SHARE));
     for (let index = 0; index < scatteredCount; index++) {
-      zombies.push({ column: columnInThird(index % 3, between), startZ: waveStartZ - between(0, depth) });
+      const column = columnInThird(index % 3, between);
+      zombies.push({ kind: ORDINARY_ZOMBIE, column, startZ: waveStartZ - between(0, depth) });
     }
     const mostClumps = Math.max(1, Math.floor((size - scatteredCount) / FEWEST_IN_CLUMP));
     const clumps = Array.from({ length: Math.min(mostClumps, Math.round(between(1, 2.5))) }, () => ({
@@ -180,6 +188,7 @@ function planZombies(
       const clump = clumps[index % clumps.length]!;
       const column = Math.round(clump.column + between(-1, 1) * CLUMP_REACH.columns);
       zombies.push({
+        kind: ORDINARY_ZOMBIE,
         column: Math.min(ZOMBIE_COLUMN_COUNT - 1, Math.max(0, column)),
         startZ: Math.min(waveStartZ, clump.z + between(-1, 1) * CLUMP_REACH.depth),
       });
@@ -196,18 +205,18 @@ function columnInThird(third: number, between: RandomBetween): number {
   return Math.floor(between(firstColumn, columnAfterLast));
 }
 
-function planPanels(untilSeconds: number, between: RandomBetween): number[] {
-  const startZs: number[] = [];
+function planPanels(untilSeconds: number, between: RandomBetween): PlannedPanelRow[] {
+  const rows: PlannedPanelRow[] = [];
   let nextZ = -between(3, 6) * PANEL_SPEED;
   while (-nextZ / PANEL_SPEED < untilSeconds) {
     const burstCount = Math.round(between(1, 3));
     for (let index = 0; index < burstCount; index++) {
-      startZs.push(nextZ);
+      rows.push({ content: 'plus', startZ: nextZ });
       nextZ -= PANEL_SPACING;
     }
     nextZ -= between(PANEL_PAUSE_SECONDS.low, PANEL_PAUSE_SECONDS.high) * PANEL_SPEED;
   }
-  return startZs;
+  return rows;
 }
 
 function planContainers(strength: StageStrength, between: RandomBetween): PlannedContainer[] {

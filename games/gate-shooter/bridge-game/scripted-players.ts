@@ -13,11 +13,11 @@ import {
   BULLET_RANGE,
   MINIGUN_FIRE_RATE_FACTOR,
   SHOT_INTERVAL_SECONDS,
-  ZOMBIE_HEALTH,
   ZOMBIE_RUN_SPEED,
   type BridgeSimulation,
 } from './bridge-simulation';
 import { BOSS_APPROACHES, BOSS_WALK_SPEED, PANEL_SPEED, ZOMBIE_COLUMN_COUNT, zombieColumnAt, zombieColumnX } from './bridge-stage-plan';
+import { ZOMBIE_HEALTH } from './zombie-rules';
 
 /** Plays by calling `moveSoldier` only, and looks only at what a person sees. Called once per fixed step. */
 export type ScriptedPlayer = (simulation: BridgeSimulation) => void;

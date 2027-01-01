@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { CONTAINER_SIZE, LEFTMOST_SOLDIER_X, PANEL_X, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
 import {
+  ORDINARY_ZOMBIE,
   CIRCLE_MARK,
   CIRCLE_MARK_SECONDS,
   HIGHEST_SOLDIER_POWER,
@@ -38,7 +39,7 @@ const BOSS_GROUPS: [string, PlannedBoss[]][] = [
 
 /** Only bosses come down the road, so nothing else can take power. */
 function startedFight(bosses: PlannedBoss[], seed: number, others: Partial<BridgeStagePlan> = {}): BridgeSimulation {
-  const plan = { zombieWalkSpeed: 2.4, zombies: [], panelStartZs: [], containers: [], bosses, ...others };
+  const plan = { zombieWalkSpeed: 2.4, zombies: [], panelRows: [], containers: [], bosses, ...others };
   const simulation = new BridgeSimulation(1, seed, plan);
   simulation.start();
   return simulation;
@@ -283,6 +284,7 @@ describe('the charger', () => {
   test('knocks down the zombies in its stripe', () => {
     // A row over the whole lane every three units.
     const zombies = Array.from({ length: ZOMBIE_COLUMN_COUNT * 20 }, (_, index) => ({
+      kind: ORDINARY_ZOMBIE,
       column: index % ZOMBIE_COLUMN_COUNT,
       startZ: -12 - Math.floor(index / ZOMBIE_COLUMN_COUNT) * 3,
     }));

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { LEFT_LANE, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
-import { CIRCLE_MARK, HIGHEST_SOLDIER_POWER, NO_MARK, type BossView, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
+import { ORDINARY_ZOMBIE, CIRCLE_MARK, HIGHEST_SOLDIER_POWER, NO_MARK, type BossView, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
 import type { BridgeSimulation } from './bridge-simulation';
 import { BOSS_WALK_SPEED, CONTAINER_SPEED, PANEL_SPEED, type PlannedBoss, type PlannedZombie } from './bridge-stage-plan';
 import { FREEZE_SECONDS } from './freeze-rules';
@@ -46,14 +46,14 @@ function expectAllStandsThroughFreeze(simulation: BridgeSimulation, afterEachSte
 }
 
 function rows(count: number, firstZ: number, spacing: number, columns: readonly number[]): PlannedZombie[] {
-  return Array.from({ length: count }, (_, row) => columns.map((column) => ({ column, startZ: firstZ - row * spacing }))).flat();
+  return Array.from({ length: count }, (_, row) => columns.map((column) => ({ kind: ORDINARY_ZOMBIE, column, startZ: firstZ - row * spacing }))).flat();
 }
 
 describe('a freeze', () => {
   test('stops the whole horde, lets the gates and the bullets go on, and ends by itself', () => {
     const { simulation, container } = startPowerUpStage('freeze', -20, {
       zombies: rows(20, -12, 3, [7, 9, 11, 13, 15]),
-      panelStartZs: [-20, -40],
+      panelRows: [{ content: 'plus', startZ: -20 }, { content: 'plus', startZ: -40 }],
       containers: [{ cargo: 'minigun', hits: ENDLESS_HITS, startFrontZ: -45 }],
     });
     const { panels, zombies, soldier, tracers } = simulation.view;
@@ -82,7 +82,7 @@ describe('a freeze', () => {
   });
 
   test('gives him the gates that come meanwhile', () => {
-    const { simulation, container } = startPowerUpStage('freeze', -15, { panelStartZs: [-8] });
+    const { simulation, container } = startPowerUpStage('freeze', -15, { panelRows: [{ content: 'plus', startZ: -8 }] });
     breakContainer(simulation, container);
     simulation.view.soldier.power = 4;
     simulation.moveSoldier(PANEL_X);
@@ -170,7 +170,7 @@ describe('a freeze', () => {
   });
 
   test('puts off whoever was due during it, each by the same time', () => {
-    const zombies = Array.from({ length: 24 }, (_, index) => ({ column: 9 + (index % 8), startZ: -80.5 - index * 0.5 }));
+    const zombies = Array.from({ length: 24 }, (_, index) => ({ kind: ORDINARY_ZOMBIE, column: 9 + (index % 8), startZ: -80.5 - index * 0.5 }));
     const { simulation, container } = startPowerUpStage('freeze', -15, {
       zombies,
       bosses: [boss('brute', -83)],

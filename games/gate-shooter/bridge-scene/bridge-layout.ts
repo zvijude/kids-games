@@ -5,7 +5,7 @@
  */
 /** The fight lane: zombies, bosses and containers come here. */
 export const LEFT_LANE = { minX: -7.8, maxX: 4.2 };
-/** The gate lane: only the "+1" panels come here, and bullets that are fired from here are harmless. */
+/** The gate lane: only the panels come here, and bullets that are fired from here hurt nothing but a shootable panel. */
 export const RIGHT_LANE = { minX: 4.9, maxX: 7.8 };
 
 /** From here on the lanes are two separate decks with water between them; nearer than this it is one open deck. */
@@ -29,6 +29,8 @@ export const CONTAINER_SIZE = { width: 4.3, height: 2.8, length: 8.8 };
 /** Width is across the lane, height is up. The rails of the panel stick out 0.15 more at each side. */
 export const PANEL_SIZE = { width: 2.5, height: 1.42 };
 export const PANEL_X = (RIGHT_LANE.minX + RIGHT_LANE.maxX) / 2;
+/** Of the two halves that stand in one row: `asideX` is from PANEL_X to the middle of each. Their rails meet there. */
+export const HALF_PANEL = { width: 1.05, asideX: 0.675 };
 /** From the outer edge of a lane to the far side of the rail that stands along it. */
 export const RAIL_REACH = 0.24;
 

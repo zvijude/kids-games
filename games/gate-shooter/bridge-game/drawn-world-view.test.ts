@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { HIDDEN_FAR_Z, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
+import { DIVIDER_NEAR_Z, HIDDEN_FAR_Z, LEFT_LANE, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
 import {
+  ORDINARY_ZOMBIE,
+  RUNNER_REAR_SECONDS,
+  RUNNER_ZOMBIE,
   CIRCLE_MARK,
   EXPLOSION_SECONDS,
   HIGHEST_SOLDIER_POWER,
@@ -11,10 +14,11 @@ import {
 import { createSeededRandom } from '../seeded-random';
 import { BOMB_WAVE_SECONDS } from './bomb-rules';
 import { BridgeSimulation } from './bridge-simulation';
-import { createBridgeStagePlan, type BridgeStagePlan, type PlannedBoss } from './bridge-stage-plan';
+import { createBridgeStagePlan, PANEL_SPEED, type BridgeStagePlan, type PlannedBoss } from './bridge-stage-plan';
 import { blendShareOf, createDrawnWorld } from './drawn-world-view';
 import { FREEZE_SECONDS } from './freeze-rules';
-import { ENDLESS_HITS, startPowerUpStage, stepUntil } from './power-up-test-stage';
+import { ENDLESS_HITS, startPlannedStage, startPowerUpStage, stepUntil } from './power-up-test-stage';
+import { RUNNER_REAR_Z, RUNNER_SPEED } from './runner-rules';
 import { createGoodPlayer } from './scripted-players';
 
 const STEP_SECONDS = 1 / 60;
@@ -326,7 +330,7 @@ describe.each([90, 120])('the drawn power-ups at %i Hz', (framesPerSecond) => {
 
   it('show the strength of a barrier and the age of its last hit', () => {
     const stage = startPowerUpStage('barrier', -12, {
-      zombies: Array.from({ length: 3 }, (_, index) => ({ column: 14, startZ: -14 - index * 3 })),
+      zombies: Array.from({ length: 3 }, (_, index) => ({ kind: ORDINARY_ZOMBIE, column: 14, startZ: -14 - index * 3 })),
     });
     const strengths = new Set<number>();
     let ageBefore = Infinity;
@@ -340,5 +344,45 @@ describe.each([90, 120])('the drawn power-ups at %i Hz', (framesPerSecond) => {
       ageBefore = age;
     });
     expect([...strengths]).toEqual([0, 5, 4, 3, 2]);
+  });
+});
+
+describe.each([90, 120])('the drawn enemies and panels at %i Hz', (framesPerSecond) => {
+  it('move a runner by the length of each frame, and never draw its rearing back', () => {
+    const zombies = [{ kind: RUNNER_ZOMBIE, column: 10, startZ: RUNNER_REAR_Z - 1 }];
+    // In line with it from the gate lane side, so that its way down the road is straight.
+    const simulation = startPlannedStage({ zombies }, LEFT_LANE.maxX + 0.1, HIGHEST_SOLDIER_POWER);
+    const drawnWorld = createDrawnWorld(simulation.view, simulation.previousPlaces);
+    let before: { x: number; z: number; seconds: number } | null = null;
+    let runningFrames = 0;
+    while (simulation.view.zombies.count > 0) {
+      simulation.step(1 / framesPerSecond);
+      const drawn = drawnWorld.readAt(simulation.blendShare, simulation.drawnSoldierX).zombies;
+      if (drawn.count === 0) break;
+      const now = { x: drawn.x[0]!, z: drawn.z[0]!, seconds: drawn.secondsSinceReared[0]! };
+      if (before !== null && before.seconds > 0) expect(now.seconds - before.seconds).toBeCloseTo(1 / framesPerSecond, 5);
+      if (before !== null && before.seconds > RUNNER_REAR_SECONDS + STEP_SECONDS && now.z < DIVIDER_NEAR_Z) {
+        runningFrames += 1;
+        expect(Math.hypot(now.x - before.x, now.z - before.z) * framesPerSecond).toBeCloseTo(RUNNER_SPEED, 1);
+      }
+      before = now;
+    }
+    expect(runningFrames).toBeGreaterThan(100);
+  });
+
+  it('keep the halves of a row together, and show the number of a shootable panel as it is', () => {
+    const panelRows = [{ content: 'redLeft', startZ: -20 }, { content: 'shootable', startZ: -30 }] as const;
+    const simulation = startPlannedStage({ panelRows: [...panelRows] }, LEFT_LANE.maxX + 0.1, 3);
+    const drawnWorld = createDrawnWorld(simulation.view, simulation.previousPlaces);
+    let previousZ: number | null = null;
+    for (let frame = 0; frame < 3 * framesPerSecond; frame++) {
+      simulation.step(1 / framesPerSecond);
+      const { panels } = drawnWorld.readAt(simulation.blendShare, simulation.drawnSoldierX);
+      expect(panels.z[0]).toBe(panels.z[1]);
+      // The first step has nothing before it to draw between.
+      if (previousZ !== null && frame > 3) expect((panels.z[0]! - previousZ) * framesPerSecond).toBeCloseTo(PANEL_SPEED, 1);
+      previousZ = panels.z[0]!;
+      expect(panels.number).toBe(simulation.view.panels.number);
+    }
   });
 });

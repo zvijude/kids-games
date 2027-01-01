@@ -18,6 +18,7 @@ import { createBridgeStructure } from './bridge-structure';
 import {
   BOSS_CAPACITY,
   CONTAINER_CAPACITY,
+  FALLEN_ARMOUR_CAPACITY,
   FALLEN_ZOMBIE_CAPACITY,
   PANEL_CAPACITY,
   ZOMBIE_CAPACITY,
@@ -33,6 +34,7 @@ import type { SceneModels } from './scene-models';
 import { createSoldierFigure } from './soldier-figure';
 import { createWaterSurface } from './water-surface';
 import { createZombieHorde } from './zombie-horde';
+import { createZombieKindFigures } from './zombie-kind-figures';
 
 const SHADOW_MAP = { width: 1024, height: 4096 };
 const TALLEST_THING = 8;
@@ -72,6 +74,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
   const noise = createNoiseTexture();
   const water = createWaterSurface(noise);
   const horde = createZombieHorde(renderer, models.zombie, ZOMBIE_CAPACITY, FALLEN_ZOMBIE_CAPACITY);
+  const zombieKinds = createZombieKindFigures(ZOMBIE_CAPACITY, FALLEN_ARMOUR_CAPACITY);
   const soldier = createSoldierFigure(models.soldier);
   const bosses = createBossFigures(models.zombie, BOSS_CAPACITY);
   const attackMarks = createAttackMarkFigures();
@@ -84,12 +87,13 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
     water.mesh,
     createBridgeStructure(),
     horde.crowd.mesh,
+    zombieKinds.root,
     soldier.root,
     bosses.root,
     attackMarks.root,
     containers.root,
     powerUps.root,
-    panels.mesh,
+    panels.root,
     fire.mesh,
     labels.mesh,
   );
@@ -110,6 +114,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
     draw(currentView, seconds) {
       water.update(seconds);
       horde.update(currentView);
+      zombieKinds.update(currentView);
       soldier.update(currentView, seconds);
       bosses.update(currentView);
       attackMarks.update(currentView);

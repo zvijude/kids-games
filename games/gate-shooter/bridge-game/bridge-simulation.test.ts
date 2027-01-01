@@ -13,9 +13,9 @@ import {
   BridgeSimulation,
   BULLET_DAMAGE_BY_POWER,
   BULLET_RANGE,
-  PANEL_TAKE_MIN_X,
   START_SOLDIER_POWER,
 } from './bridge-simulation';
+import { PANEL_TAKE_MIN_X } from './panel-rules';
 import { createGoodPlayer, type ScriptedPlayer } from './scripted-players';
 
 const STEP_SECONDS = 1 / 60;

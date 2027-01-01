@@ -8,6 +8,7 @@ export type BridgeWorldView = {
   soldier: SoldierView;
   zombies: ZombieCrowdView;
   fallenZombies: FallenZombiesView;
+  fallenArmour: FallenArmourView;
   /** Always BOSS_CAPACITY long. */
   bosses: BossView[];
   attackMarks: AttackMarksView;
@@ -30,6 +31,7 @@ export const ZOMBIE_CAPACITY = 600;
  * drops them all in less time than one of them takes to fall, and a smaller ring would make the first ones vanish.
  */
 export const FALLEN_ZOMBIE_CAPACITY = 384;
+export const FALLEN_ARMOUR_CAPACITY = 64;
 export const BOSS_CAPACITY = 3;
 /** Only one boss has marks on the road at a time, so this is the most that one attack can have. */
 export const ATTACK_MARK_CAPACITY = 4;
@@ -53,6 +55,12 @@ export type SoldierView = {
   secondsSincePowerLoss: number;
 };
 
+/** What `kind` holds for a zombie. The armoured one is an ordinary one once its armour fell. */
+export const ORDINARY_ZOMBIE = 0 as const;
+export const ARMOURED_ZOMBIE = 1 as const;
+export const RUNNER_ZOMBIE = 2 as const;
+export type ZombieKind = typeof ORDINARY_ZOMBIE | typeof ARMOURED_ZOMBIE | typeof RUNNER_ZOMBIE;
+
 export type ZombieCrowdView = {
   /** How many of the slots are in use now: the first `count` ones. */
   count: number;
@@ -62,7 +70,19 @@ export type ZombieCrowdView = {
   stride: Float32Array;
   /** A fixed random number from 0 to 1 of each zombie: its shade, heading and size. */
   variety: Float32Array;
+  /** A ZombieKind. */
+  kind: Uint8Array;
+  /** The bullets that its armour still takes: 0 in one that has none, or none any more. */
+  armourLeft: Uint8Array;
+  /**
+   * Of a runner: NOT_REARED while it walks in its column, then the seconds since it began to rear. It rears until
+   * RUNNER_REAR_SECONDS and runs from then on.
+   */
+  secondsSinceReared: Float32Array;
 };
+export const NOT_REARED = -1;
+/** The warning before a runner runs. */
+export const RUNNER_REAR_SECONDS = 0.5;
 
 /** Slots are reused; a slot whose age is past FALLEN_ZOMBIE_SECONDS is empty. */
 export type FallenZombiesView = {
@@ -71,8 +91,25 @@ export type FallenZombiesView = {
   z: Float32Array;
   ageSeconds: Float32Array;
   variety: Float32Array;
+  /** A ZombieKind. */
+  kind: Uint8Array;
 };
 export const FALLEN_ZOMBIE_SECONDS = 0.9;
+
+/**
+ * Armour that fell off, apart from the zombie that wore it: that one walks on without it, or fell in the same moment.
+ * Slots are reused; a slot whose age is past FALLEN_ARMOUR_SECONDS is empty.
+ */
+export type FallenArmourView = {
+  capacity: number;
+  /** Where the zombie stood when it fell. */
+  x: Float32Array;
+  z: Float32Array;
+  ageSeconds: Float32Array;
+  /** The same number as its zombie. */
+  variety: Float32Array;
+};
+export const FALLEN_ARMOUR_SECONDS = 0.7;
 
 /** The brute only walks; the charger runs down the road along a marked stripe; the thrower throws rocks at marked circles. */
 export type BossKind = 'brute' | 'charger' | 'thrower';
@@ -159,8 +196,34 @@ export type ContainerView = {
   sinkSeconds: number | null;
 };
 
-/** Slots are reused; a slot that is not visible was taken by the soldier or holds no panel now. */
-export type PanelQueueView = { capacity: number; z: Float32Array; visible: Uint8Array };
+/** What `kind` holds for a panel: "+1", the red "-1", and the one that is shot to raise its number. */
+export const PLUS_PANEL = 0 as const;
+export const RED_PANEL = 1 as const;
+export const SHOOTABLE_PANEL = 2 as const;
+export type PanelKind = typeof PLUS_PANEL | typeof RED_PANEL | typeof SHOOTABLE_PANEL;
+/** What `side` holds for a panel: the part of the gate lane that it takes. */
+export const WHOLE_PANEL = 0 as const;
+export const LEFT_PANEL = 1 as const;
+export const RIGHT_PANEL = 2 as const;
+export type PanelSide = typeof WHOLE_PANEL | typeof LEFT_PANEL | typeof RIGHT_PANEL;
+
+/**
+ * Slots are reused; a slot that is not visible was taken by the soldier or holds no panel now. Two halves that stand in
+ * one row are two slots with the same z, and go together.
+ */
+export type PanelQueueView = {
+  capacity: number;
+  z: Float32Array;
+  visible: Uint8Array;
+  /** A PanelKind. */
+  kind: Uint8Array;
+  /** A PanelSide. */
+  side: Uint8Array;
+  /** The levels of power it gives now: 1 to 4, and -1 in a red one. */
+  number: Int8Array;
+  /** How far a shootable one is on the way to its next number, from 0 to 1, and 1 for good at its highest number. */
+  fillShare: Float32Array;
+};
 
 export type TracersView = {
   capacity: number;

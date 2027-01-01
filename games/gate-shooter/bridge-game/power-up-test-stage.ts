@@ -5,27 +5,27 @@ import { STEP_SECONDS } from './game-step';
 
 export const ENDLESS_HITS = 1_000_000;
 
+/** For the tests of one rule: a stage that holds only what the test plans, with the soldier standing at x. */
+export function startPlannedStage(planned: Partial<BridgeStagePlan>, x: number, power: number): BridgeSimulation {
+  const plan: BridgeStagePlan = { zombieWalkSpeed: 2.4, zombies: [], panelRows: [], bosses: [], containers: [], ...planned };
+  const simulation = new BridgeSimulation(1, 1, plan);
+  simulation.view.soldier.power = power;
+  simulation.moveSoldier(x);
+  simulation.start();
+  return simulation;
+}
+
 /**
- * For the tests of the power-ups: a stage of its own plan, in which the soldier shoots at a container that breaks only
- * when the test says so. `others.containers` come after that container.
+ * A planned stage in which the soldier shoots at a container that breaks only when the test says so. `others.containers`
+ * come after that container.
  */
 export function startPowerUpStage(
   cargo: ContainerCargo,
   startFrontZ: number,
   others: Partial<BridgeStagePlan> = {},
 ): { simulation: BridgeSimulation; container: ContainerView } {
-  const plan: BridgeStagePlan = {
-    zombieWalkSpeed: 2.4,
-    zombies: [],
-    panelStartZs: [],
-    bosses: [],
-    ...others,
-    containers: [{ cargo, hits: ENDLESS_HITS, startFrontZ }, ...(others.containers ?? [])],
-  };
-  const simulation = new BridgeSimulation(1, 1, plan);
-  simulation.view.soldier.power = HIGHEST_SOLDIER_POWER;
-  simulation.moveSoldier(CONTAINER_X);
-  simulation.start();
+  const containers = [{ cargo, hits: ENDLESS_HITS, startFrontZ }, ...(others.containers ?? [])];
+  const simulation = startPlannedStage({ ...others, containers }, CONTAINER_X, HIGHEST_SOLDIER_POWER);
   return { simulation, container: simulation.view.containers[0]! };
 }
 

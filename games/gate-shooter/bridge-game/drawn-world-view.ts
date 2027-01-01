@@ -4,8 +4,11 @@ import {
   CONTAINER_CAPACITY,
   EXPLOSION_CAPACITY,
   EXPLOSION_SECONDS,
+  FALLEN_ARMOUR_CAPACITY,
+  FALLEN_ARMOUR_SECONDS,
   FALLEN_ZOMBIE_CAPACITY,
   FALLEN_ZOMBIE_SECONDS,
+  NOT_REARED,
   PANEL_CAPACITY,
   TRACER_CAPACITY,
   ZOMBIE_CAPACITY,
@@ -81,8 +84,14 @@ export type DrawnWorld = {
 export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces): DrawnWorld {
   const drawn: BridgeWorldView = {
     soldier: { ...view.soldier },
-    zombies: { ...view.zombies, x: new Float32Array(ZOMBIE_CAPACITY), z: new Float32Array(ZOMBIE_CAPACITY) },
+    zombies: {
+      ...view.zombies,
+      x: new Float32Array(ZOMBIE_CAPACITY),
+      z: new Float32Array(ZOMBIE_CAPACITY),
+      secondsSinceReared: new Float32Array(ZOMBIE_CAPACITY),
+    },
     fallenZombies: { ...view.fallenZombies, ageSeconds: new Float32Array(FALLEN_ZOMBIE_CAPACITY) },
+    fallenArmour: { ...view.fallenArmour, ageSeconds: new Float32Array(FALLEN_ARMOUR_CAPACITY) },
     bosses: view.bosses.map((boss) => ({ ...boss })),
     // A mark never moves, so only its age is its own here.
     attackMarks: { ...view.attackMarks, secondsSinceMarked: new Float64Array(ATTACK_MARK_CAPACITY) },
@@ -119,9 +128,15 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
       for (let index = 0; index < zombies.count; index++) {
         zombies.x[index] = between(previous.zombieX[index]!, view.zombies.x[index]!);
         zombies.z[index] = between(previous.zombieZ[index]!, view.zombies.z[index]!);
+        const secondsSinceReared = view.zombies.secondsSinceReared[index]!;
+        zombies.secondsSinceReared[index] =
+          secondsSinceReared === NOT_REARED ? NOT_REARED : enemyAgeThen(secondsSinceReared);
       }
       for (let slot = 0; slot < FALLEN_ZOMBIE_CAPACITY; slot++) {
         fallenZombies.ageSeconds[slot] = effectAgeThen(view.fallenZombies.ageSeconds[slot]!, FALLEN_ZOMBIE_SECONDS);
+      }
+      for (let slot = 0; slot < FALLEN_ARMOUR_CAPACITY; slot++) {
+        drawn.fallenArmour.ageSeconds[slot] = effectAgeThen(view.fallenArmour.ageSeconds[slot]!, FALLEN_ARMOUR_SECONDS);
       }
       for (let slot = 0; slot < EXPLOSION_CAPACITY; slot++) {
         explosions.ageSeconds[slot] = effectAgeThen(view.explosions.ageSeconds[slot]!, EXPLOSION_SECONDS);

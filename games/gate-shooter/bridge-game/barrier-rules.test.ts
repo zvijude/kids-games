@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PANEL_X } from '../bridge-scene/bridge-layout';
-import { HIGHEST_SOLDIER_POWER } from '../bridge-scene/bridge-world-view';
+import { ORDINARY_ZOMBIE, HIGHEST_SOLDIER_POWER } from '../bridge-scene/bridge-world-view';
 import { BARRIER_STRENGTH } from './barrier-rules';
 import type { BridgeSimulation } from './bridge-simulation';
 import type { BridgeStagePlan, PlannedBoss } from './bridge-stage-plan';
@@ -37,7 +37,7 @@ function boss(kind: PlannedBoss['kind'], startZ: number): PlannedBoss {
 describe('a barrier', () => {
   test('loses one level of strength to each zombie, and then the soldier loses power again', () => {
     const simulation = startBehindBarrier({
-      zombies: Array.from({ length: 7 }, (_, index) => ({ column: 14, startZ: -14 - index * 2 })),
+      zombies: Array.from({ length: 7 }, (_, index) => ({ kind: ORDINARY_ZOMBIE, column: 14, startZ: -14 - index * 2 })),
     });
     // His bullets do nothing from there.
     simulation.moveSoldier(PANEL_X);
@@ -66,7 +66,7 @@ describe('a barrier', () => {
   });
 
   test('does not stop the gates', () => {
-    const simulation = startBehindBarrier({ panelStartZs: [-10] });
+    const simulation = startBehindBarrier({ panelRows: [{ content: 'plus', startZ: -10 }] });
     simulation.view.soldier.power = HIGHEST_SOLDIER_POWER - 1;
     simulation.moveSoldier(PANEL_X);
     simulation.step(5);

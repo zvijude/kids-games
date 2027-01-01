@@ -1,12 +1,23 @@
 import { CONTAINER_SIZE, LEFT_LANE, SOLDIER_Z } from '../bridge-scene/bridge-layout';
 import {
+  ARMOURED_ZOMBIE,
   CIRCLE_MARK,
   CIRCLE_MARK_SECONDS,
+  LEFT_PANEL,
+  ORDINARY_ZOMBIE,
+  PLUS_PANEL,
+  RED_PANEL,
+  RIGHT_PANEL,
+  RUNNER_ZOMBIE,
+  SHOOTABLE_PANEL,
   STRIPE_MARK,
+  WHOLE_PANEL,
   type BossAct,
   type BossKind,
   type BridgeWorldView,
   type ContainerCargo,
+  type PanelKind,
+  type PanelSide,
 } from '../bridge-scene/bridge-world-view';
 import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
 
@@ -21,6 +32,14 @@ const CONTAINER_BY_CARGO: Record<ContainerCargo, number> = {
 /** Which boss is of each kind here, for the same reason. */
 const BOSS_BY_KIND: Record<BossKind, number> = { brute: 0, charger: 1, thrower: 2 };
 
+/** Every face that a panel can show: each has a texture of its own. */
+const PANELS: readonly { kind: PanelKind; side: PanelSide; number: number }[] = [
+  { kind: PLUS_PANEL, side: WHOLE_PANEL, number: 1 },
+  { kind: PLUS_PANEL, side: LEFT_PANEL, number: 1 },
+  { kind: RED_PANEL, side: RIGHT_PANEL, number: -1 },
+  ...[1, 2, 3, 4].map((number) => ({ kind: SHOOTABLE_PANEL, side: WHOLE_PANEL, number })),
+];
+
 /** What each does here: the acts in which it shows all its parts, the stars of the charger and the rock of the thrower. */
 const ACT_BY_KIND: Record<BossKind, BossAct> = { brute: 'walking', charger: 'stunned', thrower: 'standing' };
 
@@ -32,7 +51,7 @@ const ACT_BY_KIND: Record<BossKind, BossAct> = { brute: 'walking', charger: 'stu
  */
 export function createWarmUpWorldView(): BridgeWorldView {
   const view = createEmptyBridgeWorldView();
-  const { soldier, zombies, fallenZombies, bosses, attackMarks, containers, panels, tracers, explosions } = view;
+  const { soldier, zombies, fallenZombies, fallenArmour, bosses, attackMarks, containers, panels, tracers, explosions } = view;
   const middleX = (LEFT_LANE.minX + LEFT_LANE.maxX) / 2;
 
   soldier.x = middleX;
@@ -40,12 +59,19 @@ export function createWarmUpWorldView(): BridgeWorldView {
   soldier.secondsSinceShot = 0;
   soldier.secondsSincePowerUp = 0.1;
 
-  zombies.count = 1;
-  zombies.x[0] = middleX;
-  zombies.z[0] = SOLDIER_Z - 10;
+  zombies.count = 3;
+  for (const [index, kind] of [ORDINARY_ZOMBIE, ARMOURED_ZOMBIE, RUNNER_ZOMBIE].entries()) {
+    zombies.x[index] = middleX;
+    zombies.z[index] = SOLDIER_Z - 10 - index;
+    zombies.kind[index] = kind;
+    zombies.armourLeft[index] = kind === ARMOURED_ZOMBIE ? 1 : 0;
+  }
   fallenZombies.x[0] = middleX;
   fallenZombies.z[0] = SOLDIER_Z - 10;
   fallenZombies.ageSeconds[0] = 0.2;
+  fallenArmour.x[0] = middleX;
+  fallenArmour.z[0] = SOLDIER_Z - 10;
+  fallenArmour.ageSeconds[0] = 0.2;
 
   for (const [kind, index] of Object.entries(BOSS_BY_KIND) as [BossKind, number][]) {
     const boss = bosses[index]!;
@@ -77,8 +103,14 @@ export function createWarmUpWorldView(): BridgeWorldView {
     container.cargo = cargo;
   }
 
-  panels.visible[0] = 1;
-  panels.z[0] = SOLDIER_Z - 10;
+  for (const [slot, { kind, side, number }] of PANELS.entries()) {
+    panels.visible[slot] = 1;
+    panels.z[slot] = SOLDIER_Z - 10 - slot;
+    panels.kind[slot] = kind;
+    panels.side[slot] = side;
+    panels.number[slot] = number;
+    panels.fillShare[slot] = kind === SHOOTABLE_PANEL ? 0.5 : 0;
+  }
   tracers.active[0] = 1;
   tracers.x[0] = middleX;
   tracers.z[0] = SOLDIER_Z - 10;

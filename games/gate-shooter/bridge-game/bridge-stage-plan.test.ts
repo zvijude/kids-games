@@ -91,9 +91,9 @@ describe('the bosses of a stage', () => {
 
   test('of stage 2 charge only after gates came: one charge takes all the power he starts with', () => {
     for (const seed of PLAYED_SEEDS) {
-      const { bosses, panelStartZs } = createBridgeStagePlan(2, seed);
+      const { bosses, panelRows } = createBridgeStagePlan(2, seed);
       const firstChargeSeconds = (BOSS_APPROACHES.charger.firstAttackZ - bosses[0]!.startZ) / BOSS_WALK_SPEED;
-      const gatesBefore = panelStartZs.filter((startZ) => -startZ / PANEL_SPEED < firstChargeSeconds);
+      const gatesBefore = panelRows.filter(({ startZ }) => -startZ / PANEL_SPEED < firstChargeSeconds);
       expect(gatesBefore.length, `seed ${seed}`).toBeGreaterThanOrEqual(2);
     }
   });

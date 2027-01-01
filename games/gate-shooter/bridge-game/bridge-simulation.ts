@@ -6,19 +6,19 @@ import {
   HIDDEN_FAR_Z,
   LEFT_LANE,
   LEFTMOST_SOLDIER_X,
-  PANEL_SIZE,
-  PANEL_X,
   RIGHTMOST_SOLDIER_X,
-  SOLDIER_HALF_WIDTH,
   SOLDIER_Z,
 } from '../bridge-scene/bridge-layout';
 import {
   EXPLOSION_CAPACITY,
   EXPLOSION_SECONDS,
+  FALLEN_ARMOUR_CAPACITY,
+  FALLEN_ARMOUR_SECONDS,
   FALLEN_ZOMBIE_CAPACITY,
   FALLEN_ZOMBIE_SECONDS,
-  HIGHEST_SOLDIER_POWER,
-  PANEL_CAPACITY,
+  NOT_REARED,
+  RUNNER_REAR_SECONDS,
+  RUNNER_ZOMBIE,
   TRACER_CAPACITY,
   ZOMBIE_CAPACITY,
   type BossView,
@@ -47,6 +47,7 @@ import {
   createBridgeStagePlan,
   PANEL_SPEED,
   ZOMBIE_COLUMN_COUNT,
+  ZOMBIE_HALF_WIDTH,
   zombieColumnAt,
   zombieColumnX,
   type BridgeStagePlan,
@@ -56,6 +57,9 @@ import { blendShareOf, createPreviousPlaces, type PreviousPlaces } from './drawn
 import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
 import { endFreeze, spendStepOfFreeze, startFreeze } from './freeze-rules';
 import { STEP_SECONDS } from './game-step';
+import { advancePanels, createPanelSlots, enterPanelRow, hitShootablePanel } from './panel-rules';
+import { placeAfterRunning, placeWhileRearing, RUNNER_REAR_Z, RUNNER_SPEED } from './runner-rules';
+import { asideFromBosses, zombieArmourOf, zombieHealthOf } from './zombie-rules';
 
 export type BridgePhase = 'waiting' | 'running' | 'won' | 'lost';
 /** What took his last power: a zombie, a boss of any kind that came to him, a thrown rock, or a boss that charged. */
@@ -79,22 +83,15 @@ export const BULLET_RANGE = 40;
 /** How far before the soldier his bullets start. */
 const MUZZLE_AHEAD = 1.7;
 
-export const ZOMBIE_HEALTH = 4;
 /** Past the end of the divider the zombies run. */
 export const ZOMBIE_RUN_SPEED = 5;
 const ZOMBIE_QUEUE_SPACING = 0.62;
 const ZOMBIE_STRIDE_PER_UNIT = 0.6;
-const ZOMBIE_HALF_WIDTH = 0.4;
 /** A zombie this near has reached the soldier. Measured in every direction: he may have run far aside of it. */
 const ZOMBIE_REACH = 0.9;
 
 const CONTAINER_BROKEN_SECONDS = 2;
 const CONTAINER_SINK_SECONDS = 2.5;
-
-/** A panel is taken while it goes through the soldier, so coming a moment late still takes it. */
-const PANEL_TAKE_Z = { from: SOLDIER_Z - 0.6, to: SOLDIER_Z + 0.6 };
-/** Right of this the soldier's body overlaps the panels. */
-export const PANEL_TAKE_MIN_X = PANEL_X - PANEL_SIZE.width / 2 - SOLDIER_HALF_WIDTH;
 
 const HELICOPTER_SHOT_INTERVAL_SECONDS = 0.8;
 const HELICOPTER_BLAST_RADIUS = 1.5;
@@ -140,23 +137,30 @@ export class BridgeSimulation {
   private readonly zombieStride = new Float32Array(ZOMBIE_CAPACITY);
   private readonly zombieVariety = new Float32Array(ZOMBIE_CAPACITY);
   private readonly zombieHealth = new Float32Array(ZOMBIE_CAPACITY);
+  private readonly zombieKind = new Uint8Array(ZOMBIE_CAPACITY);
+  private readonly zombieArmour = new Uint8Array(ZOMBIE_CAPACITY);
+  private readonly zombieSecondsSinceReared = new Float32Array(ZOMBIE_CAPACITY);
   private readonly freeZombieSlots = Array.from({ length: ZOMBIE_CAPACITY }, (_, index) => index);
   /** Zombie slots of each column of the left lane, from the nearest to the farthest. */
   private readonly zombieColumns: number[][] = Array.from({ length: ZOMBIE_COLUMN_COUNT }, () => []);
-  /** Zombie slots of those that passed the divider and run at the soldier. */
+  /** Zombie slots of those that run at the soldier: all that passed the divider, and the runners from where they rear. */
   private readonly runningZombies: number[] = [];
   private nextPlannedZombie = 0;
-  private nextPlannedPanel = 0;
+  private nextPlannedPanelRow = 0;
   private nextPlannedBoss = 0;
   private nextPlannedContainer = 0;
 
-  /** What is left of each bullet to spend. Zero from the start for one fired from the right lane: it is only seen. */
+  /**
+   * What is left of each bullet to spend. Zero from the start for one fired from the right lane: it is only seen, and
+   * fills a shootable panel.
+   */
   private readonly tracerDamage = new Float32Array(TRACER_CAPACITY);
   private readonly tracerEndZ = new Float32Array(TRACER_CAPACITY);
   private nextTracerSlot = 0;
-  private nextPanelSlot = 0;
+  private readonly panelSlots = createPanelSlots();
   private nextExplosionSlot = 0;
   private nextFallenSlot = 0;
+  private nextFallenArmourSlot = 0;
   private helicopterShotCount = 0;
 
   /** `plan` is given by the tests and by the picture tool, for a stage that holds other things than the real one. */
@@ -299,17 +303,18 @@ export class BridgeSimulation {
       this.zombiePreviousZ[slot] = this.zombieZ[slot]!;
       this.zombieStride[slot] = this.random();
       this.zombieVariety[slot] = this.random();
-      this.zombieHealth[slot] = ZOMBIE_HEALTH;
+      this.zombieKind[slot] = planned.kind;
+      this.zombieHealth[slot] = zombieHealthOf(planned.kind);
+      this.zombieArmour[slot] = zombieArmourOf(planned.kind);
+      this.zombieSecondsSinceReared[slot] = NOT_REARED;
       this.zombieColumns[planned.column]!.push(slot);
     }
     for (;;) {
-      const startZ = plan.panelStartZs[this.nextPlannedPanel];
-      if (startZ === undefined || !this.hasEntered(startZ, PANEL_SPEED, this.runningSeconds)) break;
-      this.nextPlannedPanel += 1;
-      view.panels.z[this.nextPanelSlot] = Math.max(HIDDEN_FAR_Z, startZ);
-      previousPlaces.panelZ[this.nextPanelSlot] = view.panels.z[this.nextPanelSlot]!;
-      view.panels.visible[this.nextPanelSlot] = 1;
-      this.nextPanelSlot = (this.nextPanelSlot + 1) % PANEL_CAPACITY;
+      const planned = plan.panelRows[this.nextPlannedPanelRow];
+      if (planned === undefined || !this.hasEntered(planned.startZ, PANEL_SPEED, this.runningSeconds)) break;
+      this.nextPlannedPanelRow += 1;
+      const z = Math.max(HIDDEN_FAR_Z, planned.startZ);
+      enterPanelRow(view.panels, this.panelSlots, previousPlaces.panelZ, planned.content, z);
     }
     for (;;) {
       const planned = plan.bosses[this.nextPlannedBoss];
@@ -340,12 +345,15 @@ export class BridgeSimulation {
   }
 
   private advanceEffects(): void {
-    const { explosions, fallenZombies } = this.view;
+    const { explosions, fallenZombies, fallenArmour } = this.view;
     for (let slot = 0; slot < EXPLOSION_CAPACITY; slot++) {
       if (explosions.ageSeconds[slot]! <= EXPLOSION_SECONDS) explosions.ageSeconds[slot]! += STEP_SECONDS;
     }
     for (let slot = 0; slot < FALLEN_ZOMBIE_CAPACITY; slot++) {
       if (fallenZombies.ageSeconds[slot]! <= FALLEN_ZOMBIE_SECONDS) fallenZombies.ageSeconds[slot]! += STEP_SECONDS;
+    }
+    for (let slot = 0; slot < FALLEN_ARMOUR_CAPACITY; slot++) {
+      if (fallenArmour.ageSeconds[slot]! <= FALLEN_ARMOUR_SECONDS) fallenArmour.ageSeconds[slot]! += STEP_SECONDS;
     }
   }
 
@@ -401,13 +409,16 @@ export class BridgeSimulation {
   }
 
   private advanceTracers(): void {
-    const { tracers } = this.view;
+    const { tracers, panels } = this.view;
     for (let slot = 0; slot < TRACER_CAPACITY; slot++) {
       if (tracers.active[slot] === 0) continue;
+      const fromZ = tracers.z[slot]!;
       tracers.z[slot]! -= TRACER_SPEED * STEP_SECONDS;
       if (this.tracerDamage[slot]! > 0) {
         this.tracerDamage[slot] = this.spendDamageInPath(tracers.x[slot]!, tracers.z[slot]!, this.tracerDamage[slot]!);
         if (this.tracerDamage[slot] === 0) tracers.active[slot] = 0;
+      } else if (hitShootablePanel(panels, this.panelSlots, tracers.x[slot]!, fromZ, tracers.z[slot]!)) {
+        tracers.active[slot] = 0;
       }
       if (tracers.z[slot]! < this.tracerEndZ[slot]!) tracers.active[slot] = 0;
     }
@@ -421,16 +432,16 @@ export class BridgeSimulation {
     let damageLeft = damage;
     while (damageLeft > 0) {
       const runningZombie = this.runningZombieInPath(x, z);
-      if (runningZombie !== undefined) {
-        damageLeft = this.hitZombie(runningZombie, damageLeft);
-        continue;
-      }
       const boss = this.bossInPath(x, z);
       const container = this.containerInPath(x, z);
       const zombie = this.zombieColumns[zombieColumnAt(x)]![0];
       const bossZ = boss?.z ?? -Infinity;
       const containerZ = container?.frontZ ?? -Infinity;
-      if (zombie !== undefined && z < this.zombieZ[zombie]! + 0.2 && this.zombieZ[zombie]! > Math.max(bossZ, containerZ)) {
+      const isZombieInPath = zombie !== undefined && z < this.zombieZ[zombie]! + 0.2;
+      const nearestOtherZ = Math.max(bossZ, containerZ, isZombieInPath ? this.zombieZ[zombie]! : -Infinity);
+      if (runningZombie !== undefined && this.zombieZ[runningZombie]! >= nearestOtherZ) {
+        damageLeft = this.hitZombie(runningZombie, damageLeft);
+      } else if (isZombieInPath && this.zombieZ[zombie]! > Math.max(bossZ, containerZ)) {
         if (this.random() < 0.15) this.explode(x, 0.8, this.zombieZ[zombie]! + 0.5, 0.5 + this.random() * 0.5);
         damageLeft = this.hitZombie(zombie, damageLeft);
       } else if (boss !== undefined && bossZ > containerZ) {
@@ -449,7 +460,6 @@ export class BridgeSimulation {
   }
 
   private runningZombieInPath(x: number, z: number): number | undefined {
-    if (z <= DIVIDER_NEAR_Z - 1) return undefined;
     let nearest: number | undefined;
     for (const zombie of this.runningZombies) {
       const zombieZ = this.zombieZ[zombie]!;
@@ -545,6 +555,11 @@ export class BridgeSimulation {
   }
 
   private hitZombie(zombie: number, damage: number): number {
+    if (this.zombieArmour[zombie]! > 0) {
+      this.zombieArmour[zombie]! -= 1;
+      if (this.zombieArmour[zombie] === 0) this.dropArmour(zombie);
+      return 0;
+    }
     const damageLeft = Math.max(0, damage - this.zombieHealth[zombie]!);
     this.zombieHealth[zombie]! -= damage;
     if (this.zombieHealth[zombie]! <= 0) this.dropZombie(zombie);
@@ -559,7 +574,19 @@ export class BridgeSimulation {
     fallenZombies.z[slot] = this.zombieZ[zombie]!;
     fallenZombies.ageSeconds[slot] = 0;
     fallenZombies.variety[slot] = this.zombieVariety[zombie]!;
+    fallenZombies.kind[slot] = this.zombieKind[zombie]!;
+    if (this.zombieArmour[zombie]! > 0) this.dropArmour(zombie);
     this.removeZombie(zombie);
+  }
+
+  private dropArmour(zombie: number): void {
+    const { fallenArmour } = this.view;
+    const slot = this.nextFallenArmourSlot;
+    this.nextFallenArmourSlot = (slot + 1) % FALLEN_ARMOUR_CAPACITY;
+    fallenArmour.x[slot] = this.zombieX[zombie]!;
+    fallenArmour.z[slot] = this.zombieZ[zombie]!;
+    fallenArmour.ageSeconds[slot] = 0;
+    fallenArmour.variety[slot] = this.zombieVariety[zombie]!;
   }
 
   private removeZombie(zombie: number): void {
@@ -616,12 +643,14 @@ export class BridgeSimulation {
 
   private advanceZombieColumns(): void {
     const walkDistance = this.plan.zombieWalkSpeed * STEP_SECONDS;
-    const isBossOnRoad = this.view.bosses.some((boss) => boss.isPresent);
+    const { bosses } = this.view;
+    const isBossOnRoad = bosses.some((boss) => boss.isPresent);
     for (let columnIndex = 0; columnIndex < ZOMBIE_COLUMN_COUNT; columnIndex++) {
       const column = this.zombieColumns[columnIndex]!;
       const columnX = zombieColumnX(columnIndex);
       const canBeHeldBack = Math.abs(columnX - CONTAINER_X) < CONTAINER_SIZE.width / 2 + ZOMBIE_HALF_WIDTH;
       let limitZ = Infinity;
+      let isRunnerDue = false;
       for (const zombie of column) {
         const z = this.zombieZ[zombie]!;
         const allowedZ = canBeHeldBack
@@ -631,9 +660,17 @@ export class BridgeSimulation {
         const nextZ = Math.min(z + walkDistance, allowedZ);
         this.zombieZ[zombie] = nextZ;
         const walkingX = columnX + (this.zombieVariety[zombie]! - 0.5) * 0.34;
-        this.zombieX[zombie] = isBossOnRoad ? this.asideFromBosses(walkingX, nextZ) : walkingX;
+        this.zombieX[zombie] = isBossOnRoad ? asideFromBosses(bosses, walkingX, nextZ) : walkingX;
         this.advanceStride(zombie, Math.max(walkDistance * 0.4, nextZ - z));
         limitZ = nextZ - ZOMBIE_QUEUE_SPACING;
+        isRunnerDue ||= this.isRunnerDue(zombie);
+      }
+      // Out of the column before it stands: whoever walks behind it would queue up.
+      for (let place = column.length - 1; isRunnerDue && place >= 0; place--) {
+        if (!this.isRunnerDue(column[place]!)) continue;
+        const [runner] = column.splice(place, 1);
+        this.zombieSecondsSinceReared[runner!] = 0;
+        this.runningZombies.push(runner!);
       }
       while (column.length > 0 && this.zombieZ[column[0]!]! > DIVIDER_NEAR_Z) this.runningZombies.push(column.shift()!);
     }
@@ -645,19 +682,8 @@ export class BridgeSimulation {
     this.zombieStride[zombie] = stride >= 1 ? stride - 1 : stride;
   }
 
-  /** From all but a charging one: it comes too fast to step aside from, and knocks them down. */
-  private asideFromBosses(x: number, z: number): number {
-    for (const boss of this.view.bosses) {
-      if (!isBossAlive(boss) || boss.act === 'charging') continue;
-      const distanceZ = Math.abs(z - boss.z - 0.2);
-      if (distanceZ > 1.5) continue;
-      const clearance = 1.6 * Math.sqrt(1 - (distanceZ / 1.5) ** 2);
-      const distanceX = x - boss.x;
-      if (Math.abs(distanceX) < clearance) {
-        return boss.x + Math.sign(distanceX) * (clearance * 0.75 + Math.abs(distanceX) * 0.25);
-      }
-    }
-    return x;
+  private isRunnerDue(zombie: number): boolean {
+    return this.zombieKind[zombie] === RUNNER_ZOMBIE && this.zombieZ[zombie]! >= RUNNER_REAR_Z;
   }
 
   private advanceRunningZombies(): void {
@@ -665,6 +691,10 @@ export class BridgeSimulation {
     const runDistance = ZOMBIE_RUN_SPEED * STEP_SECONDS;
     for (let index = this.runningZombies.length - 1; index >= 0; index--) {
       const zombie = this.runningZombies[index]!;
+      if (this.zombieKind[zombie] === RUNNER_ZOMBIE) {
+        this.advanceRunner(zombie);
+        continue;
+      }
       this.advanceStride(zombie, runDistance);
       const z = this.zombieZ[zombie]!;
       if (this.currentPhase === 'lost') {
@@ -684,20 +714,35 @@ export class BridgeSimulation {
     }
   }
 
+  private advanceRunner(runner: number): void {
+    const { soldier } = this.view;
+    const place = { x: this.zombieX[runner]!, z: this.zombieZ[runner]! };
+    const isRearing = this.zombieSecondsSinceReared[runner]! < RUNNER_REAR_SECONDS - STEP_SECONDS / 2;
+    this.zombieSecondsSinceReared[runner]! += STEP_SECONDS;
+    const aim =
+      this.currentPhase === 'lost'
+        ? { x: place.x, z: BRIDGE_NEAR_Z + 1 }
+        : { x: soldier.x + (this.zombieVariety[runner]! - 0.5) * 0.6, z: soldier.z };
+    const next = isRearing ? placeWhileRearing(this.view, place) : placeAfterRunning(this.view, place, aim);
+    this.zombieX[runner] = next.x;
+    this.zombieZ[runner] = next.z;
+    if (!isRearing) this.advanceStride(runner, RUNNER_SPEED * STEP_SECONDS);
+    if (this.currentPhase === 'lost') {
+      if (next.z > BRIDGE_NEAR_Z) this.removeZombie(runner);
+      return;
+    }
+    if (this.currentPhase !== 'running' || Math.hypot(aim.x - next.x, aim.z - next.z) > ZOMBIE_REACH) return;
+    this.removeZombie(runner);
+    this.losePower(1, 'horde');
+  }
+
   private advancePanels(): void {
     const { panels, soldier } = this.view;
-    const isTaking = this.currentPhase === 'running' && soldier.x > PANEL_TAKE_MIN_X;
-    for (let slot = 0; slot < PANEL_CAPACITY; slot++) {
-      if (panels.visible[slot] === 0) continue;
-      panels.z[slot]! += PANEL_SPEED * STEP_SECONDS;
-      const z = panels.z[slot]!;
-      if (z > BRIDGE_NEAR_Z) panels.visible[slot] = 0;
-      if (!isTaking || z < PANEL_TAKE_Z.from || z > PANEL_TAKE_Z.to) continue;
-      panels.visible[slot] = 0;
-      if (soldier.power === HIGHEST_SOLDIER_POWER) continue;
-      soldier.power += 1;
-      soldier.secondsSincePowerUp = 0;
-    }
+    const power = advancePanels(panels, this.panelSlots, soldier, this.currentPhase === 'running');
+    // Not through losePower: a barrier stops no panel.
+    if (power > soldier.power) soldier.secondsSincePowerUp = 0;
+    if (power < soldier.power) soldier.secondsSincePowerLoss = 0;
+    soldier.power = power;
   }
 
   private launchHelicopter(x: number, z: number): void {
@@ -800,6 +845,9 @@ export class BridgeSimulation {
       previousPlaces.zombieZ[count] = this.zombiePreviousZ[zombie]!;
       zombies.stride[count] = this.zombieStride[zombie]!;
       zombies.variety[count] = this.zombieVariety[zombie]!;
+      zombies.kind[count] = this.zombieKind[zombie]!;
+      zombies.armourLeft[count] = this.zombieArmour[zombie]!;
+      zombies.secondsSinceReared[count] = this.zombieSecondsSinceReared[zombie]!;
       count += 1;
     };
     for (const zombie of this.runningZombies) pack(zombie);

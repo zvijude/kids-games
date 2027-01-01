@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PANEL_X } from '../bridge-scene/bridge-layout';
-import { FALLEN_ZOMBIE_SECONDS, type BossView } from '../bridge-scene/bridge-world-view';
+import { ORDINARY_ZOMBIE, FALLEN_ZOMBIE_SECONDS, type BossView } from '../bridge-scene/bridge-world-view';
 import { BOMB_BOSS_HEALTH_SHARE, BOMB_WAVE_SECONDS } from './bomb-rules';
 import { ZOMBIE_COLUMN_COUNT, type PlannedBoss } from './bridge-stage-plan';
 import { STEP_SECONDS } from './game-step';
@@ -10,6 +10,7 @@ describe('a bomb', () => {
   test('drops the largest horde from the soldier to the far end, and every one of them is seen falling', () => {
     // More than were ever on the road at once in the ten stages, whoever played them.
     const zombies = Array.from({ length: ZOMBIE_COLUMN_COUNT * 20 }, (_, index) => ({
+      kind: ORDINARY_ZOMBIE,
       column: index % ZOMBIE_COLUMN_COUNT,
       startZ: -25 - Math.floor(index / ZOMBIE_COLUMN_COUNT) * 2.8,
     }));
@@ -46,8 +47,8 @@ describe('a bomb', () => {
   test('drops those that run at him too, and lets in those that come after it', () => {
     const { simulation, container } = startPowerUpStage('bomb', -20, {
       zombies: [
-        ...[9, 11, 13].map((column) => ({ column, startZ: -9 })),
-        { column: 12, startZ: -87 },
+        ...[9, 11, 13].map((column) => ({ kind: ORDINARY_ZOMBIE, column, startZ: -9 })),
+        { kind: ORDINARY_ZOMBIE, column: 12, startZ: -87 },
       ],
     });
     const { zombies } = simulation.view;
@@ -83,7 +84,7 @@ describe('a bomb', () => {
   test('kills a boss that has little health left, and that wins the stage', () => {
     const { simulation, container } = startPowerUpStage('bomb', -15, {
       bosses: [{ kind: 'brute', x: 1, startZ: -40, health: MAX_HEALTH }],
-      zombies: [{ column: 12, startZ: -70 }],
+      zombies: [{ kind: ORDINARY_ZOMBIE, column: 12, startZ: -70 }],
     });
     const { bosses, bombWave, zombies } = simulation.view;
     breakContainer(simulation, container);
