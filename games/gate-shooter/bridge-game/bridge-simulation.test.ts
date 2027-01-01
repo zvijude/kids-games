@@ -1,14 +1,19 @@
 import { describe, expect, test } from 'vitest';
 import { SEEN_FAR_Z } from '../bridge-scene/bridge-camera';
-import { LEFT_LANE, PANEL_X, RIGHT_LANE, SOLDIER_Z } from '../bridge-scene/bridge-layout';
+import {
+  LEFT_LANE,
+  LEFTMOST_SOLDIER_X,
+  PANEL_X,
+  RIGHT_LANE,
+  RIGHTMOST_SOLDIER_X,
+  SOLDIER_Z,
+} from '../bridge-scene/bridge-layout';
 import { HIGHEST_SOLDIER_POWER, type BossView, type ContainerView } from '../bridge-scene/bridge-world-view';
 import {
   BridgeSimulation,
   BULLET_DAMAGE_BY_POWER,
   BULLET_RANGE,
-  LEFTMOST_SOLDIER_X,
   PANEL_TAKE_MIN_X,
-  RIGHTMOST_SOLDIER_X,
   START_SOLDIER_POWER,
 } from './bridge-simulation';
 import { createGoodPlayer, type ScriptedPlayer } from './scripted-players';
@@ -61,7 +66,7 @@ function placeContainer(simulation: BridgeSimulation, remainingHits: number): Co
   return container;
 }
 
-/** Puts a standing brute in the way of the soldier. */
+/** Puts a standing boss in the way of the soldier. */
 function placeBoss(simulation: BridgeSimulation, z: number, health: number): BossView {
   const boss = simulation.view.bosses[2]!;
   Object.assign(boss, {
@@ -372,7 +377,7 @@ describe('a container', () => {
 });
 
 describe('the end of a stage', () => {
-  test('is a win at the moment the last brute dies, and then the horde falls', () => {
+  test('is a win at the moment the last boss dies, and then the horde falls', () => {
     const simulation = startedSimulation(4, 1);
     playUntil(simulation, createStrongestPlayer(1), () => simulation.phase !== 'running');
     expect(simulation.phase).toBe('won');
@@ -389,7 +394,7 @@ describe('the end of a stage', () => {
   });
 
   test.each([LEFTMOST_SOLDIER_X, RIGHTMOST_SOLDIER_X])(
-    'is a loss to the boss when a brute reaches the soldier at %d, whatever his power',
+    'is a loss to the boss when a boss reaches the soldier at %d, whatever his power',
     (soldierX) => {
       const simulation = startedSimulation(1, 1);
       const { soldier } = simulation.view;

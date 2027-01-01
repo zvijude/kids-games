@@ -10,6 +10,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createAttackMarkFigures } from './attack-mark-figures';
 import { bridgeCameraAim, CAMERA_HEIGHT, CAMERA_Z, visibleHalfWidth } from './bridge-camera';
 import { BRIDGE_NEAR_Z, HIDDEN_FAR_Z, LEFT_LANE, RIGHT_LANE, SOLDIER_Z, SUN_DIRECTION } from './bridge-layout';
 import { createBridgeStructure } from './bridge-structure';
@@ -72,6 +73,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
   const horde = createZombieHorde(renderer, models.zombie, ZOMBIE_CAPACITY, FALLEN_ZOMBIE_CAPACITY);
   const soldier = createSoldierFigure(models.soldier);
   const brutes = createBruteBosses(models.zombie, BOSS_CAPACITY);
+  const attackMarks = createAttackMarkFigures();
   const containers = createContainerStacks(models.container, models.helicopter, CONTAINER_CAPACITY);
   const panels = createPanelQueue(PANEL_CAPACITY);
   const fire = createFireEffects(noise, cameraUp, towardCamera);
@@ -82,6 +84,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
     horde.crowd.mesh,
     soldier.root,
     brutes.root,
+    attackMarks.root,
     containers.root,
     panels.mesh,
     fire.mesh,
@@ -106,6 +109,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
       horde.update(currentView);
       soldier.update(currentView, seconds);
       brutes.update(currentView);
+      attackMarks.update(currentView);
       containers.update(currentView, seconds, soldier.muzzle);
       panels.update(currentView);
       fire.update(currentView, soldier.muzzle, soldier.size());

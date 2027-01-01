@@ -8,7 +8,7 @@ import {
   type Bone,
 } from 'three';
 import { clone as cloneWithSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { BRUTE_HEIGHT } from './bridge-layout';
+import { BOSS_HEIGHT } from './bridge-layout';
 import type { BossView, BridgeWorldView } from './bridge-world-view';
 import {
   findBone,
@@ -87,7 +87,7 @@ function createBrute(model: AnimatedModel): Brute {
   const mixer = new AnimationMixer(figure);
   const root = new Group();
   root.add(figure);
-  root.scale.setScalar(BRUTE_HEIGHT / STRETCHED_HEIGHT);
+  root.scale.setScalar(BOSS_HEIGHT / STRETCHED_HEIGHT);
   const abdomen = findBone(figure, 'Abdomen');
   const arms = [findBone(figure, 'UpperArmL'), findBone(figure, 'UpperArmR')];
   return {

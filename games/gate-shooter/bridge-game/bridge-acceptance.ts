@@ -1,5 +1,5 @@
-import { LEFT_LANE, RIGHT_LANE } from '../bridge-scene/bridge-layout';
-import { BridgeSimulation, RIGHTMOST_SOLDIER_X } from './bridge-simulation';
+import { LEFT_LANE, RIGHT_LANE, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
+import { BridgeSimulation } from './bridge-simulation';
 import {
   createFixedPlacePlayer,
   createGoodPlayer,

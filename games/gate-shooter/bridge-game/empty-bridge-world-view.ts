@@ -1,9 +1,11 @@
 import { SOLDIER_Z } from '../bridge-scene/bridge-layout';
 import {
+  ATTACK_MARK_CAPACITY,
   BOSS_CAPACITY,
   CONTAINER_CAPACITY,
   EXPLOSION_CAPACITY,
   FALLEN_ZOMBIE_CAPACITY,
+  NO_MARK,
   PANEL_CAPACITY,
   TRACER_CAPACITY,
   ZOMBIE_CAPACITY,
@@ -40,6 +42,9 @@ export function createEmptyBridgeWorldView(): BridgeWorldView {
     },
     bosses: Array.from({ length: BOSS_CAPACITY }, () => ({
       isPresent: false,
+      kind: 'brute' as const,
+      act: 'walking' as const,
+      actSeconds: 0,
       x: 0,
       z: 0,
       health: 0,
@@ -48,6 +53,18 @@ export function createEmptyBridgeWorldView(): BridgeWorldView {
       secondsSinceHit: LONG_AGO_SECONDS,
       fallSeconds: null,
     })),
+    attackMarks: {
+      capacity: ATTACK_MARK_CAPACITY,
+      shape: new Uint8Array(ATTACK_MARK_CAPACITY).fill(NO_MARK),
+      bossIndex: new Uint8Array(ATTACK_MARK_CAPACITY),
+      x: new Float64Array(ATTACK_MARK_CAPACITY),
+      z: new Float64Array(ATTACK_MARK_CAPACITY),
+      halfWidth: new Float64Array(ATTACK_MARK_CAPACITY),
+      halfLength: new Float64Array(ATTACK_MARK_CAPACITY),
+      secondsSinceMarked: new Float64Array(ATTACK_MARK_CAPACITY),
+      rockFromX: new Float64Array(ATTACK_MARK_CAPACITY),
+      rockFromZ: new Float64Array(ATTACK_MARK_CAPACITY),
+    },
     containers: Array.from({ length: CONTAINER_CAPACITY }, () => ({
       isPresent: false,
       x: 0,

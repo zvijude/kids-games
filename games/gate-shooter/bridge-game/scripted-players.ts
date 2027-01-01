@@ -1,22 +1,23 @@
-import { DIVIDER_NEAR_Z, LEFT_LANE, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
+import { DIVIDER_NEAR_Z, LEFT_LANE, LEFTMOST_SOLDIER_X, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
 import {
   HIGHEST_SOLDIER_POWER,
+  NO_MARK,
   type BossView,
   type BridgeWorldView,
   type ContainerView,
 } from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
+import { nearestPlaceOutsideMarks } from './attack-mark-rules';
 import {
   BULLET_DAMAGE_BY_POWER,
   BULLET_RANGE,
-  LEFTMOST_SOLDIER_X,
   MINIGUN_FIRE_RATE_FACTOR,
   SHOT_INTERVAL_SECONDS,
   ZOMBIE_HEALTH,
   ZOMBIE_RUN_SPEED,
   type BridgeSimulation,
 } from './bridge-simulation';
-import { BRUTE_SPEED, PANEL_SPEED, ZOMBIE_COLUMN_COUNT, zombieColumnAt, zombieColumnX } from './bridge-stage-plan';
+import { BOSS_WALK_SPEED, PANEL_SPEED, ZOMBIE_COLUMN_COUNT, zombieColumnAt, zombieColumnX } from './bridge-stage-plan';
 
 /** Plays by calling `moveSoldier` only, and looks only at what a person sees. Called once per fixed step. */
 export type ScriptedPlayer = (simulation: BridgeSimulation) => void;
@@ -45,11 +46,14 @@ const PLANNING_SECONDS = 9;
 const PLANNING_SECONDS_FOR_BOSS = 16;
 /** A bullet hits what stands at most this far aside of it. */
 const STREAM_HALF_WIDTH = 0.4;
-const BRUTE_HALF_WIDTH_TO_AIM_AT = 1.1;
+const BOSS_HALF_WIDTH_TO_AIM_AT = 1.1;
+/** A small child: the time from a mark on the road until he starts to move, and the speed of his hand. */
+const SLOW_CHILD_REACTION_SECONDS = 0.6;
+const SLOW_CHILD_UNITS_PER_SECOND = 8;
 
 /** Moves the finger toward x by no more than a hand moves in one step. */
-function moveHandToward(simulation: BridgeSimulation, x: number): void {
-  const farthest = HAND_UNITS_PER_SECOND / STEPS_PER_SECOND;
+function moveHandToward(simulation: BridgeSimulation, x: number, unitsPerSecond = HAND_UNITS_PER_SECOND): void {
+  const farthest = unitsPerSecond / STEPS_PER_SECOND;
   const distance = x - simulation.soldierTargetX;
   simulation.moveSoldier(simulation.soldierTargetX + Math.min(farthest, Math.max(-farthest, distance)));
 }
@@ -95,6 +99,24 @@ export function createSweepingPlayer(secondsPerCrossing: number, rightmostX: num
     steps += 1;
     const share = Math.floor(crossings) % 2 === 0 ? crossings % 1 : 1 - (crossings % 1);
     moveHandToward(simulation, LEFTMOST_SOLDIER_X + share * (rightmostX - LEFTMOST_SOLDIER_X));
+  };
+}
+
+/** Goes to `startX` and then moves only out of the marks of the bosses, late and slowly. Every attack has to let him. */
+export function createSlowChildPlayer(startX: number): ScriptedPlayer {
+  let hasArrived = false;
+  return (simulation) => {
+    hasArrived ||= simulation.soldierTargetX === startX;
+    if (!hasArrived) {
+      moveHandToward(simulation, startX);
+      return;
+    }
+    const { attackMarks, soldier } = simulation.view;
+    const isMarkNoticed = attackMarks.shape.some((shape, slot) => {
+      return shape !== NO_MARK && attackMarks.secondsSinceMarked[slot]! >= SLOW_CHILD_REACTION_SECONDS;
+    });
+    const freeX = isMarkNoticed ? nearestPlaceOutsideMarks(attackMarks, soldier.x) : null;
+    if (freeX !== null) moveHandToward(simulation, freeX, SLOW_CHILD_UNITS_PER_SECOND);
   };
 }
 
@@ -163,7 +185,7 @@ function secondsToSpare(view: BridgeWorldView): number {
   });
   for (const boss of view.bosses) {
     if (!isBossStanding(boss)) continue;
-    const arrivalSeconds = (SOLDIER_Z - boss.z) / BRUTE_SPEED;
+    const arrivalSeconds = (SOLDIER_Z - boss.z) / BOSS_WALK_SPEED;
     if (arrivalSeconds > PLANNING_SECONDS_FOR_BOSS) continue;
     const zombiesBefore = arrivals.filter((seconds) => seconds < arrivalSeconds).length;
     const damageBefore = boss.health * 1.2 + zombiesBefore * ZOMBIE_HEALTH;
@@ -235,11 +257,11 @@ function targetsInReach(view: BridgeWorldView, spareSeconds: number): AimTarget[
   }
   for (const boss of view.bosses) {
     if (!isBossStanding(boss) || boss.z < SOLDIER_Z - BULLET_RANGE) continue;
-    const arrivalSeconds = (SOLDIER_Z - boss.z) / BRUTE_SPEED;
+    const arrivalSeconds = (SOLDIER_Z - boss.z) / BOSS_WALK_SPEED;
     // Its whole health has to be gone in time, so it is urgent long before it is near.
     const secondsToKill = boss.health / (streamDamagePerSecond(view) * GUESSED_HIT_SHARE);
     const worthPerDamage = Math.exp(-Math.max(0, arrivalSeconds - 2 - secondsToKill) / 4);
-    addToColumns(boss.x, BRUTE_HALF_WIDTH_TO_AIM_AT, { z: boss.z, health: boss.health, worthPerDamage });
+    addToColumns(boss.x, BOSS_HALF_WIDTH_TO_AIM_AT, { z: boss.z, health: boss.health, worthPerDamage });
   }
   for (const container of view.containers) {
     if (!isContainerInReach(container)) continue;

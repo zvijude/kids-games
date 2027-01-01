@@ -1,9 +1,18 @@
 import { CONTAINER_SIZE, LEFT_LANE, SOLDIER_Z } from '../bridge-scene/bridge-layout';
-import type { BridgeWorldView, ContainerCargo } from '../bridge-scene/bridge-world-view';
+import {
+  CIRCLE_MARK,
+  CIRCLE_MARK_SECONDS,
+  STRIPE_MARK,
+  type BossKind,
+  type BridgeWorldView,
+  type ContainerCargo,
+} from '../bridge-scene/bridge-world-view';
 import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
 
 /** Which container carries each cargo here. A cargo that is missing would freeze the game when it first appears. */
 const CONTAINER_BY_CARGO: Record<ContainerCargo, number> = { minigun: 0, helicopter: 1 };
+/** Which boss is of each kind here, for the same reason. */
+const BOSS_BY_KIND: Record<BossKind, number> = { brute: 0, charger: 1, thrower: 2 };
 
 /**
  * A world that holds at once all that can ever appear in a stage. Drawing it builds the programs, the shadow programs
@@ -13,7 +22,7 @@ const CONTAINER_BY_CARGO: Record<ContainerCargo, number> = { minigun: 0, helicop
  */
 export function createWarmUpWorldView(): BridgeWorldView {
   const view = createEmptyBridgeWorldView();
-  const { soldier, zombies, fallenZombies, bosses, containers, panels, tracers, explosions } = view;
+  const { soldier, zombies, fallenZombies, bosses, attackMarks, containers, panels, tracers, explosions } = view;
   const middleX = (LEFT_LANE.minX + LEFT_LANE.maxX) / 2;
 
   soldier.x = middleX;
@@ -28,12 +37,25 @@ export function createWarmUpWorldView(): BridgeWorldView {
   fallenZombies.z[0] = SOLDIER_Z - 10;
   fallenZombies.ageSeconds[0] = 0.2;
 
-  for (const [index, boss] of bosses.entries()) {
+  for (const [kind, index] of Object.entries(BOSS_BY_KIND) as [BossKind, number][]) {
+    const boss = bosses[index]!;
     boss.isPresent = true;
+    boss.kind = kind;
     boss.x = middleX;
     boss.z = SOLDIER_Z - 14 - index * 4;
     boss.health = 100;
     boss.maxHealth = boss.health;
+  }
+  for (const [slot, shape] of [STRIPE_MARK, CIRCLE_MARK].entries()) {
+    attackMarks.shape[slot] = shape;
+    attackMarks.x[slot] = middleX;
+    attackMarks.z[slot] = SOLDIER_Z - 10;
+    attackMarks.halfWidth[slot] = 1;
+    attackMarks.halfLength[slot] = 1;
+    // Half of the flight of a rock: high over the road, with nothing before it.
+    attackMarks.secondsSinceMarked[slot] = CIRCLE_MARK_SECONDS / 2;
+    attackMarks.rockFromX[slot] = middleX;
+    attackMarks.rockFromZ[slot] = SOLDIER_Z - 20;
   }
   for (const [cargo, index] of Object.entries(CONTAINER_BY_CARGO) as [ContainerCargo, number][]) {
     const container = containers[index]!;

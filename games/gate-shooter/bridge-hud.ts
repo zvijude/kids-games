@@ -11,7 +11,7 @@ export function createBridgeHud(
   const powerLabel = createDiv('hud-plate');
   const restartButton = createButton('restart-button', '↻', actions.restart);
   restartButton.setAttribute('aria-label', 'להתחיל את השלב מחדש');
-  // One above the other at the edge: between the edges the far road is seen, with the health of a brute that arrives.
+  // One above the other at the edge: between the edges the far road is seen, with the health of a boss that arrives.
   const labels = createDiv('hud-labels');
   labels.append(stageLabel, powerLabel);
   const topBar = createDiv('top-bar');

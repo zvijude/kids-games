@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
-import { EXPLOSION_SECONDS, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
+import {
+  CIRCLE_MARK,
+  EXPLOSION_SECONDS,
+  HIGHEST_SOLDIER_POWER,
+  NO_MARK,
+  STRIPE_MARK,
+  type BridgeWorldView,
+} from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
 import { BridgeSimulation } from './bridge-simulation';
+import { createBridgeStagePlan, type BridgeStagePlan } from './bridge-stage-plan';
 import { blendShareOf, createDrawnWorld } from './drawn-world-view';
 import { createGoodPlayer } from './scripted-players';
 
@@ -180,6 +188,42 @@ describe('the drawn world of whole stages', () => {
       }
     }
     expect(wrongAges).toBe(0);
+  });
+
+  it('blends the ages of the marks, and leaves the view of the simulation as it was', () => {
+    const plan: BridgeStagePlan = {
+      ...createBridgeStagePlan(5, 4),
+      bosses: [
+        { kind: 'charger', x: -1, startZ: -38, health: 1_000_000 },
+        { kind: 'thrower', x: 2.5, startZ: -41, health: 1_000_000 },
+      ],
+    };
+    const simulation = new BridgeSimulation(5, 4, plan);
+    const { view } = simulation;
+    const drawnWorld = createDrawnWorld(view, simulation.previousPlaces);
+    const framesWithShape = { [STRIPE_MARK]: 0, [CIRCLE_MARK]: 0 };
+    simulation.start();
+    for (const frameSeconds of evenFrames(90, 20)) {
+      view.soldier.power = HIGHEST_SOLDIER_POWER;
+      simulation.step(frameSeconds);
+      const isMarkLive = view.attackMarks.shape.some((shape) => shape !== NO_MARK);
+      const before = isMarkLive ? JSON.stringify(view) : '';
+      const drawn = drawnWorld.readAt(simulation.blendShare, simulation.drawnSoldierX);
+      if (!isMarkLive) continue;
+      if (JSON.stringify(view) !== before) throw new Error('The picture wrote into the simulation');
+      const secondsBehind = (1 - simulation.blendShare) * STEP_SECONDS;
+      for (const shape of [STRIPE_MARK, CIRCLE_MARK] as const) {
+        const slot = view.attackMarks.shape.indexOf(shape);
+        if (slot < 0) continue;
+        framesWithShape[shape] += 1;
+        const age = view.attackMarks.secondsSinceMarked[slot]!;
+        expect(drawn.attackMarks.shape[slot]).toBe(shape);
+        expect(drawn.attackMarks.x[slot]).toBe(view.attackMarks.x[slot]);
+        expect(drawn.attackMarks.secondsSinceMarked[slot]).toBeCloseTo(Math.max(0, age - secondsBehind), 10);
+      }
+    }
+    expect(framesWithShape[STRIPE_MARK]).toBeGreaterThan(100);
+    expect(framesWithShape[CIRCLE_MARK]).toBeGreaterThan(100);
   });
 
   it('stands still until the first touch, at any length of a frame', () => {

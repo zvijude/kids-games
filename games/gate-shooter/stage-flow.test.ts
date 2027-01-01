@@ -52,7 +52,9 @@ describe('continuationAfterStage', () => {
 describe('lossLineText', () => {
   it('says what ended the stage', () => {
     expect(lossLineText('horde')).toBe('הזומבים הפילו את החייל');
-    expect(lossLineText('boss')).toBe('הענק הגיע אליכם');
+    expect(lossLineText('boss')).toBe('הבוס הגיע אל החייל');
+    expect(lossLineText('rock')).toBe('סלע פגע בחייל');
+    expect(lossLineText('charge')).toBe('הבוס השועט פגע בחייל');
   });
 });
 

@@ -15,7 +15,7 @@ describe('bridgeHudStateOf', () => {
     expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: null, simulation: running }).isDragHintShown).toBe(false);
   });
 
-  it('shows the fall of the brute before the win card', () => {
+  it('shows the fall of the last boss before the win card', () => {
     const simulation = { phase: 'won', lossCause: null, soldierPower: 7 } as const;
     expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: 0.2, simulation }).isWinCardShown).toBe(false);
     expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: 1, simulation }).isWinCardShown).toBe(true);
@@ -23,6 +23,6 @@ describe('bridgeHudStateOf', () => {
 
   it('names the cause of a loss at once', () => {
     const simulation = { phase: 'lost', lossCause: 'boss', soldierPower: 7 } as const;
-    expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: 0, simulation }).lossLine).toBe('הענק הגיע אליכם');
+    expect(bridgeHudStateOf({ stageNumber: 2, secondsSinceEnd: 0, simulation }).lossLine).toBe('הבוס הגיע אל החייל');
   });
 });

@@ -9,7 +9,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
-import { BRUTE_HEIGHT, CONTAINER_SIZE } from './bridge-layout';
+import { BOSS_HEIGHT, CONTAINER_SIZE } from './bridge-layout';
 import type { BridgeWorldView } from './bridge-world-view';
 
 /** The heavy cut that a phone has; elsewhere the nearest heavy face. Only digits and signs are written with it. */
@@ -97,9 +97,9 @@ export function createNumberLabels(cameraUp: Vector3, cameraPosition: Vector3): 
       for (const boss of bosses) {
         if (!boss.isPresent || boss.fallSeconds !== null) continue;
         // Moved toward the camera along its own line of sight, so that it stays over the head and nothing hides it.
-        towardCamera.set(boss.x, BRUTE_HEIGHT + 0.5, boss.z).sub(cameraPosition).setLength(-3);
+        towardCamera.set(boss.x, BOSS_HEIGHT + 0.5, boss.z).sub(cameraPosition).setLength(-3);
         const x = boss.x + towardCamera.x;
-        const y = BRUTE_HEIGHT + 0.5 + towardCamera.y;
+        const y = BOSS_HEIGHT + 0.5 + towardCamera.y;
         const z = boss.z + towardCamera.z;
         const { width, height, frame } = BOSS_BAR;
         add(SOLID_GLYPH, x, y, z, width + frame * 2, 0,

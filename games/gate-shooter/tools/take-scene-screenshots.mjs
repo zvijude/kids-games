@@ -4,7 +4,8 @@
 //     --stage=4            the stage to photograph (default: 1)
 //     --seconds=2,7.5,14   moments of the stage to freeze and photograph (default: 2,20,45); the good scripted player
 //                          of bridge-game/ plays until then, and at 0 the stage still waits for its first touch
-//     --screen=412x915     size of the screen in CSS pixels (default: 375x812)
+//     --boss=charger       makes every boss of the stage brute, charger or thrower (default: the kinds of the stage)
+//     --screen=412x915    size of the screen in CSS pixels (default: 375x812)
 //     --url=https://..     photographs this deployed page instead of the local source
 //     --measure            also starts the stage live with one touch and prints the frame time of its first seconds;
 //                          only with the local source
@@ -38,7 +39,8 @@ const options = new Map(
 );
 const stageNumber = options.get('stage') ?? '1';
 const secondsList = (options.get('seconds') ?? '2,20,45').split(',').filter((text) => text !== '');
-const [screenWidth, screenHeight] = (options.get('screen') ?? '375x812').split('x').map(Number);
+const bossKind = options.get('boss');
+const [screenWidth,screenHeight] = (options.get('screen') ?? '375x812').split('x').map(Number);
 const SCREEN = { width: screenWidth, height: screenHeight, deviceScaleFactor: 2, mobile: true };
 
 const IS_WINDOWS = process.platform === 'win32';
@@ -193,7 +195,8 @@ try {
 
   await withBrowser([], async (page) => {
     for (const [index, seconds] of secondsList.entries()) {
-      await openScene(page, `${pageAddress}?stage=${stageNumber}&seconds=${seconds}`);
+      const bossInAddress = bossKind === undefined ? '' : `&boss=${bossKind}`;
+      await openScene(page, `${pageAddress}?stage=${stageNumber}&seconds=${seconds}${bossInAddress}`);
       if (index === 0) {
         const graphicsCard = await evaluate(
           page,
@@ -203,7 +206,8 @@ try {
         console.log('graphics card:', graphicsCard);
       }
       const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-      const file = path.join(outputDirectory, `stage-${stageNumber}-${seconds.replace('.', '_')}.png`);
+      const bossInName = bossKind === undefined ? '' : `-${bossKind}`;
+      const file = path.join(outputDirectory, `stage-${stageNumber}${bossInName}-${seconds.replace('.', '_')}.png`);
       writeFileSync(file, Buffer.from(data, 'base64'));
       console.log(file, JSON.stringify(await evaluate(page, '({ ...document.documentElement.dataset })')));
     }

@@ -4,9 +4,10 @@ import {
   DIVIDER_NEAR_Z,
   HIDDEN_FAR_Z,
   LEFT_LANE,
+  LEFTMOST_SOLDIER_X,
   PANEL_SIZE,
   PANEL_X,
-  RIGHT_LANE,
+  RIGHTMOST_SOLDIER_X,
   SOLDIER_HALF_WIDTH,
   SOLDIER_Z,
 } from '../bridge-scene/bridge-layout';
@@ -24,8 +25,11 @@ import {
   type ContainerView,
 } from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
+import { removeAllMarks, removeMarksOf } from './attack-mark-rules';
+import { BOSS_HALF_WIDTH, isBossAlive, type BossSurroundings } from './boss-movement';
+import { advanceBosses, createBossProgresses } from './boss-rules';
 import {
-  BRUTE_SPEED,
+  BOSS_WALK_SPEED,
   CONTAINER_SINK_FRONT_Z,
   CONTAINER_SPEED,
   CONTAINER_X,
@@ -36,19 +40,19 @@ import {
   zombieColumnX,
   type BridgeStagePlan,
 } from './bridge-stage-plan';
+import { farthestZBehindContainers, isContainerWhole } from './container-obstacles';
 import { blendShareOf, createPreviousPlaces, type PreviousPlaces } from './drawn-world-view';
 import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
+import { STEP_SECONDS } from './game-step';
 
 export type BridgePhase = 'waiting' | 'running' | 'won' | 'lost';
-export type LossCause = 'horde' | 'boss';
-
-const STEP_SECONDS = 1 / 60;
+/** What took his last power: a zombie, a boss of any kind that came to him, a thrown rock, or a boss that charged. */
+export type LossCause = 'horde' | 'boss' | 'rock' | 'charge';
 
 export const START_SOLDIER_POWER = 3;
 const START_X = (LEFT_LANE.minX + LEFT_LANE.maxX) / 2;
-/** The whole deck, up to where his body touches the rails: the same at every power, so that growing never moves him. */
-export const LEFTMOST_SOLDIER_X = LEFT_LANE.minX + SOLDIER_HALF_WIDTH;
-export const RIGHTMOST_SOLDIER_X = RIGHT_LANE.maxX - SOLDIER_HALF_WIDTH;
+/** His mean speed over this many steps tells the bosses where he goes: in one step a finger may move anyhow. */
+const REMEMBERED_SOLDIER_STEPS = 30;
 
 export const SHOT_INTERVAL_SECONDS = 0.1;
 export const MINIGUN_FIRE_RATE_FACTOR = 2;
@@ -72,12 +76,6 @@ const ZOMBIE_HALF_WIDTH = 0.4;
 /** A zombie this near has reached the soldier. Measured in every direction: he may have run far aside of it. */
 const ZOMBIE_REACH = 0.9;
 
-const BRUTE_HALF_WIDTH = 1.35;
-const BRUTE_REACH_Z = SOLDIER_Z - 1.6;
-/** Enough to come before the soldier from any side of the bridge between the end of the divider and his line. */
-const BRUTE_TURN_SPEED = 4.5;
-const BRUTE_FALL_SECONDS = 1.3;
-
 const CONTAINER_BROKEN_SECONDS = 2;
 const CONTAINER_SINK_SECONDS = 2.5;
 
@@ -89,11 +87,11 @@ export const PANEL_TAKE_MIN_X = PANEL_X - PANEL_SIZE.width / 2 - SOLDIER_HALF_WI
 const HELICOPTER_SHOT_INTERVAL_SECONDS = 0.8;
 const HELICOPTER_BLAST_RADIUS = 1.5;
 /** In the same scale as BULLET_DAMAGE_BY_POWER. */
-const HELICOPTER_BRUTE_DAMAGE = 14;
+const HELICOPTER_BOSS_DAMAGE = 14;
 const HELICOPTER_HOVER_Z = SOLDIER_Z - 9;
 const HELICOPTER_FOLLOW_PER_SECOND = 1.6;
-/** Every third shot goes to the brute, so that it feels the helicopter while the horde is still coming. */
-const HELICOPTER_BRUTE_SHOT_EVERY = 3;
+/** Every third shot goes to the boss, so that it feels the helicopter while the horde is still coming. */
+const HELICOPTER_BOSS_SHOT_EVERY = 3;
 
 export class BridgeSimulation {
   readonly view: BridgeWorldView = createEmptyBridgeWorldView();
@@ -108,7 +106,13 @@ export class BridgeSimulation {
   private runningSeconds = 0;
 
   private targetX = START_X;
+  /** Where he stood after each of the last steps, written round and round. */
+  private readonly rememberedSoldierX = new Float64Array(REMEMBERED_SOLDIER_STEPS).fill(START_X);
+  private nextRememberedStep = 0;
   private hasMinigun = false;
+
+  private readonly bossProgresses = createBossProgresses();
+  private readonly bossSurroundings: BossSurroundings;
 
   /** The zombies live in slots of these arrays; the view gets a packed copy in every step. */
   private readonly zombieX = new Float32Array(ZOMBIE_CAPACITY);
@@ -125,7 +129,7 @@ export class BridgeSimulation {
   private readonly runningZombies: number[] = [];
   private nextPlannedZombie = 0;
   private nextPlannedPanel = 0;
-  private nextPlannedBrute = 0;
+  private nextPlannedBoss = 0;
   private nextPlannedContainer = 0;
 
   /** What is left of each bullet to spend. Zero from the start for one fired from the right lane: it is only seen. */
@@ -137,14 +141,24 @@ export class BridgeSimulation {
   private nextFallenSlot = 0;
   private helicopterShotCount = 0;
 
-  constructor(stageNumber: number, seed: number) {
-    this.plan = createBridgeStagePlan(stageNumber, seed);
+  /** `plan` is given by the tests and by the picture tool, for a stage with other bosses than the real one has. */
+  constructor(stageNumber: number, seed: number, plan: BridgeStagePlan = createBridgeStagePlan(stageNumber, seed)) {
+    this.plan = plan;
     this.random = createSeededRandom(seed * 92821 + 1);
+    this.bossSurroundings = {
+      view: this.view,
+      random: this.random,
+      isRunning: () => this.currentPhase === 'running',
+      expectedSoldierX: (afterSeconds) => this.expectedSoldierX(afterSeconds),
+      losePower: (levels, cause) => this.losePower(levels, cause),
+      explode: (x, y, z, radius) => this.explode(x, y, z, radius),
+      knockDownZombies: (x, halfWidth, farZ, nearZ) => this.knockDownZombies(x, halfWidth, farZ, nearZ),
+    };
     this.view.soldier.x = START_X;
     this.view.soldier.power = START_SOLDIER_POWER;
     this.enterFromFarEnd();
     // One step of walking before the first picture: it puts whoever the plan placed inside a container behind it.
-    this.advanceBrutes();
+    advanceBosses(this.bossSurroundings, this.bossProgresses);
     this.advanceZombieColumns();
     // That step is no part of the picture: until the first touch everything stands.
     this.rememberPlaces();
@@ -205,7 +219,7 @@ export class BridgeSimulation {
     this.enterFromFarEnd();
     this.advanceContainers();
     this.advanceSoldier();
-    this.advanceBrutes();
+    advanceBosses(this.bossSurroundings, this.bossProgresses);
     this.advanceZombieColumns();
     this.advanceRunningZombies();
     this.advanceTracers();
@@ -265,15 +279,16 @@ export class BridgeSimulation {
       this.nextPanelSlot = (this.nextPanelSlot + 1) % PANEL_CAPACITY;
     }
     for (;;) {
-      const planned = plan.brutes[this.nextPlannedBrute];
-      if (planned === undefined || !this.hasEntered(planned.startZ, BRUTE_SPEED)) break;
-      const boss = view.bosses[this.nextPlannedBrute]!;
+      const planned = plan.bosses[this.nextPlannedBoss];
+      if (planned === undefined || !this.hasEntered(planned.startZ, BOSS_WALK_SPEED)) break;
+      const boss = view.bosses[this.nextPlannedBoss]!;
       boss.isPresent = true;
+      boss.kind = planned.kind;
       boss.x = planned.x;
       boss.z = Math.max(HIDDEN_FAR_Z, planned.startZ);
-      previousPlaces.bossX[this.nextPlannedBrute] = boss.x;
-      previousPlaces.bossZ[this.nextPlannedBrute] = boss.z;
-      this.nextPlannedBrute += 1;
+      previousPlaces.bossX[this.nextPlannedBoss] = boss.x;
+      previousPlaces.bossZ[this.nextPlannedBoss] = boss.z;
+      this.nextPlannedBoss += 1;
       boss.health = planned.health;
       boss.maxHealth = planned.health;
     }
@@ -318,6 +333,8 @@ export class BridgeSimulation {
     const previousX = soldier.x;
     if (this.currentPhase !== 'lost') soldier.x = this.targetX;
     soldier.speedX = (soldier.x - previousX) / STEP_SECONDS;
+    this.rememberedSoldierX[this.nextRememberedStep] = soldier.x;
+    this.nextRememberedStep = (this.nextRememberedStep + 1) % REMEMBERED_SOLDIER_STEPS;
     soldier.secondsSincePowerUp += STEP_SECONDS;
     soldier.secondsSincePowerLoss += STEP_SECONDS;
     soldier.secondsSinceShot += STEP_SECONDS;
@@ -326,6 +343,14 @@ export class BridgeSimulation {
     if (soldier.power === 0 || soldier.secondsSinceShot < shotInterval - STEP_SECONDS / 2) return;
     soldier.secondsSinceShot = 0;
     this.fireTracer(soldier.x, soldier.z - MUZZLE_AHEAD, soldier.power);
+  }
+
+  private expectedSoldierX(afterSeconds: number): number {
+    const { soldier } = this.view;
+    // The slot that is written next holds the oldest place.
+    const oldestX = this.rememberedSoldierX[this.nextRememberedStep]!;
+    const meanSpeedX = (soldier.x - oldestX) / ((REMEMBERED_SOLDIER_STEPS - 1) * STEP_SECONDS);
+    return Math.min(RIGHTMOST_SOLDIER_X, Math.max(LEFTMOST_SOLDIER_X, soldier.x + meanSpeedX * afterSeconds));
   }
 
   private fireTracer(x: number, z: number, power: number): void {
@@ -403,7 +428,7 @@ export class BridgeSimulation {
 
   private bossInPath(x: number, z: number): BossView | undefined {
     for (const boss of this.view.bosses) {
-      if (!boss.isPresent || boss.fallSeconds !== null || Math.abs(x - boss.x) > BRUTE_HALF_WIDTH) continue;
+      if (!isBossAlive(boss) || Math.abs(x - boss.x) > BOSS_HALF_WIDTH) continue;
       if (z < boss.z + 0.6 && z > boss.z - 1) return boss;
     }
     return undefined;
@@ -411,7 +436,7 @@ export class BridgeSimulation {
 
   private containerInPath(x: number, z: number): ContainerView | undefined {
     for (const container of this.view.containers) {
-      if (!container.isPresent || container.brokenSeconds !== null || container.sinkSeconds !== null) continue;
+      if (!isContainerWhole(container)) continue;
       if (z < container.frontZ && Math.abs(x - container.x) < CONTAINER_SIZE.width / 2) return container;
     }
     return undefined;
@@ -436,11 +461,12 @@ export class BridgeSimulation {
     boss.secondsSinceHit = 0;
     if (boss.health > 0) return 0;
     boss.fallSeconds = 0;
+    removeMarksOf(this.view.attackMarks, this.view.bosses.indexOf(boss));
     this.explode(boss.x, 1.5, boss.z + 0.5, 2.4);
-    const areAllBrutesDead =
-      this.nextPlannedBrute === this.plan.brutes.length &&
+    const areAllBossesDead =
+      this.nextPlannedBoss === this.plan.bosses.length &&
       this.view.bosses.every((other) => !other.isPresent || other.health === 0);
-    if (areAllBrutesDead && this.currentPhase === 'running') this.currentPhase = 'won';
+    if (areAllBossesDead && this.currentPhase === 'running') this.currentPhase = 'won';
     return damageLeft;
   }
 
@@ -494,55 +520,22 @@ export class BridgeSimulation {
     }
   }
 
-  /** How far something of this half width may come at x: no farther than the back of a whole container before it. */
-  private farthestAllowedZ(x: number, z: number, halfWidth: number): number {
-    let allowedZ = Infinity;
-    for (const container of this.view.containers) {
-      if (!container.isPresent || container.brokenSeconds !== null || container.sinkSeconds !== null) continue;
-      const isBehind = z < container.frontZ && Math.abs(x - container.x) < CONTAINER_SIZE.width / 2 + halfWidth;
-      if (isBehind) allowedZ = Math.min(allowedZ, container.frontZ - CONTAINER_SIZE.length - halfWidth);
-    }
-    return allowedZ;
-  }
-
-  private advanceBrutes(): void {
-    for (const boss of this.view.bosses) {
-      if (!boss.isPresent) continue;
-      boss.secondsSinceHit += STEP_SECONDS;
-      if (boss.fallSeconds !== null) {
-        boss.fallSeconds += STEP_SECONDS;
-        if (boss.fallSeconds > BRUTE_FALL_SECONDS) boss.isPresent = false;
-        continue;
-      }
-      boss.walkSeconds += STEP_SECONDS;
-      boss.z = Math.min(
-        boss.z + BRUTE_SPEED * STEP_SECONDS,
-        this.farthestAllowedZ(boss.x, boss.z, BRUTE_HALF_WIDTH),
-      );
-      if (boss.z > BRIDGE_NEAR_Z) boss.isPresent = false;
-      if (boss.z < DIVIDER_NEAR_Z || this.currentPhase !== 'running') continue;
-      const distanceX = this.view.soldier.x - boss.x;
-      boss.x += Math.sign(distanceX) * Math.min(Math.abs(distanceX), BRUTE_TURN_SPEED * STEP_SECONDS);
-      if (boss.z >= BRUTE_REACH_Z) {
-        this.losePower(this.view.soldier.power, 'boss');
-      }
-    }
-  }
-
   /** The stage is lost once no power is left, and `cause` is then what the player is told. */
   private losePower(levels: number, cause: LossCause): void {
     const { soldier } = this.view;
-    soldier.power -= levels;
+    soldier.power = Math.max(0, soldier.power - levels);
     soldier.secondsSincePowerLoss = 0;
     this.explode(soldier.x, 0.9, soldier.z, 0.9);
     if (soldier.power > 0) return;
     this.currentPhase = 'lost';
     this.currentLossCause = cause;
+    // Nothing hits any more, so nothing may still look as if it were about to.
+    removeAllMarks(this.view.attackMarks);
   }
 
   private advanceZombieColumns(): void {
     const walkDistance = this.plan.zombieWalkSpeed * STEP_SECONDS;
-    const isBruteOnRoad = this.view.bosses.some((boss) => boss.isPresent);
+    const isBossOnRoad = this.view.bosses.some((boss) => boss.isPresent);
     for (let columnIndex = 0; columnIndex < ZOMBIE_COLUMN_COUNT; columnIndex++) {
       const column = this.zombieColumns[columnIndex]!;
       const columnX = zombieColumnX(columnIndex);
@@ -551,13 +544,13 @@ export class BridgeSimulation {
       for (const zombie of column) {
         const z = this.zombieZ[zombie]!;
         const allowedZ = canBeHeldBack
-          ? Math.min(limitZ, this.farthestAllowedZ(columnX, z, ZOMBIE_HALF_WIDTH))
+          ? Math.min(limitZ, farthestZBehindContainers(this.view.containers, columnX, z, ZOMBIE_HALF_WIDTH))
           : limitZ;
         // Whoever starts or enters inside a container is put behind it here, before anyone has seen him.
         const nextZ = Math.min(z + walkDistance, allowedZ);
         this.zombieZ[zombie] = nextZ;
         const walkingX = columnX + (this.zombieVariety[zombie]! - 0.5) * 0.34;
-        this.zombieX[zombie] = isBruteOnRoad ? this.asideFromBrutes(walkingX, nextZ) : walkingX;
+        this.zombieX[zombie] = isBossOnRoad ? this.asideFromBosses(walkingX, nextZ) : walkingX;
         this.advanceStride(zombie, Math.max(walkDistance * 0.4, nextZ - z));
         limitZ = nextZ - ZOMBIE_QUEUE_SPACING;
       }
@@ -571,9 +564,10 @@ export class BridgeSimulation {
     this.zombieStride[zombie] = stride >= 1 ? stride - 1 : stride;
   }
 
-  private asideFromBrutes(x: number, z: number): number {
+  /** From all but a charging one: it comes too fast to step aside from, and knocks them down. */
+  private asideFromBosses(x: number, z: number): number {
     for (const boss of this.view.bosses) {
-      if (!boss.isPresent || boss.fallSeconds !== null) continue;
+      if (!isBossAlive(boss) || boss.act === 'charging') continue;
       const distanceZ = Math.abs(z - boss.z - 0.2);
       if (distanceZ > 1.5) continue;
       const clearance = 1.6 * Math.sqrt(1 - (distanceZ / 1.5) ** 2);
@@ -648,13 +642,13 @@ export class BridgeSimulation {
 
     const boss = this.nearestBossInRange();
     const zombie = this.nearestZombieInRange();
-    const isBruteShot =
-      boss !== undefined && (zombie === undefined || this.helicopterShotCount % HELICOPTER_BRUTE_SHOT_EVERY === 0);
-    if (isBruteShot) {
+    const isBossShot =
+      boss !== undefined && (zombie === undefined || this.helicopterShotCount % HELICOPTER_BOSS_SHOT_EVERY === 0);
+    if (isBossShot) {
       helicopter.targetX = boss.x;
       helicopter.targetZ = boss.z;
       this.explode(boss.x, 2.2, boss.z + 1, 1.1);
-      this.hitBoss(boss, HELICOPTER_BRUTE_DAMAGE);
+      this.hitBoss(boss, HELICOPTER_BOSS_DAMAGE);
     } else if (zombie !== undefined) {
       helicopter.targetX = this.zombieX[zombie]!;
       helicopter.targetZ = this.zombieZ[zombie]!;
@@ -670,7 +664,7 @@ export class BridgeSimulation {
   private nearestBossInRange(): BossView | undefined {
     let nearest: BossView | undefined;
     for (const boss of this.view.bosses) {
-      if (!boss.isPresent || boss.fallSeconds !== null || boss.z < SOLDIER_Z - BULLET_RANGE) continue;
+      if (!isBossAlive(boss) || boss.z < SOLDIER_Z - BULLET_RANGE) continue;
       if (nearest === undefined || boss.z > nearest.z) nearest = boss;
     }
     return nearest;
@@ -690,14 +684,25 @@ export class BridgeSimulation {
   }
 
   private blastZombies(x: number, z: number): void {
-    const isInBlast = (zombie: number): boolean =>
-      Math.hypot(this.zombieX[zombie]! - x, this.zombieZ[zombie]! - z) < HELICOPTER_BLAST_RADIUS;
+    this.dropZombiesThat(
+      (zombie) => Math.hypot(this.zombieX[zombie]! - x, this.zombieZ[zombie]! - z) < HELICOPTER_BLAST_RADIUS,
+    );
+  }
+
+  private knockDownZombies(x: number, halfWidth: number, farZ: number, nearZ: number): void {
+    this.dropZombiesThat((zombie) => {
+      const z = this.zombieZ[zombie]!;
+      return z >= farZ && z <= nearZ && Math.abs(this.zombieX[zombie]! - x) < halfWidth + ZOMBIE_HALF_WIDTH;
+    });
+  }
+
+  private dropZombiesThat(isHit: (zombie: number) => boolean): void {
     for (const zombies of [this.runningZombies, ...this.zombieColumns]) {
-      for (const zombie of zombies.filter(isInBlast)) this.dropZombie(zombie);
+      for (const zombie of zombies.filter(isHit)) this.dropZombie(zombie);
     }
   }
 
-  /** Once the last brute is dead the horde falls one by one, so that the ring of fallen zombies can show each of them. */
+  /** Once the last boss is dead the horde falls one by one, so that the ring of fallen zombies can show each of them. */
   private dropZombiesAfterVictory(): void {
     const zombie = this.nearestZombieInRange();
     if (zombie !== undefined) this.dropZombie(zombie);

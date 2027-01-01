@@ -10,6 +10,7 @@ export type BridgeWorldView = {
   fallenZombies: FallenZombiesView;
   /** Always BOSS_CAPACITY long. */
   bosses: BossView[];
+  attackMarks: AttackMarksView;
   /** Always CONTAINER_CAPACITY long. */
   containers: ContainerView[];
   panels: PanelQueueView;
@@ -23,6 +24,8 @@ export const HIGHEST_SOLDIER_POWER = 10;
 export const ZOMBIE_CAPACITY = 600;
 export const FALLEN_ZOMBIE_CAPACITY = 96;
 export const BOSS_CAPACITY = 3;
+/** Only one boss has marks on the road at a time, so this is the most that one attack can have. */
+export const ATTACK_MARK_CAPACITY = 4;
 export const CONTAINER_CAPACITY = 2;
 export const PANEL_CAPACITY = 32;
 export const TRACER_CAPACITY = 64;
@@ -63,17 +66,71 @@ export type FallenZombiesView = {
 };
 export const FALLEN_ZOMBIE_SECONDS = 0.9;
 
+/** The brute only walks; the charger runs down the road along a marked stripe; the thrower throws rocks at marked circles. */
+export type BossKind = 'brute' | 'charger' | 'thrower';
+/**
+ * What a boss does now. A brute only ever walks. A charger stands (until another boss has finished its attack), goes
+ * aside, aims along its stripe, charges, is stunned and backs off. A thrower stands and throws; `throwing` lasts as long
+ * as its rocks are in the air, also when it walks meanwhile.
+ */
+export type BossAct =
+  | 'walking'
+  | 'standing'
+  | 'sidestepping'
+  | 'aiming'
+  | 'charging'
+  | 'stunned'
+  | 'backingOff'
+  | 'throwing';
+
+/** Flat on purpose: drawn-world-view.ts copies it shallowly, and would write into an object that is nested here. */
 export type BossView = {
   isPresent: boolean;
+  kind: BossKind;
+  act: BossAct;
+  /** Since `act` began. */
+  actSeconds: number;
   x: number;
   z: number;
   health: number;
   maxHealth: number;
+  /** How long it has walked, for the cycle of its steps: in a charger and a thrower it stops while they stand. */
   walkSeconds: number;
   secondsSinceHit: number;
   /** Null while it lives; the seconds since it began to fall once its health is gone. */
   fallSeconds: number | null;
 };
+
+/** What `shape` holds in a slot of the attack marks. */
+export const NO_MARK = 0;
+export const STRIPE_MARK = 1;
+export const CIRCLE_MARK = 2;
+
+/**
+ * The places on the road where an attack of a boss is going to hit. A mark never moves or grows from the moment it is
+ * shown. A stripe is hit by the charger that runs along it, which starts STRIPE_MARK_SECONDS after the mark; a circle by
+ * a rock that lands CIRCLE_MARK_SECONDS after the mark and is in the air all that time, so where the rock is now follows
+ * from the mark alone.
+ */
+export type AttackMarksView = {
+  capacity: number;
+  /** NO_MARK in an empty slot. */
+  shape: Uint8Array;
+  /** The slot in `bosses` of the boss that attacks. */
+  bossIndex: Uint8Array;
+  /** The middle of the mark. */
+  x: Float64Array;
+  z: Float64Array;
+  /** Half the size of the mark across the bridge and along it; in a circle both are its radius. */
+  halfWidth: Float64Array;
+  halfLength: Float64Array;
+  secondsSinceMarked: Float64Array;
+  /** Where on the road the thrower stood when the rock left it. Of no meaning in a stripe. */
+  rockFromX: Float64Array;
+  rockFromZ: Float64Array;
+};
+export const STRIPE_MARK_SECONDS = 1.4;
+export const CIRCLE_MARK_SECONDS = 1.5;
 
 export type ContainerCargo = 'minigun' | 'helicopter';
 export type ContainerView = {

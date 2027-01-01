@@ -1,4 +1,5 @@
 import {
+  ATTACK_MARK_CAPACITY,
   BOSS_CAPACITY,
   CONTAINER_CAPACITY,
   EXPLOSION_CAPACITY,
@@ -70,6 +71,8 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
     zombies: { ...view.zombies, x: new Float32Array(ZOMBIE_CAPACITY), z: new Float32Array(ZOMBIE_CAPACITY) },
     fallenZombies: { ...view.fallenZombies, ageSeconds: new Float32Array(FALLEN_ZOMBIE_CAPACITY) },
     bosses: view.bosses.map((boss) => ({ ...boss })),
+    // A mark never moves, so only its age is its own here.
+    attackMarks: { ...view.attackMarks, secondsSinceMarked: new Float64Array(ATTACK_MARK_CAPACITY) },
     containers: view.containers.map((container) => ({ ...container })),
     panels: { ...view.panels, z: new Float32Array(PANEL_CAPACITY) },
     tracers: { ...view.tracers, z: new Float32Array(TRACER_CAPACITY) },
@@ -116,9 +119,13 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
         const boss = Object.assign(drawn.bosses[index]!, view.bosses[index]!);
         boss.x = between(previous.bossX[index]!, boss.x);
         boss.z = between(previous.bossZ[index]!, boss.z);
+        boss.actSeconds = ageThen(boss.actSeconds);
         boss.walkSeconds = ageThen(boss.walkSeconds);
         boss.secondsSinceHit = ageThen(boss.secondsSinceHit);
         boss.fallSeconds = ageThenOrNull(boss.fallSeconds);
+      }
+      for (let slot = 0; slot < ATTACK_MARK_CAPACITY; slot++) {
+        drawn.attackMarks.secondsSinceMarked[slot] = ageThen(view.attackMarks.secondsSinceMarked[slot]!);
       }
       for (let index = 0; index < CONTAINER_CAPACITY; index++) {
         const container = Object.assign(drawn.containers[index]!, view.containers[index]!);

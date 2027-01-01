@@ -3,7 +3,7 @@ import {
   DIVIDER_NEAR_Z,
   LEFT_LANE,
 } from '../bridge-scene/bridge-layout';
-import type { ContainerCargo } from '../bridge-scene/bridge-world-view';
+import type { BossKind, ContainerCargo } from '../bridge-scene/bridge-world-view';
 import { createSeededRandom } from '../seeded-random';
 
 /**
@@ -18,11 +18,11 @@ export type BridgeStagePlan = {
   panelStartZs: number[];
   containers: PlannedContainer[];
   /** From the nearest to the farthest. */
-  brutes: PlannedBrute[];
+  bosses: PlannedBoss[];
 };
 export type PlannedZombie = { column: number; startZ: number };
 export type PlannedContainer = { cargo: ContainerCargo; hits: number; startFrontZ: number };
-export type PlannedBrute = { x: number; startZ: number; health: number };
+export type PlannedBoss = { kind: BossKind; x: number; startZ: number; health: number };
 
 const ZOMBIE_COLUMN_SPACING = 0.68;
 const FIRST_ZOMBIE_COLUMN_X = LEFT_LANE.minX + 0.55;
@@ -30,7 +30,8 @@ export const ZOMBIE_COLUMN_COUNT = 17;
 
 export const PANEL_SPEED = 3.2;
 export const CONTAINER_SPEED = 1.3;
-export const BRUTE_SPEED = 1.5;
+/** Of a boss of every kind, whenever it walks. */
+export const BOSS_WALK_SPEED = 1.5;
 export const CONTAINER_X = LEFT_LANE.minX + 0.2 + CONTAINER_SIZE.width / 2;
 /** Where an unbroken container goes under: just before the end of the divider, so it never reaches the open road. */
 export const CONTAINER_SINK_FRONT_Z = DIVIDER_NEAR_Z - 1.5;
@@ -40,29 +41,29 @@ type StageStrength = {
   /** Zombies in a typical wave that arrives after 10 s and in one that arrives after 55 s or later. */
   firstWave: number;
   lastWave: number;
-  /** When the last brute reaches the soldier, give or take a few seconds. */
-  lastBruteSeconds: number;
+  /** When the last boss reaches the soldier, give or take a few seconds. */
+  lastBossSeconds: number;
   /**
    * In the order of their arrival. The health of the last one is what beats a player who sweeps the bridge without
-   * looking: his bullets meet the horde well enough, but only a sustained aim brings down a brute in time.
+   * looking: his bullets meet the horde well enough, but only a sustained aim brings down a boss in time.
    */
-  bruteHealths: readonly number[];
+  bossHealths: readonly number[];
   /** Zero when the stage has no such container. */
   minigunHits: number;
   helicopterHits: number;
 };
 /** Stage 1 first. Every stage after the last one here is as hard as the last one. */
 const STAGE_STRENGTHS: readonly StageStrength[] = [
-  { walkSpeed: 2.4, firstWave: 6, lastWave: 16, lastBruteSeconds: 62, bruteHealths: [480], minigunHits: 0, helicopterHits: 0 },
-  { walkSpeed: 2.6, firstWave: 8, lastWave: 22, lastBruteSeconds: 63, bruteHealths: [1200], minigunHits: 140, helicopterHits: 0 },
-  { walkSpeed: 2.7, firstWave: 9, lastWave: 38, lastBruteSeconds: 66, bruteHealths: [3250], minigunHits: 180, helicopterHits: 360 },
-  { walkSpeed: 2.75, firstWave: 9, lastWave: 39, lastBruteSeconds: 69, bruteHealths: [950, 3150], minigunHits: 185, helicopterHits: 370 },
-  { walkSpeed: 2.8, firstWave: 10, lastWave: 41, lastBruteSeconds: 72, bruteHealths: [950, 3050], minigunHits: 190, helicopterHits: 380 },
-  { walkSpeed: 2.88, firstWave: 10, lastWave: 42, lastBruteSeconds: 74, bruteHealths: [950, 3000], minigunHits: 195, helicopterHits: 390 },
-  { walkSpeed: 2.95, firstWave: 10, lastWave: 43, lastBruteSeconds: 75, bruteHealths: [950, 3000], minigunHits: 200, helicopterHits: 400 },
-  { walkSpeed: 3, firstWave: 11, lastWave: 44, lastBruteSeconds: 76, bruteHealths: [950, 3000], minigunHits: 205, helicopterHits: 410 },
-  { walkSpeed: 3.05, firstWave: 11, lastWave: 45, lastBruteSeconds: 77, bruteHealths: [1000, 3000], minigunHits: 210, helicopterHits: 420 },
-  { walkSpeed: 3.06, firstWave: 11, lastWave: 46, lastBruteSeconds: 78, bruteHealths: [1000, 3000], minigunHits: 215, helicopterHits: 430 },
+  { walkSpeed: 2.4, firstWave: 6, lastWave: 16, lastBossSeconds:62, bossHealths: [480], minigunHits: 0, helicopterHits: 0 },
+  { walkSpeed: 2.6, firstWave: 8, lastWave: 22, lastBossSeconds:63, bossHealths: [1200], minigunHits: 140, helicopterHits: 0 },
+  { walkSpeed: 2.7, firstWave: 9, lastWave: 38, lastBossSeconds:66, bossHealths: [3250], minigunHits: 180, helicopterHits: 360 },
+  { walkSpeed: 2.75, firstWave: 9, lastWave: 39, lastBossSeconds:69, bossHealths: [950, 3150], minigunHits: 185, helicopterHits: 370 },
+  { walkSpeed: 2.8, firstWave: 10, lastWave: 41, lastBossSeconds:72, bossHealths: [950, 3050], minigunHits: 190, helicopterHits: 380 },
+  { walkSpeed: 2.88, firstWave: 10, lastWave: 42, lastBossSeconds:74, bossHealths: [950, 3000], minigunHits: 195, helicopterHits: 390 },
+  { walkSpeed: 2.95, firstWave: 10, lastWave: 43, lastBossSeconds:75, bossHealths: [950, 3000], minigunHits: 200, helicopterHits: 400 },
+  { walkSpeed: 3, firstWave: 11, lastWave: 44, lastBossSeconds:76, bossHealths: [950, 3000], minigunHits: 205, helicopterHits: 410 },
+  { walkSpeed: 3.05, firstWave: 11, lastWave: 45, lastBossSeconds:77, bossHealths: [1000, 3000], minigunHits: 210, helicopterHits: 420 },
+  { walkSpeed: 3.06, firstWave: 11, lastWave: 46, lastBossSeconds:78, bossHealths: [1000, 3000], minigunHits: 215, helicopterHits: 430 },
 ];
 
 const FIRST_WAVE_START_Z = -29;
@@ -85,8 +86,8 @@ const CLUMP_REACH = { columns: 2, depth: 1.8 };
 const PANEL_SPACING = 4.2;
 /** Long enough that the soldier still grows in the last third of the stage: at the highest power a gate means nothing. */
 const PANEL_PAUSE_SECONDS = { low: 12, high: 16 };
-/** So that the last brute is fought in the middle of the horde, and neither lane is ever empty behind it. */
-const SECONDS_OF_ROAD_BEHIND_LAST_BRUTE = 12;
+/** So that the last boss is fought in the middle of the horde, and neither lane is ever empty behind it. */
+const SECONDS_OF_ROAD_BEHIND_LAST_BOSS = 12;
 
 export function zombieColumnX(column: number): number {
   return FIRST_ZOMBIE_COLUMN_X + column * ZOMBIE_COLUMN_SPACING;
@@ -105,29 +106,30 @@ export function createBridgeStagePlan(stageNumber: number, seed: number): Bridge
   const random = createSeededRandom(layoutNumber * 7919 + seed * 104729);
   const between: RandomBetween = (low, high) => low + random() * (high - low);
   const strength = STAGE_STRENGTHS[layoutNumber - 1]!;
-  const brutes = planBrutes(strength, between);
-  const untilSeconds = -brutes[brutes.length - 1]!.startZ / BRUTE_SPEED + SECONDS_OF_ROAD_BEHIND_LAST_BRUTE;
+  const bosses = planBosses(strength, between);
+  const untilSeconds = -bosses[bosses.length - 1]!.startZ / BOSS_WALK_SPEED + SECONDS_OF_ROAD_BEHIND_LAST_BOSS;
   return {
     zombieWalkSpeed: strength.walkSpeed,
     zombies: planZombies(strength, untilSeconds, between),
     panelStartZs: planPanels(untilSeconds, between),
     containers: planContainers(strength, between),
-    brutes,
+    bosses,
   };
 }
 
 type RandomBetween = (low: number, high: number) => number;
 
-function planBrutes({ lastBruteSeconds, bruteHealths }: StageStrength, between: RandomBetween): PlannedBrute[] {
-  const lastArrivalSeconds = lastBruteSeconds + between(-4, 4);
-  const planBrute = (arrivalSeconds: number, health: number): PlannedBrute => ({
+function planBosses({ lastBossSeconds, bossHealths }: StageStrength, between: RandomBetween): PlannedBoss[] {
+  const lastArrivalSeconds = lastBossSeconds + between(-4, 4);
+  const planBoss = (arrivalSeconds: number, health: number): PlannedBoss => ({
+    kind: 'brute',
     x: between(LEFT_LANE.minX + 1.6, LEFT_LANE.maxX - 1.6),
-    startZ: -arrivalSeconds * BRUTE_SPEED,
+    startZ: -arrivalSeconds * BOSS_WALK_SPEED,
     health: Math.round(health * between(0.92, 1.08)),
   });
-  const lastBrute = planBrute(lastArrivalSeconds, bruteHealths[bruteHealths.length - 1]!);
-  if (bruteHealths.length === 1) return [lastBrute];
-  return [planBrute(lastArrivalSeconds - between(18, 24), bruteHealths[0]!), lastBrute];
+  const lastBoss = planBoss(lastArrivalSeconds, bossHealths[bossHealths.length - 1]!);
+  if (bossHealths.length === 1) return [lastBoss];
+  return [planBoss(lastArrivalSeconds - between(18, 24), bossHealths[0]!), lastBoss];
 }
 
 /** Waves of irregular size at irregular distances, each over the whole width of the lane and thicker at some places. */

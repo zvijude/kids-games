@@ -1,7 +1,7 @@
 import type { LossCause } from './bridge-game/bridge-simulation';
 import type { ShooterSavedProgress } from './shooter-saved-progress';
 
-/** Counted from the win: the end of the brute is seen first, and the card comes over it. */
+/** Counted from the win: the end of the last boss is seen first, and the card comes over it. */
 export const WIN_CARD_DELAY_SECONDS = 0.7;
 
 const NEXT_STAGE_AFTER_WIN_SECONDS = 3;
@@ -12,7 +12,9 @@ const PROVEN_LAYOUT_SEEDS = 20;
 
 const LOSS_LINE_BY_CAUSE: Record<LossCause, string> = {
   horde: 'הזומבים הפילו את החייל',
-  boss: 'הענק הגיע אליכם',
+  boss: 'הבוס הגיע אל החייל',
+  rock: 'סלע פגע בחייל',
+  charge: 'הבוס השועט פגע בחייל',
 };
 
 export type StageResult = 'won' | 'lost';
