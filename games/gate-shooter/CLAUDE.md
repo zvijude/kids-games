@@ -19,6 +19,8 @@ Never write another measuring script in a scratch folder: each of these was rewr
 - `find-picture-moments.mjs`: the second at which each thing is best seen, as the picture tool plays. Moments move with every balance change, so it runs after the last one.
 - `take-scene-screenshots.mjs`: headless pictures; `--shots` takes a list in one run and can set a state by hand that the good player never reaches, and a contact sheet shows them in one look.
 
+The real page can be played on the server by a scripted player through real touch events, when only one frame in 25 is really drawn: then it runs close to real time. This is the way to see the loss lines, the win card, the saved progress and the move to the next stage. A layout is fixed by the seed given to `StageSession` and never by a constant `Math.random` in the page: three.js makes its ids from it, and the soldier comes out black.
+
 Balance with these and run `pnpm exec vitest run` on the changed stage's `bridge-acceptance-stage-N.test.ts` and on `bridge-stage-plan.test.ts` when a candidate is chosen, before the whole suite: a search does not run the tests of the plan. The suite takes minutes, several times longer on a busy machine, so it runs once at the end, in the background. A test that failed on its time limit under load says nothing about the rules. Always `pnpm exec`, since `npx` fails here.
 
 ## Where a new thing goes
@@ -30,7 +32,7 @@ Type errors lead to most places. These give no error when forgotten:
 - **Zombie kind**: its share in `StageStrength` and `giveKindsToZombies`; its health and armour in `zombie-rules.ts`; it stands in a freeze and falls to the bomb; its arrival in `secondsToArrival`; the warm-up world; `zombie-horde.ts` draws every zombie as a knot of four, so one that must read as a single figure is skipped there and drawn by its own file.
 - **Panel kind**: `PANELS` in the warm-up world; a row of two halves takes two of `PANEL_CAPACITY`; what it does to the power does not go through `losePower`, which the barrier stops.
 - **Anything that moves**: its previous place in `PreviousPlaces`, written also at birth, and a line in `readAt` (`drawn-world-view.ts`). An age that can stand still (freeze, a standing boss) is blended as a place, or it trembles at 90 and 120 Hz.
-- **Anything that can appear**: `createWarmUpWorldView`, and the list in its test.
+- **Anything that can appear**: `createWarmUpWorldView`, and the list in its test. The list does not prove that nothing is built in the middle of a stage: three.js shares one shadow material between the things of the scene, so their order decides which shadow programs are built, and a new thing can bring a freeze back with the list complete. After every new look, count the calls of `linkProgram`, `texImage2D` and `texStorage2D` after the first frame, over whole stages: none is allowed. With the draw calls emptied after the warm-up, 240 stages take under 10 minutes on the server. No tool in `tools/` counts yet; the first one who needs it adds it there.
 - **The scripted good player** learns it with what a person would see and guess, never from the plan. He is the measure, so a thing he does not understand makes the stage look unfair.
 - **A lazy player** for each new way to win without reading the road goes into `LAZY_PLAYERS`.
 
