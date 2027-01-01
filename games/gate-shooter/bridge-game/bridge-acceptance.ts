@@ -1,12 +1,17 @@
-import { LEFT_LANE, RIGHT_LANE, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
+import { LEFT_LANE, PANEL_X, RIGHT_LANE, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
 import { BridgeSimulation } from './bridge-simulation';
 import {
+  createBossOnlyPlayer,
   createFixedPlacePlayer,
   createGoodPlayer,
   createGrowThenFightPlayer,
   createIdlePlayer,
   createLaneAlternatingPlayer,
+  createMarkDodgingSweeper,
+  createSlowChildPlayer,
+  createStunnedChargerPlayer,
   createSweepingPlayer,
+  LEFT_LANE_MIDDLE_X,
   type ScriptedPlayer,
 } from './scripted-players';
 
@@ -33,6 +38,13 @@ export const LAZY_PLAYERS: readonly NamedPlayer[] = [
     create: () => createSweepingPlayer(seconds, RIGHTMOST_SOLDIER_X),
   })),
   { name: 'sweeps the fight lane in 3 s', create: () => createSweepingPlayer(3, LEFT_LANE.maxX) },
+  { name: 'sweeps the fight lane in 3 s, out of the marks', create: () => createMarkDodgingSweeper(3) },
+  ...[LEFT_LANE_MIDDLE_X, PANEL_X].map((x) => ({
+    name: `stays at ${x.toFixed(1)}, out of the marks`,
+    create: () => createSlowChildPlayer(x),
+  })),
+  { name: 'comes out of the gate lane only to a stunned charger', create: createStunnedChargerPlayer },
+  { name: 'comes out of the gate lane only to a boss', create: createBossOnlyPlayer },
 ];
 
 export type StagePlaythrough = {

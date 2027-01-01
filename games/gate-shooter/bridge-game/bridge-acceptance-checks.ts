@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { LAZY_PLAYERS, playAllSeeds, playGoodPlayer, winRate, type StagePlaythrough } from './bridge-acceptance';
+import { createMarkIgnoringPlayer } from './scripted-players';
 
 /** Up to this stage the game still teaches, and a player who does not read the road may win too. */
 const LAST_TEACHING_STAGE = 2;
@@ -15,6 +16,9 @@ export function checkBridgeStage(stageNumber: number): void {
       const playthroughs = playGoodPlayer(stageNumber);
       const wins = playthroughs.filter(({ phase }) => phase === 'won');
       console.log(describeGoodPlaythroughs(stageNumber, playthroughs));
+      // Only reported: how far it is below the good player says how much the attacks of the bosses matter.
+      const ignoringRate = winRate(playAllSeeds(stageNumber, createMarkIgnoringPlayer));
+      console.log(`stage ${stageNumber} good player who ignores the marks: ${ignoringRate.toFixed(2)}`);
       expect(winRate(playthroughs)).toBeGreaterThanOrEqual(LOWEST_GOOD_WIN_RATE);
       for (const { seconds } of wins) {
         expect(seconds).toBeGreaterThanOrEqual(30);

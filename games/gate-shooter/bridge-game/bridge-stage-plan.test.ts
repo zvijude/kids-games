@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { DIVIDER_NEAR_Z, LEFT_LANE } from '../bridge-scene/bridge-layout';
-import { createBridgeStagePlan, ZOMBIE_COLUMN_COUNT, zombieColumnX } from './bridge-stage-plan';
+import type { BossKind } from '../bridge-scene/bridge-world-view';
+import { PLAYED_SEEDS } from './bridge-acceptance';
+import { BOSS_APPROACHES, BOSS_WALK_SPEED, createBridgeStagePlan, PANEL_SPEED, ZOMBIE_COLUMN_COUNT, zombieColumnX } from './bridge-stage-plan';
 
 /** Long enough for the pause between two small waves. */
 const STRETCH_SECONDS = 8;
@@ -53,5 +55,46 @@ describe('the zombies of a stage', () => {
     }
     // Forty zombies that are scattered evenly give 1.6 here.
     expect(thickness.reduce((sum, value) => sum + value, 0) / thickness.length).toBeGreaterThan(2);
+  });
+});
+
+describe('the bosses of a stage', () => {
+  /** In the order in which they come, stage 1 first. */
+  const KINDS_BY_STAGE: readonly (readonly BossKind[])[] = [
+    ['brute'],
+    ['charger'],
+    ['thrower'],
+    ['brute', 'charger'],
+    ['brute', 'thrower'],
+    ['charger', 'thrower'],
+    ['thrower', 'charger'],
+    ['charger', 'brute'],
+    ['thrower', 'brute'],
+    ['charger', 'thrower'],
+  ];
+
+  test.each(STAGES)('of stage %i are of the kinds planned for it, in this order', (stageNumber) => {
+    for (const seed of PLAYED_SEEDS) {
+      const { bosses } = createBridgeStagePlan(stageNumber, seed);
+      expect(bosses.map(({ kind }) => kind), `seed ${seed}`).toEqual(KINDS_BY_STAGE[stageNumber - 1]);
+      const startZs = bosses.map(({ startZ }) => startZ);
+      expect(startZs, `seed ${seed}`).toEqual([...startZs].sort((first, second) => second - first));
+    }
+  });
+
+  test('are of two different kinds from stage 4 on, and of all three kinds in the whole game', () => {
+    const kindsOf = (stageNumber: number): Set<BossKind> =>
+      new Set(createBridgeStagePlan(stageNumber, 1).bosses.map(({ kind }) => kind));
+    for (const stageNumber of STAGES.slice(3)) expect(kindsOf(stageNumber).size, `stage ${stageNumber}`).toBe(2);
+    expect(new Set(STAGES.flatMap((stageNumber) => [...kindsOf(stageNumber)])).size).toBe(3);
+  });
+
+  test('of stage 2 charge only after gates came: one charge takes all the power he starts with', () => {
+    for (const seed of PLAYED_SEEDS) {
+      const { bosses, panelStartZs } = createBridgeStagePlan(2, seed);
+      const firstChargeSeconds = (BOSS_APPROACHES.charger.firstAttackZ - bosses[0]!.startZ) / BOSS_WALK_SPEED;
+      const gatesBefore = panelStartZs.filter((startZ) => -startZ / PANEL_SPEED < firstChargeSeconds);
+      expect(gatesBefore.length, `seed ${seed}`).toBeGreaterThanOrEqual(2);
+    }
   });
 });

@@ -17,7 +17,7 @@ export type BridgeStagePlan = {
   /** From the nearest to the farthest. */
   panelStartZs: number[];
   containers: PlannedContainer[];
-  /** From the nearest to the farthest. */
+  /** From the nearest to the farthest: the simulation lets them in by this order. */
   bosses: PlannedBoss[];
 };
 export type PlannedZombie = { column: number; startZ: number };
@@ -41,30 +41,43 @@ type StageStrength = {
   /** Zombies in a typical wave that arrives after 10 s and in one that arrives after 55 s or later. */
   firstWave: number;
   lastWave: number;
-  /** When the last boss reaches the soldier, give or take a few seconds. */
+  /** When the last boss reaches the soldier if nobody hurts it, give or take a few seconds. */
   lastBossSeconds: number;
   /**
-   * In the order of their arrival. The health of the last one is what beats a player who sweeps the bridge without
+   * In the order in which they come. The health of the last one is what beats a player who sweeps the bridge without
    * looking: his bullets meet the horde well enough, but only a sustained aim brings down a boss in time.
    */
-  bossHealths: readonly number[];
+  bosses: readonly { kind: BossKind; health: number }[];
+  /** From the first attack of the first boss to that of the second, give or take a few seconds. */
+  secondsBetweenBosses: number;
   /** Zero when the stage has no such container. */
   minigunHits: number;
   helicopterHits: number;
 };
 /** Stage 1 first. Every stage after the last one here is as hard as the last one. */
 const STAGE_STRENGTHS: readonly StageStrength[] = [
-  { walkSpeed: 2.4, firstWave: 6, lastWave: 16, lastBossSeconds:62, bossHealths: [480], minigunHits: 0, helicopterHits: 0 },
-  { walkSpeed: 2.6, firstWave: 8, lastWave: 22, lastBossSeconds:63, bossHealths: [1200], minigunHits: 140, helicopterHits: 0 },
-  { walkSpeed: 2.7, firstWave: 9, lastWave: 38, lastBossSeconds:66, bossHealths: [3250], minigunHits: 180, helicopterHits: 360 },
-  { walkSpeed: 2.75, firstWave: 9, lastWave: 39, lastBossSeconds:69, bossHealths: [950, 3150], minigunHits: 185, helicopterHits: 370 },
-  { walkSpeed: 2.8, firstWave: 10, lastWave: 41, lastBossSeconds:72, bossHealths: [950, 3050], minigunHits: 190, helicopterHits: 380 },
-  { walkSpeed: 2.88, firstWave: 10, lastWave: 42, lastBossSeconds:74, bossHealths: [950, 3000], minigunHits: 195, helicopterHits: 390 },
-  { walkSpeed: 2.95, firstWave: 10, lastWave: 43, lastBossSeconds:75, bossHealths: [950, 3000], minigunHits: 200, helicopterHits: 400 },
-  { walkSpeed: 3, firstWave: 11, lastWave: 44, lastBossSeconds:76, bossHealths: [950, 3000], minigunHits: 205, helicopterHits: 410 },
-  { walkSpeed: 3.05, firstWave: 11, lastWave: 45, lastBossSeconds:77, bossHealths: [1000, 3000], minigunHits: 210, helicopterHits: 420 },
-  { walkSpeed: 3.06, firstWave: 11, lastWave: 46, lastBossSeconds:78, bossHealths: [1000, 3000], minigunHits: 215, helicopterHits: 430 },
+  { walkSpeed: 2.4, firstWave: 6, lastWave: 16, lastBossSeconds: 62, bosses: [{ kind: 'brute', health: 480 }], secondsBetweenBosses: 0, minigunHits: 0, helicopterHits: 0 },
+  { walkSpeed: 2.6, firstWave: 8, lastWave: 22, lastBossSeconds: 60, bosses: [{ kind: 'charger', health: 1200 }], secondsBetweenBosses: 0, minigunHits: 140, helicopterHits: 0 },
+  { walkSpeed: 2.7, firstWave: 9, lastWave: 37, lastBossSeconds: 66, bosses: [{ kind: 'thrower', health: 3000 }], secondsBetweenBosses: 0, minigunHits: 180, helicopterHits: 360 },
+  { walkSpeed: 2.75, firstWave: 9, lastWave: 39, lastBossSeconds: 70, bosses: [{ kind: 'brute', health: 900 }, { kind: 'charger', health: 2800 }], secondsBetweenBosses: 21, minigunHits: 185, helicopterHits: 370 },
+  { walkSpeed: 2.8, firstWave: 10, lastWave: 41, lastBossSeconds: 78, bosses: [{ kind: 'brute', health: 900 }, { kind: 'thrower', health: 3100 }], secondsBetweenBosses: 21, minigunHits: 190, helicopterHits: 380 },
+  { walkSpeed: 2.88, firstWave: 10, lastWave: 42, lastBossSeconds: 74, bosses: [{ kind: 'charger', health: 500 }, { kind: 'thrower', health: 2600 }], secondsBetweenBosses: 21, minigunHits: 195, helicopterHits: 390 },
+  { walkSpeed: 2.95, firstWave: 10, lastWave: 43, lastBossSeconds: 75, bosses: [{ kind: 'thrower', health: 900 }, { kind: 'charger', health: 2400 }], secondsBetweenBosses: 21, minigunHits: 200, helicopterHits: 400 },
+  { walkSpeed: 3, firstWave: 11, lastWave: 44, lastBossSeconds: 78, bosses: [{ kind: 'charger', health: 2000 }, { kind: 'brute', health: 1600 }], secondsBetweenBosses: 14, minigunHits: 205, helicopterHits: 410 },
+  { walkSpeed: 3.05, firstWave: 11, lastWave: 45, lastBossSeconds: 80, bosses: [{ kind: 'thrower', health: 2100 }, { kind: 'brute', health: 1600 }], secondsBetweenBosses: 15, minigunHits: 210, helicopterHits: 420 },
+  { walkSpeed: 3.06, firstWave: 11, lastWave: 46, lastBossSeconds: 83, bosses: [{ kind: 'charger', health: 700 }, { kind: 'thrower', health: 2300 }], secondsBetweenBosses: 21, minigunHits: 215, helicopterHits: 430 },
 ];
+
+/**
+ * Where a boss of each kind attacks for the first time, and how long it takes from there to the soldier if nobody hurts
+ * it. A brute has no attack but its arrival, so it counts from where the bullets begin to reach it. The times follow
+ * from the numbers in charger-rules.ts and thrower-rules.ts, and a test holds them to those.
+ */
+export const BOSS_APPROACHES: Readonly<Record<BossKind, { firstAttackZ: number; secondsToSoldier: number }>> = {
+  brute: { firstAttackZ: -35, secondsToSoldier: 35 / BOSS_WALK_SPEED },
+  charger: { firstAttackZ: -32, secondsToSoldier: 24.2 },
+  thrower: { firstAttackZ: -35, secondsToSoldier: 37.7 },
+};
 
 const FIRST_WAVE_START_Z = -29;
 /** A wave is this much deeper for each zombie in it. */
@@ -106,8 +119,9 @@ export function createBridgeStagePlan(stageNumber: number, seed: number): Bridge
   const random = createSeededRandom(layoutNumber * 7919 + seed * 104729);
   const between: RandomBetween = (low, high) => low + random() * (high - low);
   const strength = STAGE_STRENGTHS[layoutNumber - 1]!;
-  const bosses = planBosses(strength, between);
-  const untilSeconds = -bosses[bosses.length - 1]!.startZ / BOSS_WALK_SPEED + SECONDS_OF_ROAD_BEHIND_LAST_BOSS;
+  const lastBossSeconds = strength.lastBossSeconds + between(-4, 4);
+  const bosses = planBosses(strength, lastBossSeconds, between);
+  const untilSeconds = lastBossSeconds + SECONDS_OF_ROAD_BEHIND_LAST_BOSS;
   return {
     zombieWalkSpeed: strength.walkSpeed,
     zombies: planZombies(strength, untilSeconds, between),
@@ -119,17 +133,24 @@ export function createBridgeStagePlan(stageNumber: number, seed: number): Bridge
 
 type RandomBetween = (low: number, high: number) => number;
 
-function planBosses({ lastBossSeconds, bossHealths }: StageStrength, between: RandomBetween): PlannedBoss[] {
-  const lastArrivalSeconds = lastBossSeconds + between(-4, 4);
-  const planBoss = (arrivalSeconds: number, health: number): PlannedBoss => ({
-    kind: 'brute',
-    x: between(LEFT_LANE.minX + 1.6, LEFT_LANE.maxX - 1.6),
-    startZ: -arrivalSeconds * BOSS_WALK_SPEED,
-    health: Math.round(health * between(0.92, 1.08)),
-  });
-  const lastBoss = planBoss(lastArrivalSeconds, bossHealths[bossHealths.length - 1]!);
-  if (bossHealths.length === 1) return [lastBoss];
-  return [planBoss(lastArrivalSeconds - between(18, 24), bossHealths[0]!), lastBoss];
+function planBosses(strength: StageStrength, lastBossSeconds: number, between: RandomBetween): PlannedBoss[] {
+  const bosses: PlannedBoss[] = [];
+  let firstAttackSeconds = Infinity;
+  // From the last one back: its arrival is what the stage is built around.
+  for (const { kind, health } of [...strength.bosses].reverse()) {
+    const { firstAttackZ, secondsToSoldier } = BOSS_APPROACHES[kind];
+    firstAttackSeconds =
+      bosses.length === 0
+        ? lastBossSeconds - secondsToSoldier
+        : firstAttackSeconds - strength.secondsBetweenBosses - between(-3, 3);
+    bosses.push({
+      kind,
+      x: between(LEFT_LANE.minX + 1.6, LEFT_LANE.maxX - 1.6),
+      startZ: firstAttackZ - firstAttackSeconds * BOSS_WALK_SPEED,
+      health: Math.round(health * between(0.92, 1.08)),
+    });
+  }
+  return bosses.sort((first, second) => second.startZ - first.startZ);
 }
 
 /** Waves of irregular size at irregular distances, each over the whole width of the lane and thicker at some places. */

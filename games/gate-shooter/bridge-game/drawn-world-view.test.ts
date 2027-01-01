@@ -126,6 +126,7 @@ describe('the drawn world of whole stages', () => {
         zombiePlaces.set(zombies.variety[index]!, { x: zombies.x[index]!, z: zombies.z[index]! });
       }
       tracerZ.set(tracers.z);
+      const activeBefore = tracers.active.slice();
       panelZ.set(panels.z);
       const visibleBefore = panels.visible.slice();
       player(simulation);
@@ -145,7 +146,8 @@ describe('the drawn world of whole stages', () => {
       }
       for (let slot = 0; slot < tracers.capacity; slot++) {
         if (tracers.active[slot] === 0) continue;
-        const isNew = tracers.z[slot]! > tracerZ[slot]! || tracerZ[slot] === 0;
+        // A bullet that hit a boss right before the soldier ended where the next one in its slot is after its first step.
+        const isNew = activeBefore[slot] === 0 || tracers.z[slot]! > tracerZ[slot]!;
         if (isNew) bornTracers += 1;
         if (Math.abs(previousPlaces.tracerZ[slot]! - (isNew ? SOLDIER_Z - 1.7 : tracerZ[slot]!)) > 0.0001) {
           throw new Error(`Step ${step}: bullet ${slot} is blended with another one`);

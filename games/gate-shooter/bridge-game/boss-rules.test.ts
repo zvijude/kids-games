@@ -14,7 +14,7 @@ import { createSeededRandom } from '../seeded-random';
 import { doesMarkTouchSoldier, nearestPlaceOutsideMarks } from './attack-mark-rules';
 import { BOSS_HALF_WIDTH, BOSS_SPACING, isBossAlive } from './boss-movement';
 import { BridgeSimulation } from './bridge-simulation';
-import { ZOMBIE_COLUMN_COUNT, type BridgeStagePlan, type PlannedBoss } from './bridge-stage-plan';
+import { BOSS_APPROACHES, BOSS_WALK_SPEED, ZOMBIE_COLUMN_COUNT, type BridgeStagePlan, type PlannedBoss } from './bridge-stage-plan';
 import { isContainerWhole } from './container-obstacles';
 import {
   createFixedPlacePlayer,
@@ -202,6 +202,18 @@ describe.each(BOSS_GROUPS)('%s', (_, bosses) => {
       });
     }
   });
+});
+
+test.each<BossKind>(['brute', 'charger', 'thrower'])('comes to the soldier when the stage plan says so: a %s', (kind) => {
+  const { firstAttackZ, secondsToSoldier } = BOSS_APPROACHES[kind];
+  const secondsBefore = 4;
+  const startZ = firstAttackZ - secondsBefore * BOSS_WALK_SPEED;
+  for (const seed of SEEDS) {
+    const simulation = startedFight([{ kind, x: -1, startZ, health: ENDLESS_HEALTH }], seed);
+    const seconds = playToEnd(simulation, withEndlessPower(createWanderingPlayer(seed)));
+    // The plan counts to the line of the soldier, and a boss reaches him a step before it.
+    expect(Math.abs(seconds - secondsBefore - secondsToSoldier), `seed ${seed}`).toBeLessThan(2);
+  }
 });
 
 describe('who stays where he is', () => {

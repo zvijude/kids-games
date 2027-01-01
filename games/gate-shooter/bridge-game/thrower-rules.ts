@@ -9,9 +9,9 @@ import { STEP_SECONDS } from './game-step';
 const THROW_STAND_Z = SOLDIER_Z - 35;
 /** It throws no more once it is nearer than this. */
 const LAST_THROW_Z = SOLDIER_Z - 12;
-const SECONDS_BETWEEN_VOLLEYS = 3.2;
+const SECONDS_BETWEEN_VOLLEYS = 2.4;
 /** After these it walks to the soldier, and goes on throwing on its way. */
-const VOLLEYS_BEFORE_WALKING_IN = 6;
+const VOLLEYS_BEFORE_WALKING_IN = 7;
 const ROCKS_IN_VOLLEY = { first: 2, later: 3 };
 const VOLLEYS_OF_FIRST_ROCKS = 3;
 const POWER_LOST_TO_ROCK = 1;

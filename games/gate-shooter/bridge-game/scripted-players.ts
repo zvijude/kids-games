@@ -17,7 +17,7 @@ import {
   ZOMBIE_RUN_SPEED,
   type BridgeSimulation,
 } from './bridge-simulation';
-import { BOSS_WALK_SPEED, PANEL_SPEED, ZOMBIE_COLUMN_COUNT, zombieColumnAt, zombieColumnX } from './bridge-stage-plan';
+import { BOSS_APPROACHES, BOSS_WALK_SPEED, PANEL_SPEED, ZOMBIE_COLUMN_COUNT, zombieColumnAt, zombieColumnX } from './bridge-stage-plan';
 
 /** Plays by calling `moveSoldier` only, and looks only at what a person sees. Called once per fixed step. */
 export type ScriptedPlayer = (simulation: BridgeSimulation) => void;
@@ -29,7 +29,7 @@ const HAND_UNITS_PER_SECOND = 25;
 const REACTION_STEPS = 15;
 const AIM_JITTER = 0.5;
 
-const LEFT_LANE_MIDDLE_X = (LEFT_LANE.minX + LEFT_LANE.maxX) / 2;
+export const LEFT_LANE_MIDDLE_X = (LEFT_LANE.minX + LEFT_LANE.maxX) / 2;
 
 /** What a person guesses of the walking speed of the horde: a little too fast, to be on the safe side. */
 const GUESSED_ZOMBIE_WALK_SPEED = 3;
@@ -47,6 +47,14 @@ const PLANNING_SECONDS_FOR_BOSS = 16;
 /** A bullet hits what stands at most this far aside of it. */
 const STREAM_HALF_WIDTH = 0.4;
 const BOSS_HALF_WIDTH_TO_AIM_AT = 1.1;
+/** What a person guesses of the time that the attacks of a boss take, when all of them are still to come. */
+const GUESSED_SECONDS_OF_CHARGES = 3;
+const GUESSED_SECONDS_OF_VOLLEYS = 15;
+/** The same from the middle of its attacks to its arrival. */
+const GUESSED_SECONDS_FROM_CHARGES = 14;
+const GUESSED_SECONDS_FROM_VOLLEYS = 28;
+/** A person who steps out of a mark does not stop right at its edge. */
+const STEP_PAST_MARK = 0.25;
 /** A small child: the time from a mark on the road until he starts to move, and the speed of his hand. */
 const SLOW_CHILD_REACTION_SECONDS = 0.6;
 const SLOW_CHILD_UNITS_PER_SECOND = 8;
@@ -60,12 +68,17 @@ function moveHandToward(simulation: BridgeSimulation, x: number, unitsPerSecond 
 
 /** Reads the road: takes panels while the horde leaves time for it, and otherwise aims at what is urgent. */
 export function createGoodPlayer(seed: number): ScriptedPlayer {
-  return createReadingPlayer(seed, true);
+  return createReadingPlayer(seed, { mayGrow: true, seesMarks: true });
+}
+
+/** The good player, but for the marks of the bosses: how much he loses by it says how much their attacks matter. */
+export function createMarkIgnoringPlayer(seed: number): ScriptedPlayer {
+  return createReadingPlayer(seed, { mayGrow: true, seesMarks: false });
 }
 
 /** Takes every panel for some time, and then never leaves the left lane again but aims there as the good player does. */
 export function createGrowThenFightPlayer(growSeconds: number, seed: number): ScriptedPlayer {
-  const fight = createReadingPlayer(seed, false);
+  const fight = createReadingPlayer(seed, { mayGrow: false, seesMarks: true });
   let steps = 0;
   return (simulation) => {
     steps += 1;
@@ -102,6 +115,38 @@ export function createSweepingPlayer(secondsPerCrossing: number, rightmostX: num
   };
 }
 
+/** Waits at the gates, where no charge comes, and comes out only to shoot a charger that stands stunned before him. */
+export function createStunnedChargerPlayer(): ScriptedPlayer {
+  return (simulation) => {
+    const stunned = simulation.view.bosses.find((boss) => isBossStanding(boss) && boss.act === 'stunned');
+    moveHandToward(simulation, stunned?.x ?? PANEL_X);
+  };
+}
+
+/** Sees nothing but the bosses and their marks: shoots the nearest boss in reach, and waits at the gates for the next. */
+export function createBossOnlyPlayer(): ScriptedPlayer {
+  return (simulation) => {
+    const { view } = simulation;
+    const inReach = view.bosses.filter((boss) => isBossStanding(boss) && boss.z > SOLDIER_Z - BULLET_RANGE);
+    const nearest = inReach.sort((first, second) => second.z - first.z)[0];
+    moveHandToward(simulation, stepOutOfMarks(view, nearest?.x ?? PANEL_X));
+  };
+}
+
+/** Sweeps the fight lane whatever comes, and sees only the marks. */
+export function createMarkDodgingSweeper(secondsPerCrossing: number): ScriptedPlayer {
+  const sweep = createSweepingPlayer(secondsPerCrossing, LEFT_LANE.maxX);
+  return (simulation) => {
+    const { soldierTargetX, view } = simulation;
+    sweep(simulation);
+    const sweptX = simulation.soldierTargetX;
+    const freeX = stepOutOfMarks(view, sweptX);
+    if (freeX === sweptX) return;
+    simulation.moveSoldier(soldierTargetX);
+    moveHandToward(simulation, freeX);
+  };
+}
+
 /** Goes to `startX` and then moves only out of the marks of the bosses, late and slowly. Every attack has to let him. */
 export function createSlowChildPlayer(startX: number): ScriptedPlayer {
   let hasArrived = false;
@@ -120,11 +165,12 @@ export function createSlowChildPlayer(startX: number): ScriptedPlayer {
   };
 }
 
-function createReadingPlayer(seed: number, mayGrow: boolean): ScriptedPlayer {
+function createReadingPlayer(seed: number, { mayGrow, seesMarks }: { mayGrow: boolean; seesMarks: boolean }): ScriptedPlayer {
   const random = createSeededRandom(seed * 2654435);
   let steps = 0;
   let isGrowing = false;
   let intendedX = LEFT_LANE_MIDDLE_X;
+  let trembledX = LEFT_LANE_MIDDLE_X;
   let nextTargetX = LEFT_LANE_MIDDLE_X;
   let handTargetX = LEFT_LANE_MIDDLE_X;
   return (simulation) => {
@@ -143,11 +189,21 @@ function createReadingPlayer(seed: number, mayGrow: boolean): ScriptedPlayer {
       // A hand that is already where it wants to be rests there and does not tremble.
       if (Math.abs(wantedX - intendedX) > 0.3) {
         intendedX = wantedX;
-        nextTargetX = wantedX + (random() + random() - 1) * AIM_JITTER;
+        trembledX = wantedX + (random() + random() - 1) * AIM_JITTER;
       }
+      // The last word, over whatever he wants: he goes out of the marks and comes back when they are gone.
+      nextTargetX = seesMarks ? stepOutOfMarks(view, trembledX) : trembledX;
     }
     moveHandToward(simulation, handTargetX);
   };
+}
+
+/** The nearest place to x where no mark touches him, and a little farther from the mark where that is free too. */
+function stepOutOfMarks({ attackMarks }: BridgeWorldView, x: number): number {
+  const freeX = nearestPlaceOutsideMarks(attackMarks, x);
+  if (freeX === null || freeX === x) return x;
+  const fartherX = freeX + Math.sign(freeX - x) * STEP_PAST_MARK;
+  return nearestPlaceOutsideMarks(attackMarks, fartherX) === fartherX ? fartherX : freeX;
 }
 
 function secondsToNextPanel({ panels }: BridgeWorldView): number {
@@ -162,6 +218,23 @@ function secondsToNextPanel({ panels }: BridgeWorldView): number {
 function secondsToArrival(zombieZ: number): number {
   if (zombieZ > DIVIDER_NEAR_Z) return (SOLDIER_Z - zombieZ) / ZOMBIE_RUN_SPEED;
   return (DIVIDER_NEAR_Z - zombieZ) / GUESSED_ZOMBIE_WALK_SPEED + (SOLDIER_Z - DIVIDER_NEAR_Z) / ZOMBIE_RUN_SPEED;
+}
+
+/** As a person sees it: where the boss is and what it does now, and not how many attacks it has left. */
+function secondsToBossArrival({ kind, act, z }: BossView): number {
+  const walkSeconds = (SOLDIER_Z - z) / BOSS_WALK_SPEED;
+  const isBeforeItsAttacks = z < BOSS_APPROACHES[kind].firstAttackZ;
+  switch (kind) {
+    case 'brute':
+      return walkSeconds;
+    case 'charger':
+      if (act !== 'walking') return GUESSED_SECONDS_FROM_CHARGES;
+      return walkSeconds + (isBeforeItsAttacks ? GUESSED_SECONDS_OF_CHARGES : 0);
+    case 'thrower':
+      // It throws on its way too; the one that stands is the one that has not set out.
+      if (isBeforeItsAttacks) return walkSeconds + GUESSED_SECONDS_OF_VOLLEYS;
+      return Math.min(walkSeconds, GUESSED_SECONDS_FROM_VOLLEYS);
+  }
 }
 
 /** Of the one stream of bullets, when every one of them hits. What a kill leaves over flies on, so nothing is lost. */
@@ -185,7 +258,7 @@ function secondsToSpare(view: BridgeWorldView): number {
   });
   for (const boss of view.bosses) {
     if (!isBossStanding(boss)) continue;
-    const arrivalSeconds = (SOLDIER_Z - boss.z) / BOSS_WALK_SPEED;
+    const arrivalSeconds = secondsToBossArrival(boss);
     if (arrivalSeconds > PLANNING_SECONDS_FOR_BOSS) continue;
     const zombiesBefore = arrivals.filter((seconds) => seconds < arrivalSeconds).length;
     const damageBefore = boss.health * 1.2 + zombiesBefore * ZOMBIE_HEALTH;
@@ -257,7 +330,7 @@ function targetsInReach(view: BridgeWorldView, spareSeconds: number): AimTarget[
   }
   for (const boss of view.bosses) {
     if (!isBossStanding(boss) || boss.z < SOLDIER_Z - BULLET_RANGE) continue;
-    const arrivalSeconds = (SOLDIER_Z - boss.z) / BOSS_WALK_SPEED;
+    const arrivalSeconds = secondsToBossArrival(boss);
     // Its whole health has to be gone in time, so it is urgent long before it is near.
     const secondsToKill = boss.health / (streamDamagePerSecond(view) * GUESSED_HIT_SHARE);
     const worthPerDamage = Math.exp(-Math.max(0, arrivalSeconds - 2 - secondsToKill) / 4);
