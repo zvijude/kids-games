@@ -1,9 +1,11 @@
 import {
+  Bone,
   BufferGeometry,
   Color,
   Float32BufferAttribute,
   Mesh,
   MeshStandardMaterial,
+  Quaternion,
   type AnimationClip,
   type Object3D,
 } from 'three';
@@ -40,6 +42,22 @@ export function findClip(model: AnimatedModel, name: string): AnimationClip {
   const clip = model.clips.find((candidate) => candidate.name === name || candidate.name.endsWith(`|${name}`));
   if (clip === undefined) throw new Error(`The model has no animation named ${name}`);
   return clip;
+}
+
+export function findBone(figure: Object3D, name: string): Bone {
+  const bone = figure.getObjectByName(name);
+  if (!(bone instanceof Bone)) throw new Error(`The model has no bone named ${name}`);
+  return bone;
+}
+
+const parentTurn = new Quaternion();
+const turnInParent = new Quaternion();
+
+/** Turns a bone, with all that hangs on it, around the axes of the world and not around its own. */
+export function turnBoneInWorld(bone: Bone, worldTurn: Quaternion): void {
+  bone.parent!.getWorldQuaternion(parentTurn);
+  turnInParent.copy(parentTurn).invert().multiply(worldTurn).multiply(parentTurn);
+  bone.quaternion.premultiply(turnInParent);
 }
 
 export function standardMaterialOf(mesh: Mesh): MeshStandardMaterial {

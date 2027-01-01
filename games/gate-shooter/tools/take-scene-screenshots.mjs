@@ -20,6 +20,9 @@ import { createServer } from 'vite';
 
 const HEADLESS_SHELL_BUILDS = ['1260', '1248'];
 const READY_TIMEOUT_MS = 60_000;
+/** The measurement ends at the first of the two. */
+const MEASURED_FRAMES = 600;
+const LONGEST_MEASURE_MS = 20_000;
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const [outputDirectory, ...optionArguments] = process.argv.slice(2);
@@ -88,6 +91,11 @@ async function connect(address) {
   const waiting = new Map();
   let nextId = 1;
   let sessionId;
+  // The shell may be gone before it answers that it closes, and whoever waits for that answer would wait forever.
+  socket.onclose = () => {
+    for (const { reject } of waiting.values()) reject(new Error('The headless shell closed the connection'));
+    waiting.clear();
+  };
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.id !== undefined) {
@@ -221,12 +229,15 @@ try {
           const times = [];
           const step = (now) => {
             times.push(now);
-            if (times.length < 601) return requestAnimationFrame(step);
+            // Software drawing makes only a few frames a second, so the time ends the measurement there.
+            const isMeasured = times.length > ${MEASURED_FRAMES} || now - times[0] > ${LONGEST_MEASURE_MS};
+            if (!isMeasured || times.length < 2) return requestAnimationFrame(step);
             const frames = times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
             const bytes = performance.getEntriesByType('resource')
               .filter((entry) => entry.name.endsWith('.glb')).reduce((sum, entry) => sum + entry.encodedBodySize, 0);
-            resolve({ medianMilliseconds: frames[300], slowest1PercentMilliseconds: frames[594],
-              averageMilliseconds: (times[600] - times[0]) / 600, modelBytes: bytes,
+            resolve({ frames: frames.length, medianMilliseconds: frames[Math.floor(frames.length / 2)],
+              slowest1PercentMilliseconds: frames[Math.floor(frames.length * 0.99)],
+              averageMilliseconds: (now - times[0]) / frames.length, modelBytes: bytes,
               ...document.documentElement.dataset });
           };
           requestAnimationFrame(step);

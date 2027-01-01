@@ -36,14 +36,19 @@ const SMOKES_PER_EXPLOSION = 5;
 const SPARKS_PER_EXPLOSION = 9;
 const GRAVITY = 11;
 
-const MUZZLE = { x: 0.3, y: 1.35, z: -1.5 };
 const FLASH_SECONDS = 0.085;
-const FLASH_NEARER = 1.4;
+/** Both for a soldier of size 1. The flash stands a little before the barrel, or the barrel would cut through it. */
+const FLASH_SIZE = 0.55;
+const FLASH_AHEAD = 0.16;
+/** The tracers leave the gun at its height and come down to that of a zombie's chest over the first stretch. */
 const TRACER_Y = 1.3;
+const TRACER_DESCENT_LENGTH = 14;
 const TRACER_LENGTH = 1.65;
-const TRACER_WIDTH = 0.38;
+const TRACER_WIDTH_BY_POWER = { least: 0.34, added: 0.08 };
 const POWER_UP_GLOW_SECONDS = 0.6;
 const POWER_UP_RAYS = 16;
+/** The light is as wide as this times the size of the soldier it surrounds. */
+const POWER_UP_WIDTH = 0.62;
 
 /** One shot of the helicopter crosses the air in this time, as two bright streaks from its nose to the target. */
 const HELICOPTER_SHOT_SECONDS = 0.16;
@@ -56,7 +61,11 @@ const QUADS_PER_EXPLOSION = 1 + FIREBALLS_PER_EXPLOSION + SMOKES_PER_EXPLOSION +
 const CAPACITY =
   EXPLOSION_CAPACITY * QUADS_PER_EXPLOSION + TRACER_CAPACITY + 1 + 1 + POWER_UP_RAYS + HELICOPTER_QUADS;
 
-export type FireEffects = { mesh: Mesh; update(view: BridgeWorldView): void };
+export type FireEffects = {
+  mesh: Mesh;
+  /** `muzzle` is the end of the gun of the soldier, and `soldierSize` how many times larger than his model he is drawn. */
+  update(view: BridgeWorldView, muzzle: Vector3, soldierSize: number): void;
+};
 
 /** Tracers, muzzle flashes, fireballs, smoke, sparks and the light they throw on the road, all in one draw. */
 export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamera: Vector3): FireEffects {
@@ -173,15 +182,16 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
   }
 
   /** Golden light that rises around the soldier when he gains power. */
-  function addPowerUpLight(x: number, z: number, growth: number): void {
+  function addPowerUpLight(x: number, z: number, growth: number, soldierSize: number): void {
+    const width = soldierSize * POWER_UP_WIDTH;
     const fade = 1 - growth;
-    addOnRoad(x, z, 3.6 + growth * 1.4, 0.5, fade);
+    addOnRoad(x, z, (3.6 + growth * 1.4) * width, 0.5, fade);
     for (let ray = 0; ray < POWER_UP_RAYS; ray++) {
       const chance = fraction(ray * 0.618);
       const angle = (ray / POWER_UP_RAYS) * Math.PI * 2;
-      const distance = 2.2 + chance * 0.7;
-      const height = (0.7 + chance * 0.9) * (0.5 + growth);
-      add(STREAK, x + Math.cos(angle) * distance, height + growth * 2.2, z + Math.sin(angle) * distance,
+      const distance = (2.2 + chance * 0.7) * width;
+      const height = (0.7 + chance * 0.9) * (0.5 + growth) * width;
+      add(STREAK, x + Math.cos(angle) * distance, height + growth * 2.2 * width, z + Math.sin(angle) * distance,
         0.24 * fade, 0, 0, 0, height, 0, growth, chance, 1);
     }
   }
@@ -216,7 +226,7 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
   const layers = [addSmoke, addFireballs, addSparks];
   return {
     mesh,
-    update({ explosions, tracers, soldier, helicopter }) {
+    update({ explosions, tracers, soldier, helicopter }, muzzle, soldierSize) {
       count = 0;
       // Drawn in this order: what is added later covers what came before.
       for (let slot = 0; slot < explosions.capacity; slot++) {
@@ -235,21 +245,23 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
         }
       }
       for (let slot = 0; slot < tracers.capacity; slot++) {
-        if (tracers.active[slot] === 0) continue;
-        add(STREAK, tracers.x[slot]!, TRACER_Y, tracers.z[slot]!, TRACER_WIDTH / 2, 0, 0, 0, 0, -TRACER_LENGTH / 2,
-          0, 0, 1);
+        // The game starts a bullet near the soldier, where the barrel of a big gun still is.
+        if (tracers.active[slot] === 0 || tracers.z[slot]! > muzzle.z) continue;
+        const way = Math.min(1, (muzzle.z - tracers.z[slot]!) / TRACER_DESCENT_LENGTH);
+        const y = muzzle.y + (TRACER_Y - muzzle.y) * way;
+        const fall = way < 1 ? (TRACER_Y - muzzle.y) / TRACER_DESCENT_LENGTH : 0;
+        const width = TRACER_WIDTH_BY_POWER.least + TRACER_WIDTH_BY_POWER.added * (tracers.power[slot]! - 1);
+        add(STREAK, tracers.x[slot]!, y, tracers.z[slot]!, width / 2, 0, 0,
+          0, (fall * TRACER_LENGTH) / 2, -TRACER_LENGTH / 2, 0, 0, 1);
       }
       const flashAge = soldier.secondsSinceShot / FLASH_SECONDS;
       if (flashAge < 1 && soldier.power > 0) {
-        // Drawn nearer to the camera than it is, or the soldier himself would hide most of it.
-        const x = soldier.x + MUZZLE.x + towardCamera.x * FLASH_NEARER;
-        const y = MUZZLE.y + towardCamera.y * FLASH_NEARER;
-        const z = soldier.z + MUZZLE.z + towardCamera.z * FLASH_NEARER;
-        addFacing(MUZZLE_FLASH, x, y, z, 0.64 * (1 - flashAge * 0.6), 0, flashAge, 0, 1 - flashAge * 0.6);
+        addFacing(MUZZLE_FLASH, muzzle.x, muzzle.y, muzzle.z - FLASH_AHEAD * soldierSize,
+          FLASH_SIZE * soldierSize * (1 - flashAge * 0.6), 0, flashAge, 0, 1 - flashAge * 0.6);
       }
       if (helicopter.isActive) addHelicopterShot(helicopter);
       const growth = soldier.secondsSincePowerUp / POWER_UP_GLOW_SECONDS;
-      if (growth < 1 && soldier.power > 0) addPowerUpLight(soldier.x, soldier.z, growth);
+      if (growth < 1 && soldier.power > 0) addPowerUpLight(soldier.x, soldier.z, growth, soldierSize);
       geometry.instanceCount = count;
       buffer.clearUpdateRanges();
       buffer.addUpdateRange(0, count * FLOATS_PER_QUAD);

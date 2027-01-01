@@ -1,17 +1,23 @@
 import {
   AnimationMixer,
-  Bone,
   Group,
   MeshLambertMaterial,
   Quaternion,
   Vector3,
   type AnimationAction,
-  type Object3D,
+  type Bone,
 } from 'three';
 import { clone as cloneWithSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BRUTE_HEIGHT } from './bridge-layout';
 import type { BossView, BridgeWorldView } from './bridge-world-view';
-import { findClip, forEachMesh, standardMaterialOf, type AnimatedModel } from './scene-models';
+import {
+  findBone,
+  findClip,
+  forEachMesh,
+  standardMaterialOf,
+  turnBoneInWorld,
+  type AnimatedModel,
+} from './scene-models';
 import { paintZombieSkin } from './zombie-skin';
 
 /**
@@ -40,11 +46,11 @@ type Brute = {
   mixer: AnimationMixer;
   walk: AnimationAction;
   fall: AnimationAction;
-  bones: { bone: Object3D; scale: readonly [number, number, number] }[];
-  abdomen: Object3D;
-  arms: Object3D[];
+  bones: { bone: Bone; scale: readonly [number, number, number] }[];
+  abdomen: Bone;
+  arms: Bone[];
   /** The bones that are turned by hand after the animation, as the animation itself left them. */
-  animatedTurns: { bone: Object3D; turn: Quaternion }[];
+  animatedTurns: { bone: Bone; turn: Quaternion }[];
   material: MeshLambertMaterial;
 };
 
@@ -97,15 +103,6 @@ function createBrute(model: AnimatedModel): Brute {
   };
 }
 
-function findBone(figure: Object3D, name: string): Object3D {
-  const bone = figure.getObjectByName(name);
-  if (!(bone instanceof Bone)) throw new Error(`The zombie model has no bone named ${name}`);
-  return bone;
-}
-
-const parentTurn = new Quaternion();
-const localTurn = new Quaternion();
-
 function poseBrute(
   { root, mixer, walk, fall, bones, abdomen, arms, animatedTurns, material }: Brute,
   boss: BossView,
@@ -127,11 +124,7 @@ function poseBrute(
     abdomen.rotateX(LEAN_BACK);
     root.updateMatrixWorld(true);
     // The arms of the zombie reach forward; those of the brute hang heavily at its sides.
-    for (const arm of arms) {
-      arm.parent!.getWorldQuaternion(parentTurn);
-      localTurn.copy(parentTurn).invert().multiply(ARM_TURN_DOWN).multiply(parentTurn);
-      arm.quaternion.premultiply(localTurn);
-    }
+    for (const arm of arms) turnBoneInWorld(arm, ARM_TURN_DOWN);
   }
   const flash = Math.max(0, 1 - boss.secondsSinceHit / 0.12) * 0.16;
   material.emissive.setRGB(flash, flash * 0.55, flash * 0.4);

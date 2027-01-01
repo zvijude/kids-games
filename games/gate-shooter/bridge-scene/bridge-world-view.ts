@@ -31,7 +31,7 @@ export const EXPLOSION_CAPACITY = 64;
 export type SoldierView = {
   x: number;
   z: number;
-  /** From 1 to HIGHEST_SOLDIER_POWER while he stands, and 0 once he is down: then he is not drawn. */
+  /** From 1 to HIGHEST_SOLDIER_POWER while he stands, and 0 once he is down. */
   power: number;
   secondsSinceShot: number;
   /** Sideways speed in units per second: he runs while he is dragged and stands and shoots otherwise. */

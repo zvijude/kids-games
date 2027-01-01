@@ -1,6 +1,6 @@
-import type { WebGLRenderer } from 'three';
+import { MathUtils, type WebGLRenderer } from 'three';
 import { clone as cloneWithSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { DIVIDER_NEAR_Z, LEFT_LANE } from './bridge-layout';
+import { DIVIDER_NEAR_Z, LEFT_LANE, RIGHT_LANE } from './bridge-layout';
 import { FALLEN_ZOMBIE_SECONDS, type BridgeWorldView } from './bridge-world-view';
 import { CharacterCrowd, photographCharacter } from './character-sprites';
 import { findClip, forEachMesh, standardMaterialOf, type AnimatedModel } from './scene-models';
@@ -14,6 +14,8 @@ const ELEVATIONS = [0.36, 0.49, 0.65, 0.85];
 const ZOMBIE_SCALE = 1.36;
 const PICTURES_PER_ZOMBIE = 4;
 const KNOT_WIDTH = 1.1;
+/** So far from the edge of the deck a drawn zombie keeps, so that its arms do not go through the rail. */
+const EDGE_ROOM = 0.45;
 
 export type ZombieHorde = { crowd: CharacterCrowd; update(view: BridgeWorldView): void };
 
@@ -67,10 +69,11 @@ export function createZombieHorde(
       const own = (variety + member * 0.317) % 1;
       const asideX = member === 0 ? 0 : ((own * 13) % 1) - 0.5;
       const behindZ = member === 0 ? 0 : 0.25 + member * 0.3 + ((own * 29) % 1) * 0.3;
-      const knotX = Math.max(LEFT_LANE.minX + 0.3, x + asideX * KNOT_WIDTH);
+      const memberZ = z - behindZ;
       // Nearer than the rail between the lanes the deck is one, and the horde may stand on all of it.
-      const keptX = z < DIVIDER_NEAR_Z ? Math.min(LEFT_LANE.maxX - 0.3, knotX) : knotX;
-      addZombie(keptX, y, z - behindZ, own, (pose < WALK_POSES ? (pose + member * 3) % WALK_POSES : pose), brightness);
+      const rightEdge = memberZ < DIVIDER_NEAR_Z ? LEFT_LANE.maxX : RIGHT_LANE.maxX;
+      const keptX = MathUtils.clamp(x + asideX * KNOT_WIDTH, LEFT_LANE.minX + EDGE_ROOM, rightEdge - EDGE_ROOM);
+      addZombie(keptX, y, memberZ, own, (pose < WALK_POSES ? (pose + member * 3) % WALK_POSES : pose), brightness);
     }
   }
 

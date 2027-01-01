@@ -67,11 +67,10 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
   const sun = createSun(Math.min(SHADOW_MAP.height, renderer.capabilities.maxTextureSize));
   scene.add(new HemisphereLight('#e6f1ff', '#8d7f86', 1.75), sun, sun.target);
 
-  const elevationOfSoldier = Math.atan2(CAMERA_HEIGHT - 1.1, CAMERA_Z - SOLDIER_Z);
   const noise = createNoiseTexture();
   const water = createWaterSurface(noise);
   const horde = createZombieHorde(renderer, models.zombie, ZOMBIE_CAPACITY, FALLEN_ZOMBIE_CAPACITY);
-  const soldier = createSoldierFigure(renderer, models.soldier, { z: CAMERA_Z, elevationOfSoldier });
+  const soldier = createSoldierFigure(models.soldier);
   const brutes = createBruteBosses(models.zombie, BOSS_CAPACITY);
   const containers = createContainerStacks(models.container, models.helicopter, CONTAINER_CAPACITY);
   const panels = createPanelQueue(PANEL_CAPACITY);
@@ -81,7 +80,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
     water.mesh,
     createBridgeStructure(),
     horde.crowd.mesh,
-    soldier.crowd.mesh,
+    soldier.root,
     brutes.root,
     containers.root,
     panels.mesh,
@@ -107,9 +106,9 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
       horde.update(currentView);
       soldier.update(currentView, seconds);
       brutes.update(currentView);
-      containers.update(currentView, seconds);
+      containers.update(currentView, seconds, soldier.muzzle);
       panels.update(currentView);
-      fire.update(currentView);
+      fire.update(currentView, soldier.muzzle, soldier.size());
       labels.update(currentView);
       renderer.info.reset();
       renderer.render(scene, camera);

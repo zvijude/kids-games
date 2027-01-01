@@ -24,7 +24,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CONTAINER_SIZE, WATER_Y } from './bridge-layout';
-import type { BridgeWorldView, ContainerCargo, ContainerView, SoldierView } from './bridge-world-view';
+import type { BridgeWorldView, ContainerCargo, ContainerView } from './bridge-world-view';
 import { createHelicopterFigure } from './helicopter-figure';
 import { mergeModel, paintGeometry } from './scene-models';
 
@@ -40,7 +40,11 @@ const MINIGUN_SCALE = 1.05;
 const BURST_SECONDS = 0.6;
 const MINIGUN_THROW_SECONDS = 0.8;
 
-export type ContainerStacks = { root: Group; update(view: BridgeWorldView, seconds: number): void };
+export type ContainerStacks = {
+  root: Group;
+  /** `muzzle` is the end of the soldier's gun: a minigun that was won leaps there. */
+  update(view: BridgeWorldView, seconds: number, muzzle: Vector3): void;
+};
 
 export function createContainerStacks(
   containerModel: Object3D,
@@ -117,15 +121,15 @@ export function createContainerStacks(
   }
 
   /** The gun that was won leaps from the container to the soldier. */
-  function throwMinigun({ x, frontZ }: ContainerView, brokenSeconds: number, soldier: SoldierView): void {
+  function throwMinigun({ x, frontZ }: ContainerView, brokenSeconds: number, muzzle: Vector3): void {
     const way = brokenSeconds / MINIGUN_THROW_SECONDS;
-    if (way >= 1 || soldier.power === 0) return;
+    if (way >= 1) return;
     const fromZ = frontZ - CARGO_FROM_FRONT;
     minigun.visible = true;
     minigun.position.set(
-      x + (soldier.x - x) * way,
-      (CONTAINER_SIZE.height + CARGO_ABOVE_ROOF) * (1 - way) + 1.5 * way + Math.sin(way * Math.PI) * 3,
-      fromZ + (soldier.z - fromZ) * way,
+      x + (muzzle.x - x) * way,
+      (CONTAINER_SIZE.height + CARGO_ABOVE_ROOF) * (1 - way) + muzzle.y * way + Math.sin(way * Math.PI) * 3,
+      fromZ + (muzzle.z - fromZ) * way,
     );
     minigun.scale.setScalar(MINIGUN_SCALE * (1 + Math.sin(way * Math.PI) * 0.35) * (1 - way ** 6));
   }
@@ -148,7 +152,7 @@ export function createContainerStacks(
 
   return {
     root,
-    update({ containers, helicopter: flight, soldier }, seconds) {
+    update({ containers, helicopter: flight, soldier }, seconds, muzzle) {
       minigun.visible = false;
       helicopter.root.visible = false;
       sections.count = 0;
@@ -158,8 +162,8 @@ export function createContainerStacks(
         if (!container.isPresent) continue;
         if (container.brokenSeconds !== null) {
           addBurst(container, container.brokenSeconds);
-          if (container.cargo === 'minigun') throwMinigun(container, container.brokenSeconds, soldier);
-          else helicopterClimb = container.brokenSeconds;
+          if (container.cargo === 'helicopter') helicopterClimb = container.brokenSeconds;
+          else if (soldier.power > 0) throwMinigun(container, container.brokenSeconds, muzzle);
         } else if (container.sinkSeconds !== null) {
           addSinking(container, container.sinkSeconds, seconds);
         } else {
