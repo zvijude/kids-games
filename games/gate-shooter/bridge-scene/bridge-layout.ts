@@ -29,8 +29,6 @@ export const PANEL_SIZE = { width: 2.5, height: 1.42 };
 export const PANEL_X = (RIGHT_LANE.minX + RIGHT_LANE.maxX) / 2;
 /** From the outer edge of a lane to the far side of the rail that stands along it. */
 export const RAIL_REACH = 0.24;
-/** Of a boss of every kind. */
-export const BOSS_HEIGHT = 5;
 
 /** Unit vector from the scene toward the sun: from the left and a little behind the camera, so shadows fall right. */
 export const SUN_DIRECTION = { x: -0.53, y: 0.8, z: 0.28 };

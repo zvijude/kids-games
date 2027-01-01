@@ -1,5 +1,5 @@
 import { SOLDIER_HALF_WIDTH, SOLDIER_Z } from '../bridge-scene/bridge-layout';
-import { STRIPE_MARK_SECONDS, type BossView, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
+import { CHARGE_SPEED, STRIPE_MARK_SECONDS, type BossView, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
 import { addStripeMark, isAnotherBossAttacking, removeMarksOf } from './attack-mark-rules';
 import {
   BOSS_HALF_WIDTH,
@@ -29,7 +29,6 @@ const WALK_IN_Z = SOLDIER_Z - 12;
 /** In this time it crosses the whole fight lane, so it always reaches the place it chose. */
 const LONGEST_SIDESTEP_SECONDS = 0.8;
 const SIDESTEP_SPEED = 12;
-const CHARGE_SPEED = 24;
 const CHARGE_END_Z = SOLDIER_Z - 2.4;
 /** It stands still right before the soldier: the time to shoot it. */
 const STUNNED_SECONDS = 1.2;
@@ -128,7 +127,7 @@ function charge(surroundings: BossSurroundings, bossIndex: number): void {
   if (!isStopped && boss.z < CHARGE_END_Z) return;
   removeMarksOf(view.attackMarks, bossIndex);
   startAct(boss, 'stunned');
-  surroundings.explode(boss.x, 0.3, boss.z + BOSS_HALF_WIDTH, 1);
+  surroundings.raiseDust(boss.x, boss.z + BOSS_HALF_WIDTH);
   const isHit = Math.abs(view.soldier.x - boss.x) < BOSS_HALF_WIDTH + SOLDIER_HALF_WIDTH;
   if (isHit && !isStopped) surroundings.losePower(POWER_LOST_TO_CHARGE, 'charge');
 }

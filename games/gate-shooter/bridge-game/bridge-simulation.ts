@@ -151,7 +151,7 @@ export class BridgeSimulation {
       isRunning: () => this.currentPhase === 'running',
       expectedSoldierX: (afterSeconds) => this.expectedSoldierX(afterSeconds),
       losePower: (levels, cause) => this.losePower(levels, cause),
-      explode: (x, y, z, radius) => this.explode(x, y, z, radius),
+      raiseDust: (x, z) => this.explode(x, 0.3, z, 1, 'dust'),
       knockDownZombies: (x, halfWidth, farZ, nearZ) => this.knockDownZombies(x, halfWidth, farZ, nearZ),
     };
     this.view.soldier.x = START_X;
@@ -316,7 +316,7 @@ export class BridgeSimulation {
     }
   }
 
-  private explode(x: number, y: number, z: number, radius: number): void {
+  private explode(x: number, y: number, z: number, radius: number, look: 'fire' | 'dust' = 'fire'): void {
     const { explosions } = this.view;
     const slot = this.nextExplosionSlot;
     this.nextExplosionSlot = (slot + 1) % EXPLOSION_CAPACITY;
@@ -326,6 +326,7 @@ export class BridgeSimulation {
     explosions.radius[slot] = radius;
     explosions.ageSeconds[slot] = 0;
     explosions.variety[slot] = this.random();
+    explosions.isDust[slot] = look === 'dust' ? 1 : 0;
   }
 
   private advanceSoldier(): void {

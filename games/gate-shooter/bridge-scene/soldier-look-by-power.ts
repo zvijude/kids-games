@@ -2,7 +2,7 @@ import { Color, MathUtils } from 'three';
 import { HIGHEST_SOLDIER_POWER } from './bridge-world-view';
 
 export type SoldierLook = {
-  /** Multiplies the model, which is about 1.9 units high. The brute is 5 units high, and the soldier stays below it. */
+  /** Multiplies the model, which is about 1.9 units high. The bosses are 5 units high and more, and he stays below them. */
   size: number;
   /** The helmet and the shirt; the trousers and the pads are darker shades of the same colour. */
   uniform: string;
@@ -10,8 +10,8 @@ export type SoldierLook = {
 
 /**
  * How the soldier looks at each power, from 1 to HIGHEST_SOLDIER_POWER. Every size is about a twelfth larger than the
- * one before it. Neighbours differ in lightness or in hue at a glance, and none is near the red of the zombies, the pink
- * of the brutes or the grey of the road: soldier-look-by-power.test.ts measures it.
+ * one before it. Neighbours differ in lightness or in hue at a glance, and none is near the red of the zombies, the skin
+ * of a boss or the grey of the road: soldier-look-by-power.test.ts measures it.
  */
 export const SOLDIER_LOOK_BY_POWER: readonly SoldierLook[] = [
   { size: 1.2, uniform: '#77802a' },

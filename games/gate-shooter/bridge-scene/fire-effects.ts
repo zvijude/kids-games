@@ -13,9 +13,12 @@ import {
   type Vector3,
 } from 'three';
 import {
+  BOSS_CAPACITY,
+  CHARGE_SPEED,
   EXPLOSION_CAPACITY,
   EXPLOSION_SECONDS,
   TRACER_CAPACITY,
+  type BossView,
   type BridgeWorldView,
   type HelicopterView,
 } from './bridge-world-view';
@@ -30,11 +33,21 @@ const FIREBALL = 2;
 const SMOKE = 3;
 const SPARK = 4;
 const GROUND_GLOW = 5;
+const DUST = 6;
+const STONE_CHIP = 7;
 
 const FIREBALLS_PER_EXPLOSION = 5;
 const SMOKES_PER_EXPLOSION = 5;
 const SPARKS_PER_EXPLOSION = 9;
 const GRAVITY = 11;
+const DUSTS_PER_BURST = 11;
+const CHIPS_PER_BURST = 8;
+
+/** The dust that stays behind a charging boss: a pair of puffs at each of these distances along its way. */
+const CHARGE_DUST = { spacing: 1.1, seconds: 0.55, aside: 0.8 };
+/** The dust that it scrapes from the road while it aims. */
+const SCRAPE_DUST_PUFFS = 5;
+const CHARGE_DUST_PAIRS = Math.ceil((CHARGE_DUST.seconds * CHARGE_SPEED) / CHARGE_DUST.spacing);
 
 const FLASH_SECONDS = 0.085;
 /** Both for a soldier of size 1. The flash stands a little before the barrel, or the barrel would cut through it. */
@@ -57,9 +70,11 @@ const HELICOPTER_STREAK = { width: 0.5, length: 3 };
 const HELICOPTER_QUADS = 5;
 
 const QUADS_PER_EXPLOSION = 1 + FIREBALLS_PER_EXPLOSION + SMOKES_PER_EXPLOSION + SPARKS_PER_EXPLOSION;
-/** All that the view can hold at one moment, so nothing is ever left out. */
+/** All that the view can hold at one moment, so nothing is ever left out. A burst of dust has fewer quads than one of fire. */
 const CAPACITY =
-  EXPLOSION_CAPACITY * QUADS_PER_EXPLOSION + TRACER_CAPACITY + 1 + 1 + POWER_UP_RAYS + HELICOPTER_QUADS;
+  EXPLOSION_CAPACITY * QUADS_PER_EXPLOSION +
+  BOSS_CAPACITY * Math.max(SCRAPE_DUST_PUFFS, CHARGE_DUST_PAIRS * 2) +
+  TRACER_CAPACITY + 1 + 1 + POWER_UP_RAYS + HELICOPTER_QUADS;
 
 export type FireEffects = {
   mesh: Mesh;
@@ -181,6 +196,61 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
     }
   }
 
+  /** A rock that breaks on the road, or a charger that stops: a ring of dust that runs outward, and chips of stone. */
+  function addDustBurst(x: number, z: number, radius: number, age: number, variety: number): void {
+    const seconds = age * EXPLOSION_SECONDS;
+    for (let puff = 0; puff < DUSTS_PER_BURST; puff++) {
+      const chance = fraction(variety * 71.3 + puff * 0.381);
+      const angle = (puff / DUSTS_PER_BURST) * Math.PI * 2 + variety * 9;
+      const spread = radius * (0.5 + 1.5 * Math.sqrt(age)) * (0.75 + chance * 0.4);
+      addFacing(DUST, x + Math.cos(angle) * spread, 0.35 + age * (0.5 + chance), z - Math.sin(angle) * spread * 0.9,
+        radius * (0.55 + 0.5 * age) * (0.8 + chance * 0.5), angle, age, chance, 1);
+    }
+    for (let chip = 0; chip < CHIPS_PER_BURST; chip++) {
+      const chance = fraction(variety * 53.1 + chip * 0.754);
+      const angle = (chip / CHIPS_PER_BURST) * Math.PI * 2 + variety * 30;
+      const distance = (2 + chance * 2.5) * radius * seconds;
+      const chipY = 0.4 + (4 + chance * 3.5) * seconds - (GRAVITY / 2) * seconds * seconds;
+      if (chipY < 0) continue;
+      addFacing(STONE_CHIP, x + Math.cos(angle) * distance * 1.6, chipY, z + Math.sin(angle) * distance * 1.6,
+        radius * (0.14 + chance * 0.14), angle + seconds * 9, age, chance, 1);
+    }
+  }
+
+  function addChargerDust({ act, actSeconds, x, z }: BossView): void {
+    if (act === 'aiming') addScrapeDust(x, z, actSeconds);
+    else if (act === 'charging') addChargeDust(x, z, 0, actSeconds * CHARGE_SPEED);
+    else if (act === 'stunned') addChargeDust(x, z, actSeconds, Infinity);
+  }
+
+  /** The places of the puffs are fixed on the road and only their ages follow from where the charger is now. */
+  function addChargeDust(x: number, z: number, secondsSinceStop: number, chargedLength: number): void {
+    const nearest = Math.floor(z / CHARGE_DUST.spacing);
+    for (let pair = 0; pair < CHARGE_DUST_PAIRS; pair++) {
+      const puffZ = (nearest - pair) * CHARGE_DUST.spacing;
+      const behind = z - puffZ;
+      const age = (behind / CHARGE_SPEED + secondsSinceStop) / CHARGE_DUST.seconds;
+      if (behind > chargedLength || age >= 1) return;
+      for (const side of [-1, 1]) {
+        const chance = fraction((nearest - pair) * 0.618 + side * 0.27);
+        addFacing(DUST, x + side * CHARGE_DUST.aside * (0.7 + chance * 0.5 + age * 0.7), 0.5 + age * (0.6 + chance), puffZ,
+          (0.65 + 0.75 * age) * (0.8 + chance * 0.4), chance * 6, age, chance, 1);
+      }
+    }
+  }
+
+  function addScrapeDust(x: number, z: number, actSeconds: number): void {
+    for (let puff = 0; puff < SCRAPE_DUST_PUFFS; puff++) {
+      const clock = actSeconds * 1.8 - puff / SCRAPE_DUST_PUFFS;
+      if (clock < 0) continue;
+      const age = fraction(clock);
+      const chance = fraction(Math.floor(clock) * 0.37 + puff * 0.618);
+      const side = puff % 2 === 0 ? 1 : -1;
+      addFacing(DUST, x + side * (0.6 + chance * 0.5 + age * 0.4), 0.3 + age * 0.9, z - 0.3 - age * (1 + chance),
+        0.45 + 0.5 * age, chance * 6, age, chance, 1);
+    }
+  }
+
   /** Golden light that rises around the soldier when he gains power. */
   function addPowerUpLight(x: number, z: number, growth: number, soldierSize: number): void {
     const width = soldierSize * POWER_UP_WIDTH;
@@ -226,20 +296,27 @@ export function createFireEffects(noise: Texture, cameraUp: Vector3, towardCamer
   const layers = [addSmoke, addFireballs, addSparks];
   return {
     mesh,
-    update({ explosions, tracers, soldier, helicopter }, muzzle, soldierSize) {
+    update({ explosions, bosses, tracers, soldier, helicopter }, muzzle, soldierSize) {
       count = 0;
+      for (const boss of bosses) {
+        if (boss.isPresent && boss.kind === 'charger' && boss.fallSeconds === null) addChargerDust(boss);
+      }
       // Drawn in this order: what is added later covers what came before.
       for (let slot = 0; slot < explosions.capacity; slot++) {
         const age = explosions.ageSeconds[slot]! / EXPLOSION_SECONDS;
         if (age >= 1) continue;
         const radius = explosions.radius[slot]!;
+        if (explosions.isDust[slot] === 1) {
+          addDustBurst(explosions.x[slot]!, explosions.z[slot]!, radius, age, explosions.variety[slot]!);
+          continue;
+        }
         const fade = (1 - age) * (1 - age);
         addOnRoad(explosions.x[slot]!, explosions.z[slot]!, radius * 2.6, explosions.variety[slot]!, fade * 0.85);
       }
       for (const addPart of layers) {
         for (let slot = 0; slot < explosions.capacity; slot++) {
           const age = explosions.ageSeconds[slot]! / EXPLOSION_SECONDS;
-          if (age >= 1) continue;
+          if (age >= 1 || explosions.isDust[slot] === 1) continue;
           addPart(explosions.x[slot]!, explosions.y[slot]!, explosions.z[slot]!, explosions.radius[slot]!, age,
             explosions.variety[slot]!);
         }
@@ -346,10 +423,23 @@ const FRAGMENT_SHADER = /* glsl */ `
       float fade = 1.0 - smoothstep(0.55, 1.0, age);
       color = mix(vec3(1.0, 0.75, 0.22), vec3(1.0, 0.25, 0.02), age) * body * fade;
       cover = body * fade * 0.8;
-    } else {
+    } else if (kind < 5.5) {
       float body = pow(max(0.0, 1.0 - distance), 1.8);
       color = vec3(1.0, 0.52, 0.10) * body * strength;
       cover = body * strength * 0.6;
+    } else if (kind < 6.5) {
+      if (distance > 1.0) discard;
+      vec4 cloud = texture2D(noise, vPlace * 0.16 + vec2(variety * 2.3, variety));
+      float body = 0.95 - distance + (cloud.b * 0.6 + cloud.a * 0.4 - 0.5) * 0.9 - age * 0.3;
+      float edge = smoothstep(0.0, 0.3, body) * (1.0 - smoothstep(0.4, 1.0, age)) * smoothstep(0.0, 0.08, age);
+      float lit = 0.72 + 0.28 * clamp(body * 1.5 + vPlace.y * 0.3, 0.0, 1.0);
+      cover = edge * 0.82;
+      color = vec3(0.88, 0.78, 0.62) * lit * cover;
+    } else {
+      // A chip of stone: a square with one lit side.
+      float body = 1.0 - smoothstep(0.62, 0.7, max(abs(vPlace.x), abs(vPlace.y)));
+      cover = body * (1.0 - smoothstep(0.8, 1.0, age));
+      color = mix(vec3(0.30, 0.25, 0.21), vec3(0.60, 0.53, 0.45), step(0.0, vPlace.x + vPlace.y)) * cover;
     }
     gl_FragColor = vec4(color, cover);
   }

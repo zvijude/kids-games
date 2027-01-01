@@ -15,7 +15,8 @@ export type BossSurroundings = {
   /** Where the soldier will be in this time if he goes on as in the last half second, inside where he can stand. */
   expectedSoldierX(afterSeconds: number): number;
   losePower(levels: number, cause: LossCause): void;
-  explode(x: number, y: number, z: number, radius: number): void;
+  /** Shows a burst of dust, and hurts nobody. */
+  raiseDust(x: number, z: number): void;
   /** Every zombie that touches the road from `farZ` to `nearZ` no farther aside of x than `halfWidth`. */
   knockDownZombies(x: number, halfWidth: number, farZ: number, nearZ: number): void;
 };

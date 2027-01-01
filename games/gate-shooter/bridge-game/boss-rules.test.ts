@@ -383,6 +383,26 @@ describe('the thrower', () => {
   });
 });
 
+test('a rock that lands and a charger that stops raise dust, and neither is fire', () => {
+  for (const boss of [CHARGER, THROWER]) {
+    const simulation = startedFight([boss], 1);
+    const { attackMarks, explosions } = simulation.view;
+    const player = withEndlessPower(createFixedPlacePlayer(PANEL_X));
+    let marksBefore = 0;
+    let attacks = 0;
+    playToEnd(simulation, player, () => {
+      const marks = attackMarks.shape.filter((shape) => shape !== NO_MARK).length;
+      if (marks < marksBefore && simulation.phase === 'running') {
+        const newBursts = [...explosions.ageSeconds.keys()].filter((slot) => explosions.ageSeconds[slot] === 0);
+        expect(newBursts.filter((slot) => explosions.isDust[slot] === 1)).toHaveLength(marksBefore - marks);
+        attacks += 1;
+      }
+      marksBefore = marks;
+    });
+    expect(attacks).toBeGreaterThan(0);
+  }
+});
+
 describe('a boss that dies', () => {
   test.each<BossKind>(['charger', 'thrower'])('leaves no mark: a %s', (kind) => {
     for (const seed of SEEDS) {

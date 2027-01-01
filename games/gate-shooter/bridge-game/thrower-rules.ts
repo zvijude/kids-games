@@ -72,7 +72,7 @@ export function landRocks(surroundings: BossSurroundings): void {
     if (attackMarks.shape[slot] !== CIRCLE_MARK) continue;
     if (attackMarks.secondsSinceMarked[slot]! < CIRCLE_MARK_SECONDS - STEP_SECONDS / 2) continue;
     attackMarks.shape[slot] = NO_MARK;
-    surroundings.explode(attackMarks.x[slot]!, 0.4, attackMarks.z[slot]!, 1);
+    surroundings.raiseDust(attackMarks.x[slot]!, attackMarks.z[slot]!);
     if (doesMarkTouchSoldier(attackMarks, slot, soldier.x)) surroundings.losePower(POWER_LOST_TO_ROCK, 'rock');
   }
 }

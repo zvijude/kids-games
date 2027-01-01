@@ -11,6 +11,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { createAttackMarkFigures } from './attack-mark-figures';
+import { createBossFigures } from './boss-figures';
 import { bridgeCameraAim, CAMERA_HEIGHT, CAMERA_Z, visibleHalfWidth } from './bridge-camera';
 import { BRIDGE_NEAR_Z, HIDDEN_FAR_Z, LEFT_LANE, RIGHT_LANE, SOLDIER_Z, SUN_DIRECTION } from './bridge-layout';
 import { createBridgeStructure } from './bridge-structure';
@@ -22,7 +23,6 @@ import {
   ZOMBIE_CAPACITY,
   type BridgeWorldView,
 } from './bridge-world-view';
-import { createBruteBosses } from './brute-bosses';
 import { createContainerStacks } from './container-stacks';
 import { createFireEffects } from './fire-effects';
 import { createNoiseTexture } from './noise-texture';
@@ -34,7 +34,7 @@ import { createWaterSurface } from './water-surface';
 import { createZombieHorde } from './zombie-horde';
 
 const SHADOW_MAP = { width: 1024, height: 4096 };
-const TALLEST_THING = 7;
+const TALLEST_THING = 8;
 
 export type BridgeRenderer = {
   /**
@@ -72,7 +72,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
   const water = createWaterSurface(noise);
   const horde = createZombieHorde(renderer, models.zombie, ZOMBIE_CAPACITY, FALLEN_ZOMBIE_CAPACITY);
   const soldier = createSoldierFigure(models.soldier);
-  const brutes = createBruteBosses(models.zombie, BOSS_CAPACITY);
+  const bosses = createBossFigures(models.zombie, BOSS_CAPACITY);
   const attackMarks = createAttackMarkFigures();
   const containers = createContainerStacks(models.container, models.helicopter, CONTAINER_CAPACITY);
   const panels = createPanelQueue(PANEL_CAPACITY);
@@ -83,7 +83,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
     createBridgeStructure(),
     horde.crowd.mesh,
     soldier.root,
-    brutes.root,
+    bosses.root,
     attackMarks.root,
     containers.root,
     panels.mesh,
@@ -108,7 +108,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
       water.update(seconds);
       horde.update(currentView);
       soldier.update(currentView, seconds);
-      brutes.update(currentView);
+      bosses.update(currentView);
       attackMarks.update(currentView);
       containers.update(currentView, seconds, soldier.muzzle);
       panels.update(currentView);

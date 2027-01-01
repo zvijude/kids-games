@@ -131,6 +131,8 @@ export type AttackMarksView = {
 };
 export const STRIPE_MARK_SECONDS = 1.4;
 export const CIRCLE_MARK_SECONDS = 1.5;
+/** In units per second, all along the charge: where it raised dust a moment ago follows from it. */
+export const CHARGE_SPEED = 24;
 
 export type ContainerCargo = 'minigun' | 'helicopter';
 export type ContainerView = {
@@ -170,6 +172,8 @@ export type ExplosionsView = {
   radius: Float32Array;
   ageSeconds: Float32Array;
   variety: Float32Array;
+  /** 1 when it is not fire but dust and broken stone: a rock that lands, or a charger that stops. */
+  isDust: Uint8Array;
 };
 export const EXPLOSION_SECONDS = 0.75;
 

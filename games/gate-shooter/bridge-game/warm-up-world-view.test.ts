@@ -19,6 +19,9 @@ it('holds everything that can appear in a stage', () => {
     'charger',
     'thrower',
   ] satisfies BossKind[]);
+  // Stars go around the charger only while it is stunned, and the thrower holds its rock only between its throws.
+  expect(view.bosses.find(({ kind }) => kind === 'charger')!.act).toBe('stunned');
+  expect(view.bosses.find(({ kind }) => kind === 'thrower')!.act).toBe('standing');
   const { attackMarks } = view;
   expect(attackMarks.shape).toContain(STRIPE_MARK);
   const circle = attackMarks.shape.indexOf(CIRCLE_MARK);
@@ -32,6 +35,9 @@ it('holds everything that can appear in a stage', () => {
   ] satisfies ContainerCargo[]);
   expect(view.panels.visible).toContain(1);
   expect(view.tracers.active).toContain(1);
-  expect(Math.min(...view.explosions.ageSeconds)).toBeLessThan(EXPLOSION_SECONDS);
+  const burstsSeenNow = [...view.explosions.ageSeconds.keys()].filter(
+    (slot) => view.explosions.ageSeconds[slot]! < EXPLOSION_SECONDS,
+  );
+  expect(burstsSeenNow.map((slot) => view.explosions.isDust[slot]).sort()).toEqual([0, 1]);
   expect(Math.min(...view.fallenZombies.ageSeconds)).toBeLessThan(FALLEN_ZOMBIE_SECONDS);
 });

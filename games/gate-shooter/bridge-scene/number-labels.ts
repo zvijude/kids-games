@@ -9,7 +9,8 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
-import { BOSS_HEIGHT, CONTAINER_SIZE } from './bridge-layout';
+import { BOSS_LOOK_BY_KIND } from './boss-look-by-kind';
+import { CONTAINER_SIZE } from './bridge-layout';
 import type { BridgeWorldView } from './bridge-world-view';
 
 /** The heavy cut that a phone has; elsewhere the nearest heavy face. Only digits and signs are written with it. */
@@ -24,7 +25,7 @@ const CAPACITY = 64;
 
 const CONTAINER_NUMBER_HEIGHT = 2.1;
 const BOSS_NUMBER_HEIGHT = 1.35;
-const BOSS_BAR = { width: 3.1, height: 0.42, frame: 0.09 };
+const BOSS_BAR = { width: 3.1, height: 0.42, frame: 0.09, aboveBoss: 0.5 };
 
 export type NumberLabels = { mesh: Mesh; update(view: BridgeWorldView): void };
 
@@ -97,9 +98,10 @@ export function createNumberLabels(cameraUp: Vector3, cameraPosition: Vector3): 
       for (const boss of bosses) {
         if (!boss.isPresent || boss.fallSeconds !== null) continue;
         // Moved toward the camera along its own line of sight, so that it stays over the head and nothing hides it.
-        towardCamera.set(boss.x, BOSS_HEIGHT + 0.5, boss.z).sub(cameraPosition).setLength(-3);
+        const barY = BOSS_LOOK_BY_KIND[boss.kind].height + BOSS_BAR.aboveBoss;
+        towardCamera.set(boss.x, barY, boss.z).sub(cameraPosition).setLength(-3);
         const x = boss.x + towardCamera.x;
-        const y = BOSS_HEIGHT + 0.5 + towardCamera.y;
+        const y = barY + towardCamera.y;
         const z = boss.z + towardCamera.z;
         const { width, height, frame } = BOSS_BAR;
         add(SOLID_GLYPH, x, y, z, width + frame * 2, 0,

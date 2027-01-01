@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
-import { HIGHEST_SOLDIER_POWER } from './bridge-world-view';
+import { BOSS_LOOK_BY_KIND } from './boss-look-by-kind';
+import { HIGHEST_SOLDIER_POWER, type BossKind } from './bridge-world-view';
 import { readSoldierLook, SOLDIER_LOOK_BY_POWER } from './soldier-look-by-power';
 
 /** How different two colours look: the distance between them in the Oklab space. */
@@ -19,6 +20,22 @@ function seenDifference(first: string, second: string): number {
   return Math.hypot(...a!.map((value, index) => value - b![index]!));
 }
 
+const ZOMBIES = '#e80c0a';
+const ROAD = '#a29e9f';
+
+function skinOf(kind: BossKind): string {
+  return `rgb(${BOSS_LOOK_BY_KIND[kind].colors.skin.join(', ')})`;
+}
+
+describe('the main colours of the bosses', () => {
+  it.each(['brute', 'charger', 'thrower'] satisfies BossKind[])('keeps the %s away from the others, the horde and the road', (kind) => {
+    const others = Object.keys(BOSS_LOOK_BY_KIND).filter((other) => other !== kind) as BossKind[];
+    for (const color of [...others.map(skinOf), ZOMBIES, ROAD]) {
+      expect(seenDifference(skinOf(kind), color)).toBeGreaterThan(0.12);
+    }
+  });
+});
+
 describe('the look of the soldier by power', () => {
   it('has a look for every power, and every size is clearly larger than the one before it', () => {
     expect(SOLDIER_LOOK_BY_POWER).toHaveLength(HIGHEST_SOLDIER_POWER);
@@ -35,9 +52,11 @@ describe('the look of the soldier by power', () => {
   });
 
   it.each([
-    ['the zombies', '#e80c0a', 0.25],
-    ['the brutes', '#f29e96', 0.14],
-    ['the road', '#a29e9f', 0.14],
+    ['the zombies', ZOMBIES, 0.25],
+    ['the brutes', skinOf('brute'), 0.14],
+    ['the chargers', skinOf('charger'), 0.14],
+    ['the throwers', skinOf('thrower'), 0.14],
+    ['the road', ROAD, 0.14],
   ])('keeps every colour away from that of %s', (_, color, least) => {
     for (const { uniform } of SOLDIER_LOOK_BY_POWER) expect(seenDifference(uniform, color)).toBeGreaterThan(least);
   });

@@ -3,6 +3,7 @@ import {
   CIRCLE_MARK,
   CIRCLE_MARK_SECONDS,
   STRIPE_MARK,
+  type BossAct,
   type BossKind,
   type BridgeWorldView,
   type ContainerCargo,
@@ -13,6 +14,9 @@ import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
 const CONTAINER_BY_CARGO: Record<ContainerCargo, number> = { minigun: 0, helicopter: 1 };
 /** Which boss is of each kind here, for the same reason. */
 const BOSS_BY_KIND: Record<BossKind, number> = { brute: 0, charger: 1, thrower: 2 };
+
+/** What each does here: the acts in which it shows all its parts, the stars of the charger and the rock of the thrower. */
+const ACT_BY_KIND: Record<BossKind, BossAct> = { brute: 'walking', charger: 'stunned', thrower: 'standing' };
 
 /**
  * A world that holds at once all that can ever appear in a stage. Drawing it builds the programs, the shadow programs
@@ -45,6 +49,7 @@ export function createWarmUpWorldView(): BridgeWorldView {
     boss.z = SOLDIER_Z - 14 - index * 4;
     boss.health = 100;
     boss.maxHealth = boss.health;
+    boss.act = ACT_BY_KIND[kind];
   }
   for (const [slot, shape] of [STRIPE_MARK, CIRCLE_MARK].entries()) {
     attackMarks.shape[slot] = shape;
@@ -77,5 +82,10 @@ export function createWarmUpWorldView(): BridgeWorldView {
   explosions.z[0] = SOLDIER_Z - 10;
   explosions.radius[0] = 1;
   explosions.ageSeconds[0] = 0.2;
+  explosions.x[1] = middleX;
+  explosions.z[1] = SOLDIER_Z - 10;
+  explosions.radius[1] = 1;
+  explosions.ageSeconds[1] = 0.2;
+  explosions.isDust[1] = 1;
   return view;
 }

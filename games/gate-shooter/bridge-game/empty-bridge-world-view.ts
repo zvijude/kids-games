@@ -95,6 +95,7 @@ export function createEmptyBridgeWorldView(): BridgeWorldView {
       radius: new Float32Array(EXPLOSION_CAPACITY),
       ageSeconds: new Float32Array(EXPLOSION_CAPACITY).fill(LONG_AGO_SECONDS),
       variety: new Float32Array(EXPLOSION_CAPACITY),
+      isDust: new Uint8Array(EXPLOSION_CAPACITY),
     },
     helicopter: { isActive: false, x: 0, z: 0, targetX: 0, targetZ: 0, secondsSinceShot: LONG_AGO_SECONDS },
   };

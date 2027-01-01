@@ -25,7 +25,7 @@ export function createZombieHorde(
   zombieCapacity: number,
   fallenCapacity: number,
 ): ZombieHorde {
-  // A copy, because the giant brutes are made of the same model.
+  // A copy, because the giant bosses are made of the same model.
   const figure = cloneWithSkeleton(model.figure);
   forEachMesh(figure, (mesh) => {
     const material = standardMaterialOf(mesh).clone();
