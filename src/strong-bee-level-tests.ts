@@ -3,7 +3,13 @@
 // only the solutions and the lazy strokes and calls registerStrongBeeLevelTests, registerLiftingBeeLevelTests or
 // registerOpeningBeeLevelTests.
 import { expect, test } from 'vitest';
-import { levelAcceptanceReport, MAXIMUM_HIVE_RELEASE_SECONDS, strokeWinRate, type NaiveStroke } from './level-acceptance';
+import {
+  levelAcceptanceReport,
+  MAXIMUM_HIVE_RELEASE_SECONDS,
+  playStroke,
+  strokeWinRate,
+  type NaiveStroke,
+} from './level-acceptance';
 import type { LevelDefinition, WorldPoint } from './level-definitions';
 
 // The lazy strokes are the moves a player tries on this level's own terrain, beyond the naive strokes of every level.
@@ -18,6 +24,9 @@ export type OpeningBeeLevelSolution = StrongBeeLevelSolution & { strokeThatHolds
 const LONGEST_REPORT_MILLISECONDS = 480_000;
 const LAZY_SEED_COUNT = 10;
 const LAZY_POINT_SPACING_METERS = 0.35;
+const FINGER_SEED_COUNT = 20;
+// What a finger moves between two touch events at an ordinary drawing speed: five pixels of a phone screen.
+const FINGER_TOUCH_SPACING_METERS = 0.115;
 // More than any ink limit allows: the limit is what stops the heavy strokes.
 const HEAVY_ROUND_TRIPS = 10;
 // The deploy plays every lazy stroke ten times, about four seconds a stroke. A designer probes many more strokes while
@@ -55,6 +64,33 @@ export function tracedUntilInkRunsOut(stroke: WorldPoint[]): WorldPoint[] {
     tracedStroke.push(...wayBack, ...wayForth);
   }
   return tracedStroke;
+}
+
+/**
+ * The stroke as the touch events of a finger give it, much closer together than the simulation accepts. It drops a
+ * point nearer than 0.25 m to the last one, so the drawn line cuts the corners and ends up to 0.25 m before the place
+ * where the finger left the screen: a solution whose end must be exact wins as a list of points and loses by hand.
+ * firstTouchFraction, from 0 to 1, shifts the touches along the stroke, and with them the points that are dropped.
+ */
+export function touchesOfFinger(stroke: WorldPoint[], firstTouchFraction: number): WorldPoint[] {
+  const touches = stroke.slice(0, 1);
+  let metersToNextTouch = firstTouchFraction * FINGER_TOUCH_SPACING_METERS;
+  let previousPoint: WorldPoint | undefined;
+  for (const point of stroke) {
+    if (previousPoint) {
+      const segmentX = point.x - previousPoint.x;
+      const segmentY = point.y - previousPoint.y;
+      const segmentMeters = Math.hypot(segmentX, segmentY);
+      while (metersToNextTouch < segmentMeters) {
+        const fraction = metersToNextTouch / segmentMeters;
+        touches.push({ x: previousPoint.x + segmentX * fraction, y: previousPoint.y + segmentY * fraction });
+        metersToNextTouch += FINGER_TOUCH_SPACING_METERS;
+      }
+      metersToNextTouch -= segmentMeters;
+    }
+    previousPoint = point;
+  }
+  return [...touches, ...stroke.slice(-1)];
 }
 
 export function strokeLengthMeters(stroke: WorldPoint[]): number {
@@ -124,6 +160,19 @@ export function registerOpeningBeeLevelTests(
       const levelWithStraightBees = { ...levelDefinition, beesFlyThroughOpenings: false };
       expect(strokeWinRate(levelWithStraightBees, stroke, LAZY_SEED_COUNT, 0)).toBeGreaterThanOrEqual(0.8);
       expect(strokeWinRate(levelDefinition, stroke, LAZY_SEED_COUNT, 0)).toBeLessThanOrEqual(0.15);
+    },
+    LONGEST_REPORT_MILLISECONDS,
+  );
+
+  test.each(numberedLevels)(
+    'level $levelNumber is won by its solution drawn with a finger',
+    ({ levelDefinition, levelSolution }) => {
+      let winCount = 0;
+      for (let randomSeed = 1; randomSeed <= FINGER_SEED_COUNT; randomSeed += 1) {
+        const touches = touchesOfFinger(levelSolution.solutionStroke, randomSeed / FINGER_SEED_COUNT);
+        if (playStroke(levelDefinition, touches, randomSeed).outcome === 'won') winCount += 1;
+      }
+      expect(winCount / FINGER_SEED_COUNT).toBeGreaterThanOrEqual(0.9);
     },
     LONGEST_REPORT_MILLISECONDS,
   );

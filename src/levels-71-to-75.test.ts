@@ -39,17 +39,17 @@ const LEVEL_SOLUTIONS: OpeningBeeLevelSolution[] = [
   },
   // 73: a curtain from the brow into the trough, folded in under the rock between the two caves.
   {
-    solutionStroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 8.4 }, { x: 2.8, y: 8.4 }, { x: 2.8, y: 8.8 }, { x: 4.45, y: 8.8 }, { x: 4.45, y: 11.8 }]),
-    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 0.4, y: 5.45 }, { x: 4.45, y: 5.45 }, { x: 4.45, y: 11.8 }]),
+    solutionStroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 8.4 }, { x: 2.8, y: 8.4 }, { x: 2.8, y: 8.8 }, { x: 4.45, y: 8.8 }, { x: 4.45, y: 12.1 }]),
+    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 1.25, y: 5.5 }, { x: 4.45, y: 5.5 }, { x: 4.45, y: 11.95 }]),
     lazyStrokes: [
-      { name: 'curtain from the brow', stroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 11.8 }]) },
-      { name: 'heavy curtain from the brow', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 11.8 }])) },
-      { name: 'the solution with its fold in the middle of the lower cave', stroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 9 }, { x: 2.8, y: 9 }, { x: 2.8, y: 9.4 }, { x: 4.45, y: 9.4 }, { x: 4.45, y: 11.8 }]) },
-      { name: 'the solution with its fold on the floor of the lower cave', stroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 9.6 }, { x: 2.8, y: 9.6 }, { x: 2.8, y: 10 }, { x: 4.45, y: 10 }, { x: 4.45, y: 11.8 }]) },
+      { name: 'curtain from the brow', stroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 12.1 }]) },
+      { name: 'heavy curtain from the brow', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 12.1 }])) },
+      { name: 'the solution with its fold in the middle of the lower cave', stroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 9 }, { x: 2.8, y: 9 }, { x: 2.8, y: 9.4 }, { x: 4.45, y: 9.4 }, { x: 4.45, y: 12.1 }]) },
+      { name: 'the solution with its fold on the floor of the lower cave', stroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 9.6 }, { x: 2.8, y: 9.6 }, { x: 2.8, y: 10 }, { x: 4.45, y: 10 }, { x: 4.45, y: 12.1 }]) },
       { name: 'curtain with its foot on the floor of the lower cave', stroke: pointsThrough([{ x: 1.2, y: 2.9 }, { x: 4.45, y: 2.9 }, { x: 4.45, y: 10.1 }, { x: 2.6, y: 10.1 }]) },
-      { name: 'curtain from a short arm under the roof of the upper cave', stroke: pointsThrough([{ x: 2.8, y: 5.35 }, { x: 4.45, y: 5.35 }, { x: 4.45, y: 11.8 }]) },
-      { name: 'curtain from an arm that ends over the upper pet', stroke: pointsThrough([{ x: 2, y: 5.5 }, { x: 4.45, y: 5.5 }, { x: 4.45, y: 11.8 }]) },
-      { name: 'cover of the lower cave alone', stroke: pointsThrough([{ x: 2.8, y: 8.4 }, { x: 4.45, y: 8.4 }, { x: 4.45, y: 11.8 }]) },
+      { name: 'curtain from a short arm under the roof of the upper cave', stroke: pointsThrough([{ x: 2.8, y: 5.35 }, { x: 4.45, y: 5.35 }, { x: 4.45, y: 12.1 }]) },
+      { name: 'curtain from an arm that ends over the upper pet', stroke: pointsThrough([{ x: 2, y: 5.5 }, { x: 4.45, y: 5.5 }, { x: 4.45, y: 12.1 }]) },
+      { name: 'cover of the lower cave alone', stroke: pointsThrough([{ x: 2.8, y: 8.4 }, { x: 4.45, y: 8.4 }, { x: 4.45, y: 12.1 }]) },
     ],
   },
   // 74: a lid on the roof of the cave, a leg in front of its mouth, and a latch back under its floor.
@@ -69,13 +69,13 @@ const LEVEL_SOLUTIONS: OpeningBeeLevelSolution[] = [
   },
   // 75: a line from the right bank over the pit, under the stone, and over the chimney to the bank behind it.
   {
-    solutionStroke: pointsThrough([{ x: 8.6, y: 6.65 }, { x: 7.5, y: 6.65 }, { x: 5, y: 7.2 }, { x: 2.2, y: 7.2 }, { x: 0.9, y: 6.65 }, { x: 0.5, y: 6.65 }]),
+    solutionStroke: pointsThrough([{ x: 8.6, y: 6.65 }, { x: 7.5, y: 6.65 }, { x: 5, y: 7.25 }, { x: 2.2, y: 7.25 }, { x: 0.9, y: 6.65 }, { x: 0.35, y: 6.65 }]),
     strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 8.6, y: 6.7 }, { x: 7.5, y: 6.7 }, { x: 5, y: 7.2 }, { x: 2.2, y: 7.2 }, { x: 1.35, y: 7 }]),
     lazyStrokes: [
       { name: 'line that ends in the middle of the chimney', stroke: pointsThrough([{ x: 8.6, y: 6.65 }, { x: 7.5, y: 6.65 }, { x: 5, y: 7.2 }, { x: 2.2, y: 7.2 }, { x: 1.5, y: 7.1 }]) },
       { name: 'line that ends at the edge of the chimney', stroke: pointsThrough([{ x: 8.6, y: 6.65 }, { x: 7.5, y: 6.65 }, { x: 5, y: 7.2 }, { x: 2.2, y: 7.2 }]) },
       { name: 'heavy line that ends at the edge of the chimney', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 8.6, y: 6.65 }, { x: 7.5, y: 6.65 }, { x: 5, y: 7.2 }, { x: 2.2, y: 7.2 }])) },
-      { name: 'the solution from the edge of the right bank', stroke: pointsThrough([{ x: 7.6, y: 6.65 }, { x: 5, y: 7.2 }, { x: 2.2, y: 7.2 }, { x: 0.9, y: 6.65 }, { x: 0.5, y: 6.65 }]) },
+      { name: 'the solution from the edge of the right bank', stroke: pointsThrough([{ x: 7.6, y: 6.65 }, { x: 5, y: 7.25 }, { x: 2.2, y: 7.25 }, { x: 0.9, y: 6.65 }, { x: 0.35, y: 6.65 }]) },
       { name: 'lid on the pit with its end under the stone', stroke: pointsThrough([{ x: 8.6, y: 6.7 }, { x: 7.5, y: 6.7 }, { x: 5, y: 7.2 }, { x: 4.2, y: 7.2 }]) },
       { name: 'lid on the chimney with its end under the stone', stroke: pointsThrough([{ x: 5.4, y: 7.2 }, { x: 2.2, y: 7.2 }, { x: 0.9, y: 6.65 }, { x: 0.5, y: 6.65 }]) },
     ],

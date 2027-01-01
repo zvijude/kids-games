@@ -63,20 +63,20 @@ export const LEVELS_71_TO_75: LevelDefinition[] = [
     beesFlyThroughOpenings: true,
     inkLimitMeters: 58.8,
   },
-  // 73: one curtain over two caves. Two pets lie in two caves of a cliff, one above the other, and the bees come from the open side. The line is a curtain that hangs from the brow of the cliff past both mouths. Nothing holds a plain curtain down: it slides up the cliff and the lower cave opens under its foot. An arm deep in the upper cave does hold it, and the curtain swings out around the brow like a door, away from the lower cave. The solution folds the middle of the curtain in under the rock between the two caves: the fold stops the lift before the foot leaves the trough, and the arm on the brow keeps the curtain flat on the cliff. A fold that is not right under the rock lets the curtain rise by the room above it, and that is enough to open. The trough in front of the lower cave is deeper than that small rise, and the ground falls away steeply outside it, so that a foot which swung out has nothing to lean on. Bees that aim straight at the pets press the curtain on the cliff, so against them the arm in the upper cave holds. The floors of the caves are dips, so that the pets stay in, and the caves have a wall at the back.
+  // 73: one curtain over two caves. Two pets lie in two caves of a cliff, one above the other, and the bees come from the open side. The line is a curtain that hangs from the brow of the cliff past both mouths. Nothing holds a plain curtain down: it slides up the cliff and the lower cave opens under its foot. An arm deep in the upper cave does hold it, and the curtain swings out around the brow like a door, away from the lower cave. The solution folds the middle of the curtain in under the rock between the two caves: the fold stops the lift before the foot leaves the trough, and the arm on the brow keeps the curtain flat on the cliff. A fold that is not right under the rock lets the curtain rise by the room above it, and that is enough to open. The trough in front of the lower cave is deeper than that small rise by the third of a meter that a finger leaves off the end of a line, and its inner side is high, since a foot that rises out of it lets a bee under. The ground falls away steeply outside it, so that a foot which swung out has nothing to lean on. Bees that aim straight at the pets press the curtain on the cliff, so against them the arm in the upper cave holds. The roof of the upper cave is high enough for a curtain that hangs from an arm in the cave to rise out of the trough: under a lower roof that arm stops the lift as the fold does. The floors of the caves are dips, so that the pets stay in, and the caves have a wall at the back.
   {
     petStarts: [{ x: 1.5, y: 6.85 }, { x: 1.5, y: 10.15 }],
     terrainPolygons: [
-      [{ x: 0, y: 3 }, { x: 3.6, y: 3.2 }, { x: 4, y: 3.6 }, { x: 4, y: 5 }, { x: 0, y: 5 }],
-      [{ x: 0, y: 5 }, { x: 0.3, y: 5 }, { x: 0.3, y: 7.3 }, { x: 0, y: 7.3 }],
+      [{ x: 0, y: 3 }, { x: 3.6, y: 3.2 }, { x: 4, y: 3.6 }, { x: 4, y: 4.65 }, { x: 0, y: 4.65 }],
+      [{ x: 0, y: 4.65 }, { x: 0.3, y: 4.65 }, { x: 0.3, y: 7.3 }, { x: 0, y: 7.3 }],
       [{ x: 0, y: 7.1 }, { x: 1.5, y: 7.3 }, { x: 1.5, y: 8.1 }, { x: 0, y: 8.1 }],
       [{ x: 1.5, y: 7.3 }, { x: 4, y: 7.1 }, { x: 4, y: 8.1 }, { x: 1.5, y: 8.1 }],
       [{ x: 0, y: 8.1 }, { x: 0.3, y: 8.1 }, { x: 0.3, y: 10.6 }, { x: 0, y: 10.6 }],
       [{ x: 0, y: 10.4 }, { x: 1.5, y: 10.6 }, { x: 1.5, y: 17 }, { x: 0, y: 17 }],
       [{ x: 1.5, y: 10.6 }, { x: 3.3, y: 10.4 }, { x: 3.3, y: 17 }, { x: 1.5, y: 17 }],
-      [{ x: 3.3, y: 11.4 }, { x: 4.2, y: 12.2 }, { x: 4.2, y: 17 }, { x: 3.3, y: 17 }],
-      [{ x: 4.2, y: 12.2 }, { x: 4.7, y: 12.2 }, { x: 4.7, y: 17 }, { x: 4.2, y: 17 }],
-      [{ x: 4.7, y: 12.2 }, { x: 5.1, y: 11.7 }, { x: 5.4, y: 11.7 }, { x: 5.4, y: 17 }, { x: 4.7, y: 17 }],
+      [{ x: 3.3, y: 11.1 }, { x: 4.2, y: 12.5 }, { x: 4.2, y: 17 }, { x: 3.3, y: 17 }],
+      [{ x: 4.2, y: 12.5 }, { x: 4.7, y: 12.5 }, { x: 4.7, y: 17 }, { x: 4.2, y: 17 }],
+      [{ x: 4.7, y: 12.5 }, { x: 5.1, y: 11.7 }, { x: 5.4, y: 11.7 }, { x: 5.4, y: 17 }, { x: 4.7, y: 17 }],
       [{ x: 5.4, y: 11.7 }, { x: 9, y: 14.7 }, { x: 9, y: 17 }, { x: 5.4, y: 17 }],
     ],
     spikeStrips: [],
@@ -93,7 +93,7 @@ export const LEVELS_71_TO_75: LevelDefinition[] = [
     ],
     beesLiftDrawnLine: true,
     beesFlyThroughOpenings: true,
-    inkLimitMeters: 46.4,
+    inkLimitMeters: 47.3,
   },
   // 74: a clamp on a cave behind a hanging rock. The pet lies in a cave on the right, and a big pointed rock hangs in front of its mouth, so that the way in looks like a hole between two roofs under the hives. A lid on that hole, or the anchor of level 72 from the roof to the hanging rock, shuts it for good, and the bees fly around the hanging rock and come up into the cave from below. The solution does not touch the hanging rock: it is a clamp on the cave itself, a lid on its roof, a leg down in front of the mouth, and a latch back under its floor. The latch meets the floor from below and stops the lift, and the lid on the roof carries the line; without the latch the leg rises and the bees pass under it. The hanging rock narrows toward its point: along a straight wall the bees press toward the pet, get stuck beside the rock and come too late, because a level whose pet lies still and whose line no bee holds is won three seconds after the last hive opens. For the same reason the way around the rock is short. The cave is joined to the right edge of the world, so there is no way in from behind. The hives stand over the cave and the hole, so that bees which aim straight at the pet stay on the anchor. The ground is far below, out of reach of a leg.
   {
@@ -124,7 +124,7 @@ export const LEVELS_71_TO_75: LevelDefinition[] = [
     beesFlyThroughOpenings: true,
     inkLimitMeters: 32.8,
   },
-  // 75: a lever under a hanging stone. Two pets lie in two chambers: a wide pit on the right that is open to the hives, and a closed chamber on the left whose only way in is a chimney at the far end of its roof. A stone hangs low over that roof, and the line has to pass under it to reach both. The stone holds the line down in the middle, and that is the trap: the bees gather over the pit and lift that end, the line turns under the stone like a lever, its other end goes down, and the chimney opens. The solution goes on over the chimney and lies on the bank behind it: now the end that should go down has rock under it, so the other end cannot rise. Bees that aim straight at the pets press over the pit, so against them a line that ends in the middle of the chimney holds. The gap under the stone is 0.75 meters, room for a line drawn by hand and too low for the line to turn. The banks are higher than the roof between them, so the line sags to pass under the stone. The stone is wide and tall and hangs to the right of the chimney, so that a bee has to fly around its left side. The pit widens under its bank, because in a narrow pit the bees jam over a small arch on the pet and the arch wins.
+  // 75: a lever under a hanging stone. Two pets lie in two chambers: a wide pit on the right that is open to the hives, and a closed chamber on the left whose only way in is a chimney at the far end of its roof. A stone hangs low over that roof, and the line has to pass under it to reach both. The stone holds the line down in the middle, and that is the trap: the bees gather over the pit and lift that end, the line turns under the stone like a lever, its other end goes down, and the chimney opens. The solution goes on over the chimney and lies on the bank behind it: now the end that should go down has rock under it, so the other end cannot rise. Bees that aim straight at the pets press over the pit, so against them a line that ends in the middle of the chimney holds. The gap under the stone is 0.65 meters, room for a line drawn by hand and too low for the line to turn. The stone and the left bank are fitted to a line drawn with a finger, which ends short: with a gap of 0.75 meters or a bank 7 centimeters shorter it lost one run in ten, and with a gap of 0.6 a line that only reaches the edge of the right bank wins. The banks are higher than the roof between them, so the line sags to pass under the stone. The stone is wide and tall and hangs to the right of the chimney, so that a bee has to fly around its left side. The pit widens under its bank, because in a narrow pit the bees jam over a small arch on the pet and the arch wins.
   {
     petStarts: [{ x: 6.7, y: 12 }, { x: 3.7, y: 12 }],
     terrainPolygons: [
@@ -134,10 +134,10 @@ export const LEVELS_71_TO_75: LevelDefinition[] = [
       [{ x: 5, y: 12.3 }, { x: 6.7, y: 12.5 }, { x: 6.7, y: 17 }, { x: 5, y: 17 }],
       [{ x: 4.4, y: 7.6 }, { x: 5, y: 7.6 }, { x: 5, y: 17 }, { x: 4.4, y: 17 }],
       [{ x: 2, y: 7.6 }, { x: 4.4, y: 7.6 }, { x: 4.4, y: 8.5 }, { x: 2, y: 8.5 }],
-      [{ x: 3.1, y: 6.85 }, { x: 2.9, y: 5.85 }, { x: 3.4, y: 4.65 }, { x: 4.5, y: 3.95 }, { x: 4.9, y: 5.85 }, { x: 4.7, y: 6.85 }],
+      [{ x: 3.1, y: 6.95 }, { x: 2.9, y: 5.85 }, { x: 3.4, y: 4.65 }, { x: 4.5, y: 3.95 }, { x: 4.9, y: 5.85 }, { x: 4.7, y: 6.95 }],
       [{ x: 3.7, y: 12.5 }, { x: 4.4, y: 12.3 }, { x: 4.4, y: 17 }, { x: 3.4, y: 17 }],
       [{ x: 0, y: 12 }, { x: 3.7, y: 12.5 }, { x: 3.4, y: 17 }, { x: 0, y: 17 }],
-      [{ x: 0, y: 7 }, { x: 0.9, y: 7 }, { x: 0.9, y: 8 }, { x: 0, y: 8.2 }],
+      [{ x: 0, y: 7 }, { x: 0.97, y: 7 }, { x: 0.97, y: 8 }, { x: 0, y: 8.2 }],
       [{ x: 0, y: 4.1 }, { x: 0.2, y: 4.4 }, { x: 0.2, y: 7 }, { x: 0, y: 7 }],
     ],
     spikeStrips: [],
