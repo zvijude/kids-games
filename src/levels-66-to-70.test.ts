@@ -61,7 +61,7 @@ const LEVEL_SOLUTIONS: OpeningBeeLevelSolution[] = [
       { name: 'the solution on the outside of the pillar', stroke: pointsThrough([{ x: 3.3, y: 4.55 }, { x: 5.1, y: 4.55 }, { x: 5.1, y: 10.3 }, { x: 3.3, y: 10.3 }]) },
       { name: 'the solution on the outside of the pillar, heavy', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 3.3, y: 4.55 }, { x: 5.1, y: 4.55 }, { x: 5.1, y: 10.3 }, { x: 3.3, y: 10.3 }])) },
       { name: 'outside brace that turns up behind the pillar', stroke: pointsThrough([{ x: 5.1, y: 3.6 }, { x: 5.1, y: 10.1 }, { x: 3, y: 10.1 }, { x: 3, y: 7 }]) },
-      { name: 'post outside the mouth', stroke: pointsThrough([{ x: 5.1, y: 3.6 }, { x: 5.1, y: 10.35 }]) },
+      { name: 'line from the wall to the pillar over the pet', stroke: pointsThrough([{ x: 0.4, y: 5 }, { x: 3.55, y: 5 }]) },
       { name: 'post inside the cave', stroke: pointsThrough([{ x: 3, y: 4.4 }, { x: 3, y: 10.35 }]) },
       { name: 'the solution without its lower arm', stroke: pointsThrough([{ x: 4.9, y: 4.55 }, { x: 3, y: 4.55 }, { x: 3, y: 11.5 }]) },
       { name: 'the solution without its upper arm', stroke: pointsThrough([{ x: 3, y: 4.4 }, { x: 3, y: 10.15 }, { x: 4.9, y: 10.15 }]) },
