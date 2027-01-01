@@ -1,11 +1,18 @@
 import { expect, test } from 'vitest';
-import { LAZY_PLAYERS, playAllSeeds, playGoodPlayer, winRate, type StagePlaythrough } from './bridge-acceptance';
+import {
+  HIGHEST_LAZY_WIN_RATE,
+  LAST_TEACHING_STAGE,
+  LAZY_PLAYERS,
+  LONGEST_WIN_SECONDS,
+  LOWEST_GOOD_WIN_RATE,
+  playAllSeeds,
+  playGoodPlayer,
+  SHORTEST_WIN_SECONDS,
+  winRate,
+  type StagePlaythrough,
+} from './bridge-acceptance';
 import { createMarkIgnoringPlayer } from './scripted-players';
 
-/** Up to this stage the game still teaches, and a player who does not read the road may win too. */
-const LAST_TEACHING_STAGE = 2;
-const LOWEST_GOOD_WIN_RATE = 0.9;
-const HIGHEST_LAZY_WIN_RATE = 0.15;
 /** Not a limit of the game: hundreds of stages are played, and a busy machine needs several times as long as an idle one. */
 export const LONGEST_CHECK_MILLISECONDS = 400_000;
 
@@ -22,8 +29,8 @@ export function checkBridgeStage(stageNumber: number): void {
       console.log(`stage ${stageNumber} good player who ignores the marks: ${ignoringRate.toFixed(2)}`);
       expect(winRate(playthroughs)).toBeGreaterThanOrEqual(LOWEST_GOOD_WIN_RATE);
       for (const { seconds } of wins) {
-        expect(seconds).toBeGreaterThanOrEqual(30);
-        expect(seconds).toBeLessThanOrEqual(90);
+        expect(seconds).toBeGreaterThanOrEqual(SHORTEST_WIN_SECONDS);
+        expect(seconds).toBeLessThanOrEqual(LONGEST_WIN_SECONDS);
       }
     },
     LONGEST_CHECK_MILLISECONDS,
