@@ -36,6 +36,7 @@ import {
   zombieColumnX,
   type BridgeStagePlan,
 } from './bridge-stage-plan';
+import { blendShareOf, createPreviousPlaces, type PreviousPlaces } from './drawn-world-view';
 import { createEmptyBridgeWorldView } from './empty-bridge-world-view';
 
 export type BridgePhase = 'waiting' | 'running' | 'won' | 'lost';
@@ -96,6 +97,8 @@ const HELICOPTER_BRUTE_SHOT_EVERY = 3;
 
 export class BridgeSimulation {
   readonly view: BridgeWorldView = createEmptyBridgeWorldView();
+  /** For drawn-world-view.ts, which draws between the last two steps. No rule of the game reads it. */
+  readonly previousPlaces: PreviousPlaces = createPreviousPlaces();
 
   private readonly plan: BridgeStagePlan;
   private readonly random: () => number;
@@ -110,6 +113,8 @@ export class BridgeSimulation {
   /** The zombies live in slots of these arrays; the view gets a packed copy in every step. */
   private readonly zombieX = new Float32Array(ZOMBIE_CAPACITY);
   private readonly zombieZ = new Float32Array(ZOMBIE_CAPACITY);
+  private readonly zombiePreviousX = new Float32Array(ZOMBIE_CAPACITY);
+  private readonly zombiePreviousZ = new Float32Array(ZOMBIE_CAPACITY);
   private readonly zombieStride = new Float32Array(ZOMBIE_CAPACITY);
   private readonly zombieVariety = new Float32Array(ZOMBIE_CAPACITY);
   private readonly zombieHealth = new Float32Array(ZOMBIE_CAPACITY);
@@ -141,6 +146,8 @@ export class BridgeSimulation {
     // One step of walking before the first picture: it puts whoever the plan placed inside a container behind it.
     this.advanceBrutes();
     this.advanceZombieColumns();
+    // That step is no part of the picture: until the first touch everything stands.
+    this.rememberPlaces();
     this.packZombiesIntoView();
   }
 
@@ -158,6 +165,16 @@ export class BridgeSimulation {
 
   get soldierTargetX(): number {
     return this.targetX;
+  }
+
+  /** Where he is drawn: under the finger already in the frames that come between two steps. Once he fell he stays. */
+  get drawnSoldierX(): number {
+    return this.currentPhase === 'lost' ? this.view.soldier.x : this.targetX;
+  }
+
+  /** How far the picture is between `previousPlaces` and `view` after the time that was given to `step`. */
+  get blendShare(): number {
+    return blendShareOf(this.unspentSeconds, STEP_SECONDS);
   }
 
   start(): void {
@@ -181,6 +198,8 @@ export class BridgeSimulation {
 
   private advanceOneStep(): void {
     if (this.currentPhase === 'waiting') return;
+    this.rememberPlaces();
+    this.previousPlaces.secondsToView = STEP_SECONDS;
     this.runningSeconds += STEP_SECONDS;
     this.advanceEffects();
     this.enterFromFarEnd();
@@ -196,13 +215,31 @@ export class BridgeSimulation {
     this.packZombiesIntoView();
   }
 
+  /** Before anything moves. Whatever enters a slot later in the same step writes its own first place over this one. */
+  private rememberPlaces(): void {
+    const { previousPlaces, view } = this;
+    this.zombiePreviousX.set(this.zombieX);
+    this.zombiePreviousZ.set(this.zombieZ);
+    previousPlaces.tracerZ.set(view.tracers.z);
+    previousPlaces.panelZ.set(view.panels.z);
+    for (let index = 0; index < view.bosses.length; index++) {
+      previousPlaces.bossX[index] = view.bosses[index]!.x;
+      previousPlaces.bossZ[index] = view.bosses[index]!.z;
+    }
+    for (let index = 0; index < view.containers.length; index++) {
+      previousPlaces.containerFrontZ[index] = view.containers[index]!.frontZ;
+    }
+    previousPlaces.helicopterX = view.helicopter.x;
+    previousPlaces.helicopterZ = view.helicopter.z;
+  }
+
   /** The planned thing is on the visible road from now on. In the first call this is all that starts near. */
   private hasEntered(startZ: number, speed: number): boolean {
     return startZ + speed * this.runningSeconds > HIDDEN_FAR_Z;
   }
 
   private enterFromFarEnd(): void {
-    const { plan, view } = this;
+    const { plan, previousPlaces, view } = this;
     for (;;) {
       const planned = plan.zombies[this.nextPlannedZombie];
       if (planned === undefined || !this.hasEntered(planned.startZ, plan.zombieWalkSpeed)) break;
@@ -211,6 +248,8 @@ export class BridgeSimulation {
       this.nextPlannedZombie += 1;
       this.zombieX[slot] = zombieColumnX(planned.column);
       this.zombieZ[slot] = Math.max(HIDDEN_FAR_Z, planned.startZ);
+      this.zombiePreviousX[slot] = this.zombieX[slot]!;
+      this.zombiePreviousZ[slot] = this.zombieZ[slot]!;
       this.zombieStride[slot] = this.random();
       this.zombieVariety[slot] = this.random();
       this.zombieHealth[slot] = ZOMBIE_HEALTH;
@@ -221,6 +260,7 @@ export class BridgeSimulation {
       if (startZ === undefined || !this.hasEntered(startZ, PANEL_SPEED)) break;
       this.nextPlannedPanel += 1;
       view.panels.z[this.nextPanelSlot] = Math.max(HIDDEN_FAR_Z, startZ);
+      previousPlaces.panelZ[this.nextPanelSlot] = view.panels.z[this.nextPanelSlot]!;
       view.panels.visible[this.nextPanelSlot] = 1;
       this.nextPanelSlot = (this.nextPanelSlot + 1) % PANEL_CAPACITY;
     }
@@ -228,10 +268,12 @@ export class BridgeSimulation {
       const planned = plan.brutes[this.nextPlannedBrute];
       if (planned === undefined || !this.hasEntered(planned.startZ, BRUTE_SPEED)) break;
       const boss = view.bosses[this.nextPlannedBrute]!;
-      this.nextPlannedBrute += 1;
       boss.isPresent = true;
       boss.x = planned.x;
       boss.z = Math.max(HIDDEN_FAR_Z, planned.startZ);
+      previousPlaces.bossX[this.nextPlannedBrute] = boss.x;
+      previousPlaces.bossZ[this.nextPlannedBrute] = boss.z;
+      this.nextPlannedBrute += 1;
       boss.health = planned.health;
       boss.maxHealth = planned.health;
     }
@@ -239,10 +281,11 @@ export class BridgeSimulation {
       const planned = plan.containers[this.nextPlannedContainer];
       if (planned === undefined || !this.hasEntered(planned.startFrontZ, CONTAINER_SPEED)) break;
       const container = view.containers[this.nextPlannedContainer]!;
-      this.nextPlannedContainer += 1;
       container.isPresent = true;
       container.x = CONTAINER_X;
       container.frontZ = Math.max(HIDDEN_FAR_Z, planned.startFrontZ);
+      previousPlaces.containerFrontZ[this.nextPlannedContainer] = container.frontZ;
+      this.nextPlannedContainer += 1;
       container.remainingHits = planned.hits;
       container.cargo = planned.cargo;
     }
@@ -292,6 +335,7 @@ export class BridgeSimulation {
     tracers.active[slot] = 1;
     tracers.x[slot] = x;
     tracers.z[slot] = z;
+    this.previousPlaces.tracerZ[slot] = z;
     tracers.power[slot] = power;
     this.tracerEndZ[slot] = z - BULLET_RANGE;
     this.tracerDamage[slot] = x > LEFT_LANE.maxX ? 0 : BULLET_DAMAGE_BY_POWER[power]!;
@@ -586,6 +630,8 @@ export class BridgeSimulation {
     helicopter.isActive = true;
     helicopter.x = x;
     helicopter.z = z;
+    this.previousPlaces.helicopterX = x;
+    this.previousPlaces.helicopterZ = z;
     helicopter.targetX = x;
     helicopter.targetZ = z;
     helicopter.secondsSinceShot = 0;
@@ -658,11 +704,14 @@ export class BridgeSimulation {
   }
 
   private packZombiesIntoView(): void {
+    const { previousPlaces } = this;
     const { zombies } = this.view;
     let count = 0;
     const pack = (zombie: number): void => {
       zombies.x[count] = this.zombieX[zombie]!;
       zombies.z[count] = this.zombieZ[zombie]!;
+      previousPlaces.zombieX[count] = this.zombiePreviousX[zombie]!;
+      previousPlaces.zombieZ[count] = this.zombiePreviousZ[zombie]!;
       zombies.stride[count] = this.zombieStride[zombie]!;
       zombies.variety[count] = this.zombieVariety[zombie]!;
       count += 1;

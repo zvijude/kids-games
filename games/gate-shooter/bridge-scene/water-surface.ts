@@ -12,6 +12,8 @@ export function createWaterSurface(noise: Texture): WaterSurface {
   const material = new ShaderMaterial({ uniforms, vertexShader: VERTEX_SHADER, fragmentShader: FRAGMENT_SHADER });
   const mesh = new Mesh(new PlaneGeometry(260, 260).rotateX(-Math.PI / 2).translate(0, WATER_Y, -80), material);
   mesh.frustumCulled = false;
+  // Last of all that is solid, after the bridge: its waves are costly, and the bridge hides most of them.
+  mesh.renderOrder = 2;
   return {
     mesh,
     update(seconds) {

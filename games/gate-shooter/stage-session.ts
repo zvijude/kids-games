@@ -1,4 +1,6 @@
 import { BridgeSimulation } from './bridge-game/bridge-simulation';
+import { createDrawnWorld, type DrawnWorld } from './bridge-game/drawn-world-view';
+import type { BridgeWorldView } from './bridge-scene/bridge-world-view';
 import {
   continuationAfterStage,
   doesStageStartByItself,
@@ -12,12 +14,14 @@ export class StageSession {
   private readonly random: () => number;
   private currentStageNumber: number;
   private currentSimulation: BridgeSimulation;
+  private currentDrawnWorld: DrawnWorld;
   private currentSecondsSinceEnd: number | null = null;
 
   constructor(stageNumber: number, random: () => number) {
     this.random = random;
     this.currentStageNumber = stageNumber;
     this.currentSimulation = new BridgeSimulation(stageNumber, pickLayoutSeed(random));
+    this.currentDrawnWorld = createDrawnWorld(this.currentSimulation.view, this.currentSimulation.previousPlaces);
   }
 
   get stageNumber(): number {
@@ -32,6 +36,11 @@ export class StageSession {
   /** Null until the stage was won or lost. */
   get secondsSinceEnd(): number | null {
     return this.currentSecondsSinceEnd;
+  }
+
+  /** The world as the screen shows it after the last `advance`. Another object after every opening of a stage. */
+  readDrawnView(): BridgeWorldView {
+    return this.currentDrawnWorld.readAt(this.currentSimulation.blendShare, this.currentSimulation.drawnSoldierX);
   }
 
   touch(): void {
@@ -70,6 +79,7 @@ export class StageSession {
   private open(stageNumber: number, openingReason: StageOpeningReason): void {
     this.currentStageNumber = stageNumber;
     this.currentSimulation = new BridgeSimulation(stageNumber, pickLayoutSeed(this.random));
+    this.currentDrawnWorld = createDrawnWorld(this.currentSimulation.view, this.currentSimulation.previousPlaces);
     this.currentSecondsSinceEnd = null;
     if (doesStageStartByItself(openingReason)) this.currentSimulation.start();
   }

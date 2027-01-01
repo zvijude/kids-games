@@ -12,7 +12,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createSeededRandom } from '../seeded-random';
 import { BRIDGE_FAR_Z, BRIDGE_NEAR_Z, DIVIDER_NEAR_Z, LEFT_LANE, RAIL_REACH, RIGHT_LANE, WATER_Y } from './bridge-layout';
-import { paintGeometry } from './scene-models';
+import { forEachMesh, paintGeometry } from './scene-models';
 
 const DECK_TILE_LENGTH = 16;
 const DECK_THICKNESS = 1.1;
@@ -25,10 +25,15 @@ const STONE_DARK = '#9b968f';
 const RAIL = '#5b616c';
 const RAIL_DARK = '#3f444e';
 
-/** The decks, the rails, the pillars and the painted lines: nothing here ever moves. */
+/**
+ * The decks, the rails, the pillars and the painted lines: nothing here ever moves. They fill most of the screen, so
+ * they are drawn after whatever stands on them: a pixel that is already covered is not painted again.
+ */
 export function createBridgeStructure(): Group {
   const group = new Group();
   group.add(createDecks(), createSolids());
+  // Only on the meshes: the order of a group goes before that of any mesh outside it, the water too.
+  forEachMesh(group, (mesh) => (mesh.renderOrder = 1));
   return group;
 }
 

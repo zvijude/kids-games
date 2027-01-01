@@ -32,7 +32,6 @@ import { createSoldierFigure } from './soldier-figure';
 import { createWaterSurface } from './water-surface';
 import { createZombieHorde } from './zombie-horde';
 
-const MAX_PIXEL_RATIO = 2;
 const SHADOW_MAP = { width: 1024, height: 4096 };
 const TALLEST_THING = 7;
 
@@ -43,6 +42,8 @@ export type BridgeRenderer = {
    */
   draw(view: BridgeWorldView, seconds: number): void;
   resize(cssWidth: number, cssHeight: number): void;
+  /** Empties the canvas: in a frame that shows the scene it comes before `draw`. */
+  setPixelRatio(pixelRatio: number): void;
   /** How far the road under the soldier moves for one CSS pixel of the screen. */
   roadUnitsPerCssPixel(): number;
   drawCalls(): number;
@@ -50,7 +51,6 @@ export type BridgeRenderer = {
 
 export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneModels): BridgeRenderer {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   // The shadows are drawn inside the same frame, and the count has to hold them too.
@@ -118,6 +118,7 @@ export function createBridgeRenderer(canvas: HTMLCanvasElement, models: SceneMod
       renderer.setSize(width, height, false);
       aimCamera(width / height);
     },
+    setPixelRatio: (pixelRatio) => renderer.setPixelRatio(pixelRatio),
     roadUnitsPerCssPixel() {
       return (visibleHalfWidth(camera.aspect, 0, SOLDIER_Z) * 2) / cssWidth;
     },

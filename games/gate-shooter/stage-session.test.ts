@@ -22,6 +22,20 @@ describe('StageSession', () => {
     expect(session.simulation.soldierTargetX).toBeCloseTo(startX + 1);
   });
 
+  it('draws the soldier under the finger in a frame that brings no step, and the new world of a new stage', () => {
+    const session = new StageSession(1, alwaysFirstSeed);
+    session.touch();
+    session.advance(FRAME_SECONDS);
+    session.dragSoldier(1.5);
+    session.advance(0);
+    const drawnBefore = session.readDrawnView();
+    expect(drawnBefore.soldier.x).toBe(session.simulation.soldierTargetX);
+    expect(drawnBefore.soldier.x).not.toBe(session.simulation.view.soldier.x);
+    session.restart();
+    expect(session.readDrawnView().soldier).not.toBe(drawnBefore.soldier);
+    expect(session.readDrawnView().soldier.x).toBe(session.simulation.soldierTargetX);
+  });
+
   it('opens the same stage from its beginning after the restart button', () => {
     const session = new StageSession(3, alwaysFirstSeed);
     session.touch();

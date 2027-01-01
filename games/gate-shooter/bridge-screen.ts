@@ -1,9 +1,11 @@
 import { attachBridgeDragInput } from './bridge-drag-input';
+import { createWarmUpWorldView } from './bridge-game/warm-up-world-view';
 import { createBridgeHud, showLoadFailure } from './bridge-hud';
 import { bridgeHudStateOf } from './bridge-hud-state';
 import { readBridgePictureRequest, type BridgePictureRequest } from './bridge-picture-request';
 import { createBridgeRenderer, type BridgeRenderer } from './bridge-scene/bridge-renderer';
 import { loadSceneModels } from './bridge-scene/scene-models';
+import { createPixelRatioWatch, watchFrameTime, type PixelRatioWatch } from './pixel-ratio-watch';
 import { loadShooterSavedProgress, saveStageReached } from './shooter-saved-progress';
 import { continuationAfterStage, stageNumberToOpen, type StageResult } from './stage-flow';
 import { StageSession } from './stage-session';
@@ -20,11 +22,13 @@ export async function startBridgeScreen(canvas: HTMLCanvasElement, hudElement: H
   canvas.addEventListener('webglcontextrestored', () => window.location.reload());
   try {
     const renderer = createBridgeRenderer(canvas, await loadSceneModels());
+    const pixelRatioWatch = createPixelRatioWatch(window.devicePixelRatio);
+    renderer.setPixelRatio(pixelRatioWatch.pixelRatio);
     const fitToScreen = (): void => renderer.resize(window.innerWidth, window.innerHeight);
     fitToScreen();
     window.addEventListener('resize', fitToScreen);
     const pictureRequest = readBridgePictureRequest(window.location.search);
-    if (pictureRequest === null) playStages(canvas, hudElement, renderer);
+    if (pictureRequest === null) playStages(canvas, hudElement, renderer, pixelRatioWatch);
     else await showPicture(hudElement, renderer, pictureRequest);
   } catch (error) {
     showLoadFailure(hudElement, () => window.location.reload());
@@ -32,7 +36,12 @@ export async function startBridgeScreen(canvas: HTMLCanvasElement, hudElement: H
   }
 }
 
-function playStages(canvas: HTMLCanvasElement, hudElement: HTMLElement, renderer: BridgeRenderer): void {
+function playStages(
+  canvas: HTMLCanvasElement,
+  hudElement: HTMLElement,
+  renderer: BridgeRenderer,
+  pixelRatioWatch: PixelRatioWatch,
+): void {
   const session = new StageSession(stageNumberToOpen(loadShooterSavedProgress()), Math.random);
   const hud = createBridgeHud(hudElement, {
     restart: () => session.restart(),
@@ -52,7 +61,11 @@ function playStages(canvas: HTMLCanvasElement, hudElement: HTMLElement, renderer
     const result = session.advance(frameSeconds);
     if (result === 'won') saveStageReached(continuationAfterStage(session.stageNumber, result).stageNumber);
     if (result !== null) vibrate(VIBRATION_BY_RESULT[result]);
-    renderer.draw(session.simulation.view, sceneSeconds);
+    if (watchFrameTime(pixelRatioWatch, elapsedSeconds)) renderer.setPixelRatio(pixelRatioWatch.pixelRatio);
+    // The browser shows only what the canvas holds when this function ends, so the warm-up, covered here by the real
+    // picture, is never seen.
+    if (isFirstFrame) renderer.draw(createWarmUpWorldView(), 0);
+    renderer.draw(session.readDrawnView(), sceneSeconds);
     hud.show(bridgeHudStateOf(session));
     if (isFirstFrame) markSceneReady(renderer);
   };
