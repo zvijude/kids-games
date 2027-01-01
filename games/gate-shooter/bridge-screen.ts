@@ -64,7 +64,10 @@ function playStages(
     if (watchFrameTime(pixelRatioWatch, elapsedSeconds)) renderer.setPixelRatio(pixelRatioWatch.pixelRatio);
     // The browser shows only what the canvas holds when this function ends, so the warm-up, covered here by the real
     // picture, is never seen.
-    if (isFirstFrame) renderer.draw(createWarmUpWorldView(), 0);
+    // Twice: in its very first frame three.js draws the shadows before it has counted the lights that throw them, and
+    // builds all the shadow programs again in the second one. What is not in that second frame would be built, and
+    // freeze the picture, when it first comes down the road.
+    if (isFirstFrame) for (let time = 0; time < 2; time++) renderer.draw(createWarmUpWorldView(), 0);
     renderer.draw(session.readDrawnView(), sceneSeconds);
     hud.show(bridgeHudStateOf(session));
     if (isFirstFrame) markSceneReady(renderer);
