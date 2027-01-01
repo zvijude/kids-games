@@ -12,6 +12,7 @@ import { LEVELS_56_TO_60 } from './levels-56-to-60';
 import { LEVELS_61_TO_65 } from './levels-61-to-65';
 import { LEVELS_66_TO_70 } from './levels-66-to-70';
 import { LEVELS_71_TO_75 } from './levels-71-to-75';
+import { LEVELS_76_TO_80 } from './levels-76-to-80';
 
 // One entry per level file, in the order of the game. firstLevelNumber is the number the player sees on the first
 // level of a full game; the level pictures are named by it, so a picture keeps its name while an earlier file is
@@ -30,6 +31,7 @@ export const LEVEL_RANGES: { firstLevelNumber: number; levelDefinitions: LevelDe
   { firstLevelNumber: 61, levelDefinitions: LEVELS_61_TO_65 },
   { firstLevelNumber: 66, levelDefinitions: LEVELS_66_TO_70 },
   { firstLevelNumber: 71, levelDefinitions: LEVELS_71_TO_75 },
+  { firstLevelNumber: 76, levelDefinitions: LEVELS_76_TO_80 },
 ];
 
 export const LEVEL_DEFINITIONS: LevelDefinition[] = LEVEL_RANGES.flatMap(({ levelDefinitions }) => levelDefinitions);
