@@ -37,18 +37,18 @@ export const LEVELS_66_TO_70: LevelDefinition[] = [
     beesFlyThroughOpenings: true,
     inkLimitMeters: 46.8,
   },
-  // 67: a see-saw. The pet lies in a cavern under a wide mouth on the left, where the bees gather, and the far end of the line lies under the foot of the right cliff. A bar from the left ledge over the support to the cliff shuts everything while it lies. The bees pull its left end up, the stone over the support stops it in the middle, and the bar turns around the stone: the far end, which nobody touches, goes down below the foot of the cliff and opens there. A bee that aims straight never flies over the stone to the far side, so against those bees the plain bar holds. The solution is the same bar with a hook that goes up along the cliff: while the bar turns and sinks, the hook slides down beside the rock and keeps the side shut. In level 62 the bar turned around the left rim and its far end went up; here the rim is high above the bar and the turn is the other way, so an end that is only long enough does not help. The rim starts more than two meters above the ledge, so that the left end has where to rise. The foot of the cliff is half a meter under the bar: a longer cliff would keep the far end of a plain bar shut. The support is small and has air on both of its sides, so that the sinking end meets no floor. The cavern is deep, so a line drawn from wall to wall inside it falls away.
+  // 67: a see-saw. The pet lies in a cavern under a wide mouth on the left, where the bees gather, and the far end of the line lies under the foot of the right cliff. A bar from the left ledge over the support to the cliff shuts everything while it lies. The bees pull its left end up, the stone over the support stops it in the middle, and the bar turns around the stone: the far end, which nobody touches, goes down below the foot of the cliff and opens there. A bee that aims straight never flies over the stone to the far side, so against those bees the plain bar holds. The solution is the same bar with a hook that goes up along the cliff: while the bar turns and sinks, the hook slides down beside the rock and keeps the side shut. In level 62 the bar turned around the left rim and its far end went up; here the rim is high above the bar and the turn is the other way, so an end that is only long enough does not help. The rim starts more than two meters above the ledge, so that the left end has where to rise. The foot of the cliff is half a meter under the bar: a longer cliff would keep the far end of a plain bar shut. The support is small and has air on both of its sides, so that the sinking end meets no floor. The cavern is deep and the left ledge is thinner at the wall, so a line drawn from wall to wall inside the cavern falls away, and when it is lifted one end goes up into the corner and the other comes off its wall. The cliff reaches up to the hives: on a lower one a straight line that lies on its top and on the rim wins most runs.
   {
-    petStarts: [{ x: 2.6, y: 13 }],
+    petStarts: [{ x: 2.6, y: 13.9 }],
     terrainPolygons: [
       [{ x: 0, y: 3.6 }, { x: 1, y: 4 }, { x: 1.5, y: 4.6 }, { x: 1.5, y: 5.3 }, { x: 0, y: 5.3 }],
       [{ x: 0, y: 5.3 }, { x: 0.3, y: 5.3 }, { x: 0.3, y: 8.1 }, { x: 0, y: 8.1 }],
-      [{ x: 0, y: 8.1 }, { x: 1.9, y: 8.1 }, { x: 1.7, y: 9 }, { x: 0, y: 9.5 }],
+      [{ x: 0, y: 8.1 }, { x: 1.9, y: 8.1 }, { x: 1.7, y: 9 }, { x: 0, y: 8.6 }],
       [{ x: 4.7, y: 8.1 }, { x: 5.5, y: 8.1 }, { x: 5.6, y: 8.9 }, { x: 5.1, y: 9.3 }, { x: 4.6, y: 8.9 }],
       [{ x: 5.5, y: 7.35 }, { x: 5.3, y: 6.2 }, { x: 5.7, y: 5 }, { x: 6.4, y: 4.6 }, { x: 7, y: 5.2 }, { x: 7.1, y: 6.6 }, { x: 6.9, y: 7.35 }],
-      [{ x: 8.31, y: 4 }, { x: 9, y: 3.7 }, { x: 9, y: 8 }, { x: 8.31, y: 8 }],
-      [{ x: 0, y: 13 }, { x: 2.6, y: 13.6 }, { x: 2.6, y: 17 }, { x: 0, y: 17 }],
-      [{ x: 2.6, y: 13.6 }, { x: 9, y: 12.9 }, { x: 9, y: 17 }, { x: 2.6, y: 17 }],
+      [{ x: 8.31, y: 2.1 }, { x: 9, y: 1.9 }, { x: 9, y: 8 }, { x: 8.31, y: 8 }],
+      [{ x: 0, y: 13.9 }, { x: 2.6, y: 14.5 }, { x: 2.6, y: 17 }, { x: 0, y: 17 }],
+      [{ x: 2.6, y: 14.5 }, { x: 9, y: 13.8 }, { x: 9, y: 17 }, { x: 2.6, y: 17 }],
     ],
     spikeStrips: [],
     looseBoxes: [],

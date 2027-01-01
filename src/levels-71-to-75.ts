@@ -35,17 +35,17 @@ export const LEVELS_71_TO_75: LevelDefinition[] = [
     beesFlyThroughOpenings: true,
     inkLimitMeters: 38.1,
   },
-  // 72: an anchor hung through the roof. The cavern has two holes in its roof: a wide mouth right under the hives and, behind a tall crest, a narrow chimney. A lid on the mouth is lifted, and a line under the roof falls to the floor. The anchor does both: a bar on the two banks of the mouth holds it up, a stem goes down through the mouth, and a long foot under the roof holds it down. The foot is the second thought: the anchor that closes the mouth is complete and never moves, and the bees leave it, cross the crest and come down the chimney, so the foot has to run on under the roof past the far side of the chimney. Bees that aim straight at the pet stay over the mouth, so against them the anchor that ends before the far side holds. The crest is tall and the hives stand to the left of it, so that those straight bees do not stray into the chimney. The chimney is close to the mouth and the roof goes on to the right of it, so that when the anchor tips by the little room it has the foot still closes. The stub on the left wall keeps the bar from sliding that way. The pet lies in a dip of the floor, far under the foot.
+  // 72: an anchor hung through the roof. The cavern has two holes in its roof: a wide mouth right under the hives and, behind a tall crest, a narrow chimney. A lid on the mouth is lifted, and a line under the roof falls to the floor. The anchor does both: a bar on the two banks of the mouth holds it up, a stem goes down through the mouth, and a long foot under the roof holds it down. The foot is the second thought: the anchor that closes the mouth is complete and never moves, and the bees leave it, cross the crest and come down the chimney, so the foot has to run on under the roof past the far side of the chimney. Bees that aim straight at the pet stay over the mouth, so against them the anchor that ends before the far side holds. The crest is tall and the hives stand to the left of it, so that those straight bees do not stray into the chimney. The chimney is close to the mouth and the roof goes on to the right of it, so that when the anchor tips by the little room it has the foot still closes. The stub on the left wall keeps the bar from sliding that way. The pet lies in a dip of the floor, far under the foot: the cavern is six meters deep, since in one that is a meter shallower a line from wall to wall under the roof is lifted back before the bees enter, and wins two runs in five.
   {
-    petStarts: [{ x: 2.6, y: 12.4 }],
+    petStarts: [{ x: 2.6, y: 13.6 }],
     terrainPolygons: [
       [{ x: 0, y: 6.4 }, { x: 1.8, y: 6.4 }, { x: 1.8, y: 7.6 }, { x: 0, y: 7.6 }],
       [{ x: 0, y: 4.8 }, { x: 0.35, y: 4.9 }, { x: 0.35, y: 6.4 }, { x: 0, y: 6.4 }],
       [{ x: 4.5, y: 6.4 }, { x: 6.1, y: 6.4 }, { x: 6.1, y: 7.6 }, { x: 4.5, y: 7.6 }],
       [{ x: 5.8, y: 6.4 }, { x: 5.75, y: 3 }, { x: 5.95, y: 2.6 }, { x: 6.1, y: 3.2 }, { x: 6.1, y: 6.4 }],
       [{ x: 7.1, y: 4.8 }, { x: 9, y: 4.3 }, { x: 9, y: 7.6 }, { x: 7.1, y: 7.6 }],
-      [{ x: 0, y: 12.3 }, { x: 2.6, y: 13 }, { x: 2.6, y: 17 }, { x: 0, y: 17 }],
-      [{ x: 2.6, y: 13 }, { x: 9, y: 12.3 }, { x: 9, y: 17 }, { x: 2.6, y: 17 }],
+      [{ x: 0, y: 13.5 }, { x: 2.6, y: 14.2 }, { x: 2.6, y: 17 }, { x: 0, y: 17 }],
+      [{ x: 2.6, y: 14.2 }, { x: 9, y: 13.5 }, { x: 9, y: 17 }, { x: 2.6, y: 17 }],
     ],
     spikeStrips: [],
     looseBoxes: [],

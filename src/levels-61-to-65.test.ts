@@ -11,10 +11,10 @@ const LEVEL_SOLUTIONS: OpeningBeeLevelSolution[] = [
   // 61: a sling under the island with an arm along each bank up to the cliff.
   {
     solutionStroke: pointsThrough([{ x: 1.15, y: 5.54 }, { x: 2.5, y: 6.3 }, { x: 3.3, y: 6.35 }, { x: 3.3, y: 8.2 }, { x: 5.7, y: 8.2 }, { x: 5.7, y: 6.35 }, { x: 6.5, y: 6.3 }, { x: 7.85, y: 5.54 }]),
-    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 1.5, y: 5.74 }, { x: 2.5, y: 6.3 }, { x: 3.3, y: 6.35 }, { x: 3.3, y: 8.2 }, { x: 5.7, y: 8.2 }, { x: 5.7, y: 6.35 }, { x: 6.5, y: 6.3 }, { x: 7.5, y: 5.74 }]),
+    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 0.25, y: 8.75 }, { x: 8.75, y: 8.75 }]),
     lazyStrokes: [
       { name: 'lid over the island from bank to bank', stroke: pointsThrough([{ x: 1.5, y: 5.7 }, { x: 3.6, y: 5.45 }, { x: 5.4, y: 5.45 }, { x: 7.5, y: 5.7 }]) },
-      { name: 'heavy lid over the island from bank to bank', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 1.5, y: 5.7 }, { x: 3.6, y: 5.45 }, { x: 5.4, y: 5.45 }, { x: 7.5, y: 5.7 }])) },
+      { name: 'sling with arms that end short of the cliffs', stroke: pointsThrough([{ x: 1.5, y: 5.74 }, { x: 2.5, y: 6.3 }, { x: 3.3, y: 6.35 }, { x: 3.3, y: 8.2 }, { x: 5.7, y: 8.2 }, { x: 5.7, y: 6.35 }, { x: 6.5, y: 6.3 }, { x: 7.5, y: 5.74 }]) },
       { name: 'lid over the island from cliff to cliff', stroke: pointsThrough([{ x: 1.15, y: 5.54 }, { x: 2.5, y: 6.3 }, { x: 3.5, y: 5.4 }, { x: 5.5, y: 5.4 }, { x: 6.5, y: 6.3 }, { x: 7.85, y: 5.54 }]) },
       { name: 'sling with arms that end at the rims of the shaft', stroke: pointsThrough([{ x: 2.5, y: 6.3 }, { x: 3.3, y: 6.35 }, { x: 3.3, y: 8.2 }, { x: 5.7, y: 8.2 }, { x: 5.7, y: 6.35 }, { x: 6.5, y: 6.3 }]) },
       { name: 'sling with arms that end in the middle of the banks', stroke: pointsThrough([{ x: 1.9, y: 5.96 }, { x: 2.5, y: 6.3 }, { x: 3.3, y: 6.35 }, { x: 3.3, y: 8.2 }, { x: 5.7, y: 8.2 }, { x: 5.7, y: 6.35 }, { x: 6.5, y: 6.3 }, { x: 7.1, y: 5.96 }]) },
@@ -25,16 +25,17 @@ const LEVEL_SOLUTIONS: OpeningBeeLevelSolution[] = [
   },
   // 62: a bar from the pocket under the left rim, across the chimney, up to the right cliff.
   {
-    solutionStroke: pointsThrough([{ x: 0.7, y: 7.82 }, { x: 8.1, y: 7.82 }]),
-    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 0.7, y: 7.82 }, { x: 6.8, y: 7.82 }]),
+    solutionStroke: pointsThrough([{ x: 0.7, y: 7.82 }, { x: 8.32, y: 7.82 }]),
+    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 0.2, y: 12.2 }, { x: 8.8, y: 12.2 }]),
     lazyStrokes: [
-      { name: 'bar that ends at the edge of the tower', stroke: pointsThrough([{ x: 0.7, y: 7.82 }, { x: 6.4, y: 7.82 }]) },
+      { name: 'bar that ends under the tower', stroke: pointsThrough([{ x: 0.7, y: 7.82 }, { x: 5.5, y: 7.82 }]) },
+      { name: 'bar that ends in the middle of the chimney', stroke: pointsThrough([{ x: 0.7, y: 7.82 }, { x: 7.1, y: 7.82 }]) },
+      { name: 'bar that ends a meter before the cliff', stroke: pointsThrough([{ x: 0.7, y: 7.82 }, { x: 7.4, y: 7.82 }]) },
       { name: 'heavy bar that ends in the chimney', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 0.7, y: 7.82 }, { x: 7.2, y: 7.82 }])) },
       { name: 'bar on the ledges that is not under the rim and ends in the chimney', stroke: pointsThrough([{ x: 1.8, y: 7.82 }, { x: 7.2, y: 7.82 }]) },
-      { name: 'plug in the wide mouth', stroke: pointsThrough([{ x: 1.6, y: 7.7 }, { x: 4.9, y: 7.7 }]) },
-      { name: 'lid over the rim, the tower and the chimney', stroke: pointsThrough([{ x: 0.5, y: 5.1 }, { x: 4, y: 5.2 }, { x: 5.8, y: 4.15 }, { x: 8.1, y: 4.15 }]) },
-      { name: 'heavy lid over the rim, the tower and the chimney', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 0.5, y: 5.1 }, { x: 4, y: 5.2 }, { x: 5.8, y: 4.15 }, { x: 8.1, y: 4.15 }])) },
-      { name: 'line across the cavern over the pet', stroke: pointsThrough([{ x: 0.3, y: 10.4 }, { x: 8.7, y: 10.4 }]) },
+      { name: 'plug in the wide mouth', stroke: pointsThrough([{ x: 1.2, y: 7.7 }, { x: 5.6, y: 7.7 }]) },
+      { name: 'lid over the rim, the tower and the chimney', stroke: pointsThrough([{ x: 0.5, y: 4.9 }, { x: 3.5, y: 5.2 }, { x: 5.2, y: 4.15 }, { x: 8.4, y: 4.15 }]) },
+      { name: 'line across the cavern near its roof', stroke: pointsThrough([{ x: 0.3, y: 10.4 }, { x: 8.7, y: 10.4 }]) },
     ],
   },
   // 63: a curtain that hangs from the slot over the mouth of the cave and ends deep in the crack of the ground.

@@ -26,7 +26,7 @@ const LEVEL_SOLUTIONS: OpeningBeeLevelSolution[] = [
   // 67: a bar from the left ledge over the support to the cliff, with a hook up along the cliff.
   {
     solutionStroke: pointsThrough([{ x: 0.62, y: 7.72 }, { x: 8, y: 7.72 }, { x: 8, y: 5.52 }]),
-    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 0.62, y: 7.72 }, { x: 8, y: 7.72 }]),
+    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 0.62, y: 7.72 }, { x: 8.2, y: 7.72 }]),
     lazyStrokes: [
       { name: 'heavy bar up to the cliff', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 0.62, y: 7.72 }, { x: 8, y: 7.72 }])) },
       { name: 'bar with a hook of one meter', stroke: pointsThrough([{ x: 0.62, y: 7.72 }, { x: 8, y: 7.72 }, { x: 8, y: 6.72 }]) },

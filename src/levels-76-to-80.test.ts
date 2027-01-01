@@ -25,12 +25,13 @@ const LEVEL_SOLUTIONS: OpeningBeeLevelSolution[] = [
   // 77: a bar through the window with a long arm up along each cliff.
   {
     solutionStroke: pointsThrough([{ x: 1, y: 5.4 }, { x: 1, y: 7.6 }, { x: 8, y: 7.6 }, { x: 8, y: 5.4 }]),
-    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 1, y: 6.6 }, { x: 1, y: 7.6 }, { x: 8, y: 7.6 }, { x: 8, y: 6.6 }]),
+    strokeThatHoldsOnlyAgainstStraightBees: pointsThrough([{ x: 1, y: 6.2 }, { x: 1, y: 7.6 }, { x: 8, y: 7.6 }, { x: 8, y: 6.2 }]),
     lazyStrokes: [
       { name: 'bar from cliff to cliff', stroke: pointsThrough([{ x: 1, y: 7.6 }, { x: 8, y: 7.6 }]) },
       { name: 'heavy bar from cliff to cliff', stroke: tracedUntilInkRunsOut(pointsThrough([{ x: 1, y: 7.6 }, { x: 8, y: 7.6 }])) },
       { name: 'bar with two arms of half a meter', stroke: pointsThrough([{ x: 1, y: 7.0 }, { x: 1, y: 7.6 }, { x: 8, y: 7.6 }, { x: 8, y: 7.0 }]) },
       { name: 'bar with two arms of less than a meter', stroke: pointsThrough([{ x: 1, y: 6.8 }, { x: 1, y: 7.6 }, { x: 8, y: 7.6 }, { x: 8, y: 6.8 }]) },
+      { name: 'bar with two arms of one meter', stroke: pointsThrough([{ x: 1, y: 6.6 }, { x: 1, y: 7.6 }, { x: 8, y: 7.6 }, { x: 8, y: 6.6 }]) },
       { name: 'bar with a long arm on the left', stroke: pointsThrough([{ x: 1, y: 5.4 }, { x: 1, y: 7.6 }, { x: 8, y: 7.6 }]) },
       { name: 'bar with a long arm on the right', stroke: pointsThrough([{ x: 1, y: 7.6 }, { x: 8, y: 7.6 }, { x: 8, y: 5.4 }]) },
       { name: 'bar with two arms down', stroke: pointsThrough([{ x: 1, y: 9.1 }, { x: 1, y: 7.6 }, { x: 8, y: 7.6 }, { x: 8, y: 9.1 }]) },

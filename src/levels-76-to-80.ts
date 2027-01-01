@@ -38,15 +38,15 @@ export const LEVELS_76_TO_80: LevelDefinition[] = [
     beesFlyThroughOpenings: true,
     inkLimitMeters: 59.9,
   },
-  // 77: a see-saw that tips both ways. Two pets lie in two pits on the two sides of a pillar, and both pits are open to the bees. A hanging stone and the head of the pillar leave a window between them, and the line goes from cliff to cliff through the window. The stone stops the lift in the middle only, so the bees over one pit pull that side up, the bees over the other pit pull theirs, and the line rocks from side to side: each end rises in its turn and sinks in its turn. A plain bar leaves the cliff at the end that sinks, where nobody lifts, and the free bees go around it. The line needs a long arm up along each cliff, longer than the whole swing. An arm on one side leaves the other, and arms of a meter look long enough and are not. The cliffs end a little above the bar, so that a bar without arms has nothing above its ends. The head of the pillar is wide, so that the line does not fall off it, and the pits are deep, so that the line which tips never touches a pet. A bee that aims straight at a pet sits on the bar over that pet and does not look for the end, so against those bees the short arms hold.
+  // 77: a see-saw that tips both ways. Two pets lie in two pits on the two sides of a pillar, and both pits are open to the bees. A hanging stone and the head of the pillar leave a window between them, and the line goes from cliff to cliff through the window. The stone stops the lift in the middle only, so the bees over one pit pull that side up, the bees over the other pit pull theirs, and the line rocks from side to side: each end rises in its turn and sinks in its turn. A plain bar leaves the cliff at the end that sinks, where nobody lifts, and the free bees go around it. The line needs a long arm up along each cliff, longer than the whole swing. An arm on one side leaves the other, and arms of a meter look long enough and are not. The cliffs end a little below the bar and above the lowest place its ends sink to. They must not end above the bar: then a straight line through the window goes on under both cliffs to the edges of the world, neither end can rise, and it wins with no arms at all. The window is more than a meter high, which gives the bar a swing that takes its ends well below the cliffs. The head of the pillar is wide, so that the line does not fall off it, and the pits are deep, so that the line which tips never touches a pet. A bee that aims straight at a pet sits on the bar over that pet and does not look for the end, so against those bees arms that are a little too short hold.
   {
     petStarts: [{ x: 2.8, y: 12 }, { x: 6.2, y: 12 }],
     terrainPolygons: [
-      [{ x: 0, y: 3.6 }, { x: 0.7, y: 3.9 }, { x: 0.7, y: 7.1 }, { x: 0, y: 7.1 }],
-      [{ x: 8.3, y: 3.9 }, { x: 9, y: 3.6 }, { x: 9, y: 7.1 }, { x: 8.3, y: 7.1 }],
+      [{ x: 0, y: 3.6 }, { x: 0.7, y: 3.9 }, { x: 0.7, y: 7.8 }, { x: 0, y: 7.8 }],
+      [{ x: 8.3, y: 3.9 }, { x: 9, y: 3.6 }, { x: 9, y: 7.8 }, { x: 8.3, y: 7.8 }],
       [{ x: 3.3, y: 7.95 }, { x: 5.7, y: 7.95 }, { x: 5.5, y: 8.8 }, { x: 3.5, y: 8.8 }],
       [{ x: 4.05, y: 8.8 }, { x: 4.95, y: 8.8 }, { x: 4.95, y: 17 }, { x: 4.05, y: 17 }],
-      [{ x: 3.9, y: 6.95 }, { x: 3.7, y: 5.6 }, { x: 4.1, y: 4.5 }, { x: 4.9, y: 4.5 }, { x: 5.3, y: 5.6 }, { x: 5.1, y: 6.95 }],
+      [{ x: 3.9, y: 6.6 }, { x: 3.7, y: 5.6 }, { x: 4.1, y: 4.5 }, { x: 4.9, y: 4.5 }, { x: 5.3, y: 5.6 }, { x: 5.1, y: 6.6 }],
       [{ x: 0, y: 12.2 }, { x: 2.8, y: 12.6 }, { x: 2.8, y: 17 }, { x: 0, y: 17 }],
       [{ x: 2.8, y: 12.6 }, { x: 4.05, y: 12.2 }, { x: 4.05, y: 17 }, { x: 2.8, y: 17 }],
       [{ x: 4.95, y: 12.2 }, { x: 6.2, y: 12.6 }, { x: 6.2, y: 17 }, { x: 4.95, y: 17 }],

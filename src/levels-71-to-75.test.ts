@@ -33,6 +33,7 @@ const LEVEL_SOLUTIONS: OpeningBeeLevelSolution[] = [
       { name: 'anchor with a foot only to the right', stroke: pointsThrough([{ x: 5.6, y: 6.05 }, { x: 1, y: 6.05 }, { x: 3.1, y: 6.05 }, { x: 3.1, y: 7.95 }, { x: 8.8, y: 7.95 }]) },
       { name: 'anchor with a stem along the left bank and a foot into the chimney', stroke: pointsThrough([{ x: 5.6, y: 6.05 }, { x: 0.7, y: 6.05 }, { x: 2.2, y: 6.05 }, { x: 2.2, y: 7.95 }, { x: 0.45, y: 7.95 }, { x: 6.5, y: 7.95 }]) },
       { name: 'anchor with a foot that fits inside the mouth', stroke: pointsThrough([{ x: 5.6, y: 6.05 }, { x: 1, y: 6.05 }, { x: 3.1, y: 6.05 }, { x: 3.1, y: 7.95 }, { x: 2.1, y: 7.95 }, { x: 4.2, y: 7.95 }]) },
+      { name: 'line across the cavern under the roof', stroke: pointsThrough([{ x: 0.2, y: 8 }, { x: 8.8, y: 8 }]) },
       { name: 'lid on the mouth', stroke: pointsThrough([{ x: 0.5, y: 5.95 }, { x: 5.5, y: 5.95 }]) },
     ],
   },
