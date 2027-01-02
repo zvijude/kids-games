@@ -101,7 +101,12 @@ describe('a stage', () => {
     expect(otherSeed.view).not.toEqual(inOneCall.view);
   });
 
-  test.each([1, 3, 10])('%i has the horde in sight up to its last boss, and panels while he can grow', (stageNumber) => {
+  /** The second number: in stage 10 the gates come slowly, so that he is not at the highest power for most of it. */
+  test.each([
+    [1, 10],
+    [3, 10],
+    [10, 18],
+  ])('%i has the horde in sight up to its last boss, and panels while he can grow', (stageNumber, longestWithoutPanels) => {
     for (const seed of [1, 8, 15]) {
       const simulation = startedSimulation(stageNumber, seed);
       let stepsWithoutHorde = 0;
@@ -121,7 +126,7 @@ describe('a stage', () => {
       });
       expect(mostWithoutHorde * STEP_SECONDS).toBeLessThan(3);
       // The pause between two bursts is longer than the time that a panel takes down the road.
-      expect(mostWithoutPanels * STEP_SECONDS).toBeLessThan(10);
+      expect(mostWithoutPanels * STEP_SECONDS).toBeLessThan(longestWithoutPanels);
     }
   });
 });
@@ -268,14 +273,14 @@ describe('a bullet', () => {
     expect(active).toHaveLength(1);
     expect(tracers.x[active[0]!]).toBeCloseTo(soldier.x);
     expect(tracers.power[active[0]!]).toBe(7);
-    // Ten a second, at every power.
+    // Fifteen a second, at every power.
     const slotsFired = new Set<number>();
     for (let step = 0; step < 30; step++) {
       soldier.power = 1 + (step % HIGHEST_SOLDIER_POWER);
       simulation.step(STEP_SECONDS);
       tracers.active.forEach((isActive, slot) => isActive === 1 && slotsFired.add(slot));
     }
-    expect(slotsFired.size).toBe(6);
+    expect(slotsFired.size).toBe(8);
   });
 
   test('that kills flies on with what is left of its damage, and stops at what it did not kill', () => {
@@ -311,7 +316,7 @@ describe('a bullet', () => {
       }
       return mostKills;
     };
-    expect(killsOfOneBullet(1)).toBe(0);
+    expect(killsOfOneBullet(1)).toBe(1);
     expect(killsOfOneBullet(HIGHEST_SOLDIER_POWER)).toBeGreaterThanOrEqual(2);
   });
 
@@ -338,10 +343,10 @@ describe('a container', () => {
       }
       return shots;
     };
-    expect(shotsInOneSecond()).toBe(10);
+    expect(shotsInOneSecond()).toBe(15);
     playUntil(simulation, player, () => minigun!.brokenSeconds !== null);
     expect(simulation.view.helicopter.isActive).toBe(false);
-    expect(shotsInOneSecond()).toBe(20);
+    expect(shotsInOneSecond()).toBe(30);
     playUntil(simulation, player, () => helicopter!.brokenSeconds !== null);
     expect(simulation.view.helicopter.isActive).toBe(true);
   });

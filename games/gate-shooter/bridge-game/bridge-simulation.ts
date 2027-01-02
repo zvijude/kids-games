@@ -76,13 +76,14 @@ const START_X = (LEFT_LANE.minX + LEFT_LANE.maxX) / 2;
 /** His mean speed over this many steps tells the bosses where he goes: in one step a finger may move anyhow. */
 const REMEMBERED_SOLDIER_STEPS = 30;
 
-export const SHOT_INTERVAL_SECONDS = 0.1;
+/** A whole number of steps, also when MINIGUN_FIRE_RATE_FACTOR divides it. */
+export const SHOT_INTERVAL_SECONDS = 4 / 60;
 export const MINIGUN_FIRE_RATE_FACTOR = 2;
 /**
- * What one bullet does at each power; the first number is for power 0, where nobody shoots. Every level adds the same,
- * and the lowest ones are not far behind: a steeper scale makes the first lost level cost the next ones too.
+ * What one bullet does at each power; the first number is for power 0, where nobody shoots. Every level adds about the
+ * same, and the lowest ones are not far behind: a steeper scale makes the first lost level cost the next ones too.
  */
-export const BULLET_DAMAGE_BY_POWER: readonly number[] = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+export const BULLET_DAMAGE_BY_POWER: readonly number[] = [0, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18];
 
 const TRACER_SPEED = 42;
 export const BULLET_RANGE = 40;
@@ -102,7 +103,7 @@ const CONTAINER_SINK_SECONDS = 2.5;
 const HELICOPTER_SHOT_INTERVAL_SECONDS = 0.8;
 const HELICOPTER_BLAST_RADIUS = 1.5;
 /** In the same scale as BULLET_DAMAGE_BY_POWER. */
-const HELICOPTER_BOSS_DAMAGE = 14;
+const HELICOPTER_BOSS_DAMAGE = 21;
 const HELICOPTER_HOVER_Z = SOLDIER_Z - 9;
 const HELICOPTER_FOLLOW_PER_SECOND = 1.6;
 /** Every third shot goes to the boss, so that it feels the helicopter while the horde is still coming. */

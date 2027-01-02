@@ -163,8 +163,8 @@ describe('a whole stage', () => {
       const { firstAttackZ, secondsToSoldier } = BOSS_APPROACHES[kind];
       const bossSeconds = (firstAttackZ - startZ) / BOSS_WALK_SPEED + secondsToSoldier;
       const lastPanelSeconds = -panelRows[panelRows.length - 1]!.startZ / PANEL_SPEED;
-      // The good player needed less than 13 seconds for what was left of the horde.
-      expect(lastPanelSeconds - bossSeconds, `seed ${seed}`).toBeGreaterThan(20);
+      // The good player needed at most 13 seconds for what was left of the horde, in seeds 1-100.
+      expect(lastPanelSeconds - bossSeconds, `seed ${seed}`).toBeGreaterThan(15);
     }
   });
 });

@@ -88,55 +88,61 @@ const PLAIN_STAGE = {
 const STAGE_STRENGTHS: readonly StageStrength[] = [
   {
     ...PLAIN_STAGE,
-    walkSpeed: 3.6, firstWave: 6, lastWave: 16, lastBossSeconds: 62,
+    walkSpeed: 3.4, firstWave: 6, lastWave: 20, lastBossSeconds: 52,
     bosses: [{ kind: 'brute', health: 480 }], secondsBetweenBosses: 0,
+    panelPauseFactor: 0.7,
     containers: [],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 3.9, firstWave: 8, lastWave: 22, lastBossSeconds: 60,
-    bosses: [{ kind: 'charger', health: 1200 }], secondsBetweenBosses: 0,
+    walkSpeed: 3.7, firstWave: 6, lastWave: 18, lastBossSeconds: 54,
+    bosses: [{ kind: 'charger', health: 2400 }], secondsBetweenBosses: 0,
+    panelPauseFactor: 0.85,
     containers: [
-      { cargo: 'minigun', hits: 140, sinkSeconds: 28.5 },
+      { cargo: 'minigun', hits: 210, sinkSeconds: 28.5 },
     ],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.05, firstWave: 9, lastWave: 37, lastBossSeconds: 66,
-    bosses: [{ kind: 'thrower', health: 3000 }], secondsBetweenBosses: 0,
+    walkSpeed: 3.8, firstWave: 8, lastWave: 47, lastBossSeconds: 66,
+    bosses: [{ kind: 'thrower', health: 4200 }], secondsBetweenBosses: 0,
+    panelPauseFactor: 0.7,
     containers: [
-      { cargo: 'minigun', hits: 180, sinkSeconds: 28.5 },
-      { cargo: 'helicopter', hits: 360, sinkSeconds: 45.5 },
+      { cargo: 'minigun', hits: 270, sinkSeconds: 28.5 },
+      { cargo: 'helicopter', hits: 720, sinkSeconds: 45.5 },
     ],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.05, firstWave: 7, lastWave: 38, lastBossSeconds: 74,
-    bosses: [{ kind: 'brute', health: 750 }, { kind: 'charger', health: 2750 }], secondsBetweenBosses: 21,
+    walkSpeed: 3.8, firstWave: 6, lastWave: 34, lastBossSeconds: 74,
+    bosses: [{ kind: 'brute', health: 750 }, { kind: 'charger', health: 4400 }], secondsBetweenBosses: 18,
     armouredShare: 0.1,
+    panelPauseFactor: 0.7,
     containers: [
-      { cargo: 'minigun', hits: 185, sinkSeconds: 28.5 },
-      { cargo: 'helicopter', hits: 310, sinkSeconds: 45.5 },
+      { cargo: 'minigun', hits: 300, sinkSeconds: 28.5 },
+      { cargo: 'helicopter', hits: 400, sinkSeconds: 45.5 },
     ],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.2, firstWave: 9, lastWave: 42, lastBossSeconds: 80,
-    bosses: [{ kind: 'brute', health: 900 }, { kind: 'thrower', health: 3100 }], secondsBetweenBosses: 21,
+    walkSpeed: 3.95, firstWave: 7, lastWave: 44, lastBossSeconds: 77,
+    bosses: [{ kind: 'brute', health: 1300 }, { kind: 'thrower', health: 4000 }], secondsBetweenBosses: 21,
     armouredShare: 0.1,
     sinkSpread: 1,
+    panelPauseFactor: 0.85,
     containers: [
       { cargo: 'minigun', hits: 190, sinkSeconds: 27 },
-      { cargo: 'helicopter', hits: 380, sinkSeconds: 37 },
+      { cargo: 'helicopter', hits: 600, sinkSeconds: 37 },
       { cargo: 'freeze', hits: 350, sinkSeconds: 47 },
     ],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.32, firstWave: 9, lastWave: 45, lastBossSeconds: 76,
-    bosses: [{ kind: 'charger', health: 500 }, { kind: 'thrower', health: 2600 }], secondsBetweenBosses: 21,
+    walkSpeed: 4.1, firstWave: 7, lastWave: 55, lastBossSeconds: 76,
+    bosses: [{ kind: 'charger', health: 3200 }, { kind: 'thrower', health: 3300 }], secondsBetweenBosses: 21,
     redShare: 0.6,
     sinkSpread: 1,
+    panelPauseFactor: 0.9,
     containers: [
       { cargo: 'minigun', hits: 195, sinkSeconds: 27 },
       { cargo: 'helicopter', hits: 390, sinkSeconds: 37 },
@@ -145,48 +151,51 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.42, firstWave: 9, lastWave: 45, lastBossSeconds: 79,
-    bosses: [{ kind: 'thrower', health: 900 }, { kind: 'charger', health: 2900 }], secondsBetweenBosses: 21,
+    walkSpeed: 4.15, firstWave: 6, lastWave: 32, lastBossSeconds: 79,
+    bosses: [{ kind: 'thrower', health: 2700 }, { kind: 'charger', health: 4000 }], secondsBetweenBosses: 21,
     armouredShare: 0.15,
     sinkSpread: 1,
+    panelPauseFactor: 0.8,
     containers: [
-      { cargo: 'minigun', hits: 200, sinkSeconds: 27 },
-      { cargo: 'helicopter', hits: 400, sinkSeconds: 37 },
-      { cargo: 'bomb', hits: 450, sinkSeconds: 47 },
+      { cargo: 'minigun', hits: 300, sinkSeconds: 27 },
+      { cargo: 'helicopter', hits: 500, sinkSeconds: 37 },
+      { cargo: 'bomb', hits: 900, sinkSeconds: 47 },
     ],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.5, firstWave: 9, lastWave: 46, lastBossSeconds: 82,
-    bosses: [{ kind: 'charger', health: 2200 }, { kind: 'brute', health: 2100 }], secondsBetweenBosses: 14,
+    walkSpeed: 4.25, firstWave: 7, lastWave: 50, lastBossSeconds: 76,
+    bosses: [{ kind: 'charger', health: 3200 }, { kind: 'brute', health: 2600 }], secondsBetweenBosses: 14,
     runnerShare: 0.08, redShare: 0.5,
     sinkSpread: 1,
     containers: [
-      { cargo: 'minigun', hits: 205, sinkSeconds: 27 },
-      { cargo: 'helicopter', hits: 410, sinkSeconds: 37 },
+      { cargo: 'minigun', hits: 410, sinkSeconds: 27 },
+      { cargo: 'helicopter', hits: 600, sinkSeconds: 37 },
       { cargo: 'bomb', hits: 470, sinkSeconds: 47 },
     ],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.58, firstWave: 9, lastWave: 42, lastBossSeconds: 84,
-    bosses: [{ kind: 'thrower', health: 2200 }, { kind: 'brute', health: 1750 }], secondsBetweenBosses: 15,
+    walkSpeed: 4.3, firstWave: 7, lastWave: 50, lastBossSeconds: 81,
+    bosses: [{ kind: 'thrower', health: 2600 }, { kind: 'brute', health: 3300 }], secondsBetweenBosses: 15,
     runnerShare: 0.06, armouredShare: 0.08,
     sinkSpread: 1,
+    panelPauseFactor: 0.8,
     containers: [
-      { cargo: 'minigun', hits: 210, sinkSeconds: 27 },
+      { cargo: 'minigun', hits: 300, sinkSeconds: 27 },
       { cargo: 'barrier', hits: 150, sinkSeconds: 37 },
       { cargo: 'helicopter', hits: 420, sinkSeconds: 47 },
     ],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.6, firstWave: 10, lastWave: 49, lastBossSeconds: 83,
-    bosses: [{ kind: 'charger', health: 800 }, { kind: 'thrower', health: 2900 }], secondsBetweenBosses: 21,
+    walkSpeed: 4.5, firstWave: 7, lastWave: 42, lastBossSeconds: 80,
+    bosses: [{ kind: 'charger', health: 2300 }, { kind: 'thrower', health: 4200 }], secondsBetweenBosses: 21,
     runnerShare: 0.07, redShare: 0.6, hasShootablePanels: true,
     sinkSpread: 1,
+    panelPauseFactor: 1.65,
     containers: [
-      { cargo: 'minigun', hits: 215, sinkSeconds: 27 },
+      { cargo: 'minigun', hits: 400, sinkSeconds: 27 },
       { cargo: 'barrier', hits: 150, sinkSeconds: 37 },
       { cargo: 'helicopter', hits: 430, sinkSeconds: 47 },
     ],
@@ -204,7 +213,7 @@ export const BOSS_APPROACHES: Readonly<Record<BossKind, { firstAttackZ: number; 
   thrower: { firstAttackZ: -26, secondsToSoldier: 20 },
 };
 
-/** In sight before the first touch, and some nine seconds away: he has passed a first burst of gates by then. */
+/** In sight before the first touch, and seven to nine seconds away: he has passed a first gate by then. */
 const FIRST_WAVE_START_Z = -36;
 /** A wave is this much deeper for each zombie in it. With the walking speed it says how fast a wave has to be shot. */
 const WAVE_DEPTH_PER_ZOMBIE = 0.22;
@@ -223,7 +232,7 @@ const FEWEST_IN_CLUMP = 8;
 /** From the middle of a clump to its farthest zombie, in columns and in units of depth. */
 const CLUMP_REACH = { columns: 2, depth: 2.7 };
 const PANEL_SPACING = 6.3;
-/** Long enough that the soldier still grows in the last third of the stage: at the highest power no panel is seen. */
+/** Each stage shortens or stretches it by its panelPauseFactor: the faster the gates come, the sooner he is at the highest power. */
 const PANEL_PAUSE_SECONDS = { low: 12, high: 16 };
 /**
  * So that the last boss is fought in the middle of the horde. Whoever is not in sight when it dies never comes, and the

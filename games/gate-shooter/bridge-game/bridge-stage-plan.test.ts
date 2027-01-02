@@ -127,11 +127,11 @@ function hashOf(text: string): number {
 }
 
 describe('the first stages', () => {
-  /** Of the plans of all the played seeds, as they were before anything new came in the stages after them. */
+  /** Of the plans of all the played seeds, as they were when the ten stages were balanced together. */
   test.each([
-    [1, 2618092895],
-    [2, 4255613675],
-    [3, 1003526329],
+    [1, 1196322153],
+    [2, 3159495282],
+    [3, 1020759849],
   ])('keep the layouts of stage %i: its balance has no margin for other ones', (stageNumber, expectedHash) => {
     const plans = PLAYED_SEEDS.map((seed) => createBridgeStagePlan(stageNumber, seed));
     expect(hashOf(JSON.stringify(plans))).toBe(expectedHash);
@@ -149,8 +149,8 @@ describe('what the player meets for the first time', () => {
     ['barrier', 9],
     ['shootable panel', 10],
   ];
-  /** The good player never won a stage from 4 on faster than this. */
-  const EARLIEST_WIN_SECONDS = 36;
+  /** The good player won no stage from 4 on faster than this, in seeds 1-100. */
+  const EARLIEST_WIN_SECONDS = 56;
 
   /** When the first one comes into the range of the bullets, and Infinity when the plan has none. */
   function secondsUntilInReach(plan: BridgeStagePlan, novelty: Novelty): number {

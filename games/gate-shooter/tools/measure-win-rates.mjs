@@ -289,13 +289,16 @@ function printStage(title, stageNumber, runs, options, game) {
   }
 }
 
+function meanOf(values) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
 function describeRuns(runs) {
   const wins = winsOf(runs);
-  const describeWins = (field, factor = 1) => {
-    if (wins.length === 0) return '-';
-    const values = wins.map((run) => run[field] * factor);
-    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-    return `${Math.min(...values).toFixed(0)}-${Math.max(...values).toFixed(0)} (mean ${mean.toFixed(1)})`;
+  const describeWins = (field, factor = 1) => describeValues(wins.map((run) => run[field] * factor));
+  const describeValues = (values) => {
+    if (values.length === 0) return '-';
+    return `${Math.min(...values).toFixed(0)}-${Math.max(...values).toFixed(0)} (mean ${meanOf(values).toFixed(1)})`;
   };
   const losses = runs.filter(({ phase }) => phase !== 'won');
   const causes = [...Map.groupBy(losses, ({ lossCause, phase }) => lossCause ?? phase)];
@@ -306,6 +309,9 @@ function describeRuns(runs) {
     `percent of the time at power 10 ${describeWins('shareAtHighestPower', 100)}`,
     `power left ${describeWins('powerLeft')}`,
     `levels lost ${describeWins('lostPower')}`,
+    `zombies in sight at the middle ${describeValues(wins.map(({ zombiesInSight }) => zombiesInSight[zombiesInSight.length >> 1]))}`,
+    `and in the last third ${describeValues(wins.map(({ zombiesInSight }) => meanOf(zombiesInSight.slice(-zombiesInSight.length / 3))))}`,
+    `wins in which each boss attacked ${[0, 1].map((boss) => wins.filter(({ attackingBosses }) => attackingBosses.includes(boss)).length).join(', ')}`,
     `losses: ${causes.map(([cause, runsOfCause]) => `${cause} ${runsOfCause.length}`).join(', ') || 'none'}`,
   ].join(' | ');
 }
@@ -416,13 +422,15 @@ function describeCandidate(stageNumber, { values, isCurrent, good, lazy }, game)
       ? `${seedsName}: none`
       : `${seedsName}: good ${winRateOf(goodRuns).toFixed(3)} ${verdictOnGood(goodRuns, game)} ` +
         `best lazy ${bestLazyRate(lazyRuns).toFixed(3)} ${verdictOnBestLazy(stageNumber, lazyRuns, game)}`;
+  const meanOfWins = (field) => describeMean(winsOf([...good.played, ...good.other]).map((run) => run[field]));
   return [
     describeSeeds('played seeds', good.played, lazy.played),
     describeSeeds('other seeds', good.other, lazy.other),
+    `share of the time at power 10 ${meanOfWins('shareAtHighestPower')}, levels lost ${meanOfWins('lostPower')}`,
     `${JSON.stringify(values)}${isCurrent ? ' the row as it is' : ''}`,
   ].join(' | ');
 }
 
 function describeMean(values) {
-  return values.length === 0 ? '-' : (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(3);
+  return values.length === 0 ? '-' : meanOf(values).toFixed(3);
 }

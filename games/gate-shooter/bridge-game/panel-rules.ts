@@ -24,7 +24,7 @@ const PANEL_TAKE_Z = { from: SOLDIER_Z - 0.6, to: SOLDIER_Z + 0.6 };
 const HALF_TAKE_FROM_Z = SOLDIER_Z;
 
 /** So many bullets add 1 to the number of a shootable panel. Bullets and not damage: it is as hard at every power. */
-export const HITS_PER_PANEL_NUMBER = 12;
+export const HITS_PER_PANEL_NUMBER = 18;
 export const HIGHEST_SHOOTABLE_NUMBER = 4;
 
 /** Nearer than this a hidden panel stays away for good: it would spring up right before him, too late to choose. */

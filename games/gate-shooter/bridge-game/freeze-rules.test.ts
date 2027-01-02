@@ -75,7 +75,7 @@ describe('a freeze', () => {
       if (soldier.secondsSinceShot === 0) shots += 1;
     });
     expect(soldier.power).toBe(HIGHEST_SOLDIER_POWER);
-    expect(shots).toBe(FREEZE_SECONDS * 10);
+    expect(shots).toBe(FREEZE_SECONDS * 15);
     expect(tracers.active).toContain(1);
     expect(zombies.count).toBeLessThan(countBefore);
     expect(panels.z[1]! - panelZ).toBeCloseTo(FREEZE_SECONDS * PANEL_SPEED, 2);

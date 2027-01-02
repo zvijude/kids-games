@@ -1,5 +1,6 @@
+import { SEEN_FAR_Z } from '../bridge-scene/bridge-camera';
 import { HALF_PANEL, LEFT_LANE, PANEL_X, RIGHT_LANE, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
-import { HIGHEST_SOLDIER_POWER } from '../bridge-scene/bridge-world-view';
+import { HIGHEST_SOLDIER_POWER, NO_MARK, type AttackMarksView, type ZombieCrowdView } from '../bridge-scene/bridge-world-view';
 import { BridgeSimulation } from './bridge-simulation';
 import {
   createBlindPanelPlayer,
@@ -78,6 +79,10 @@ export type StagePlaythrough = {
   shareAtHighestPower: number;
   /** From the death of the last boss to the win; null when the stage was not won. */
   secondsFromLastBossToWin: number | null;
+  /** How crowded the picture is: the zombies on the seen part of the road, counted once in each second. */
+  zombiesInSight: number[];
+  /** The places in the stage's list of the bosses that lived to mark an attack on the road. A brute has none. */
+  attackingBosses: number[];
 };
 
 export function playBridgeStage(stageNumber: number, seed: number, player: ScriptedPlayer): StagePlaythrough {
@@ -88,6 +93,8 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
   let lostPower = 0;
   let stepsAtHighestPower = 0;
   let stepsClearingRoad = 0;
+  const zombiesInSight: number[] = [];
+  const attackingBosses = new Set<number>();
   while (simulation.phase === 'running' && steps < LONGEST_STAGE_SECONDS * 60) {
     const powerBefore = simulation.soldierPower;
     player(simulation);
@@ -96,6 +103,8 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
     lostPower += Math.max(0, powerBefore - simulation.soldierPower);
     if (simulation.soldierPower === HIGHEST_SOLDIER_POWER) stepsAtHighestPower += 1;
     if (simulation.isClearingRoad) stepsClearingRoad += 1;
+    if (steps % 60 === 0) zombiesInSight.push(countZombiesInSight(simulation.view.zombies));
+    noteAttackingBosses(simulation.view.attackMarks, attackingBosses);
     steps += 1;
   }
   const { phase, lossCause, view } = simulation;
@@ -109,7 +118,19 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
     brokenContainers: view.containers.filter(({ brokenSeconds }) => brokenSeconds !== null).length,
     shareAtHighestPower: stepsAtHighestPower / steps,
     secondsFromLastBossToWin: phase === 'won' ? stepsClearingRoad / 60 : null,
+    zombiesInSight,
+    attackingBosses: [...attackingBosses].sort(),
   };
+}
+
+function noteAttackingBosses({ capacity, shape, bossIndex }: AttackMarksView, attackingBosses: Set<number>): void {
+  for (let slot = 0; slot < capacity; slot++) if (shape[slot] !== NO_MARK) attackingBosses.add(bossIndex[slot]!);
+}
+
+function countZombiesInSight({ count, z }: ZombieCrowdView): number {
+  let inSight = 0;
+  for (let index = 0; index < count; index++) if (z[index]! > SEEN_FAR_Z) inSight += 1;
+  return inSight;
 }
 
 export function playAllSeeds(stageNumber: number, createPlayer: (seed: number) => ScriptedPlayer): StagePlaythrough[] {

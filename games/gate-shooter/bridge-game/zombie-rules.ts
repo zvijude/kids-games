@@ -8,8 +8,8 @@ import { isBossAlive } from './boss-movement';
 
 /** Of an ordinary one, and of an armoured one under its armour: in the scale of BULLET_DAMAGE_BY_POWER. */
 export const ZOMBIE_HEALTH = 4;
-/** Two bullets of a weak soldier. */
-export const RUNNER_HEALTH = 6;
+/** Two bullets of a soldier of power 1, 2 or 3. */
+export const RUNNER_HEALTH = 9;
 /**
  * How many bullets the armour takes until it falls. Counted in bullets and not in damage, so that it holds up a soldier
  * of the highest power as long as one of the lowest.

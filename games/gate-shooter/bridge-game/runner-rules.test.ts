@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { CONTAINER_SIZE, DIVIDER_NEAR_Z, LEFT_LANE, LEFTMOST_SOLDIER_X, PANEL_X, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
 import { BARRIER_STRENGTH, NOT_REARED, ORDINARY_ZOMBIE, RUNNER_REAR_SECONDS, RUNNER_SPEED, RUNNER_ZOMBIE, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
-import type { BridgeSimulation } from './bridge-simulation';
+import { BULLET_DAMAGE_BY_POWER, type BridgeSimulation } from './bridge-simulation';
 import { CONTAINER_X, ZOMBIE_COLUMN_COUNT, ZOMBIE_HALF_WIDTH, zombieColumnX, type PlannedZombie } from './bridge-stage-plan';
 import { STEP_SECONDS } from './game-step';
 import { breakContainer, ENDLESS_HITS, startPlannedStage, startPowerUpStage, stepUntil } from './power-up-test-stage';
@@ -158,7 +158,7 @@ describe('a runner', () => {
     const simulation = startPlannedStage({ zombies: [runner(column, -50)] }, PANEL_X, 1);
     const { zombies, fallenZombies } = simulation.view;
     stepUntil(simulation, () => zombies.z[0]! >= hitZ);
-    const needed = Math.ceil(RUNNER_HEALTH / 3);
+    const needed = Math.ceil(RUNNER_HEALTH / BULLET_DAMAGE_BY_POWER[1]!);
     simulation.moveSoldier(zombies.x[0]!);
     let shots = 0;
     stepUntil(simulation, () => {

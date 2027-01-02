@@ -14,7 +14,7 @@ Several new things go through each step together: every step has a fixed cost (i
 
 Never write another measuring script in a scratch folder: each of these was rewritten three to five times before it was kept here. What is missing is added to them.
 
-- `measure-win-rates.mjs`: win rates of the scripted players by stage and seed, with stage numbers and constants overridden without editing files, and a random search over one stage.
+- `measure-win-rates.mjs`: win rates of the scripted players by stage and seed, how long he is at the highest power, how crowded the picture is and which bosses attacked, with stage numbers and constants overridden without editing files, and a random search over one stage.
 - `compare-seeded-runs.mjs`: proves that a change left the runs of the stages alone. Write the file before the first edit.
 - `find-picture-moments.mjs`: the second at which each thing is best seen, as the picture tool plays. Moments move with every balance change, so it runs after the last one.
 - `take-scene-screenshots.mjs`: headless pictures; `--shots` takes a list in one run and can set a state by hand that the good player never reaches, and a contact sheet shows them in one look.
@@ -64,15 +64,19 @@ They are one thing. `SEEN_FAR_Z` follows from the camera, `HIDDEN_FAR_Z` lies ju
 
 ## Balance: what works and what does not
 
-- The health of the last boss is what beats the sweeping players; past a point it hurts the good player as much. Waves, walking speed and length raise the difficulty without it.
+- The health of the last boss is what beats the strongest lazy players, those that go through every gate and sweep between; past a point it hurts the good player as much. Fewer zombies in `lastWave` and a slower walk give the good player back what that health costs him.
+- When the road or the speeds change, the fire comes first: with half more damage in a second (`SHOT_INTERVAL_SECONDS`, `BULLET_DAMAGE_BY_POWER`) the waves stayed at their full size at 1.4 times the walking speed. What was counted in shots or in damage follows it in the same change: hits of containers, `HITS_PER_PANEL_NUMBER`, `RUNNER_HEALTH`, `HELICOPTER_BOSS_DAMAGE`, health of bosses. The interval stays a whole number of steps, with the minigun too.
+- A boss can die before it does anything, and no win rate shows it: `measure-win-rates.mjs` prints the wins in which each boss attacked. The first of two bosses gets health until it attacks in about half of the wins or more, and the last one pays for it with some of its own. In a fifth to two fifths of the layouts of stages 2, 6, 7, 8 and 10 it still dies first.
+- On the short road a boss stands for a few seconds and no longer for half a minute, so whoever ignores the marks (`createMarkIgnoringPlayer`) wins almost as often as the good player.
+- How crowded the picture is follows from the length of the road and the walking speed, and hardly from `lastWave`.
 - The gap between two bosses is measured between the starts of their attacks (`secondsBetweenBosses`), since each kind holds the road for another length of time.
-- How often gates come is `panelPauseFactor` of each stage. On the short road a gate is seen for 10 seconds and the pauses are 12 to 16, so the gate lane stands empty for up to 7 seconds between two bursts.
-- The closest lazy player is "grows 5 s then fights". It reads the road as the good player does, so whatever he learns it learns too: after each change of `createReadingPlayer` it is measured first.
+- How often gates come is `panelPauseFactor` of each stage, times pauses of 12 to 16 seconds. Below 1 it helps the good player more than the lazy ones and keeps the gate lane from standing empty; above 1 it is what shortens the time at the highest power, when no gate is seen, and stage 10 needs it, since its shootable panels fill him fast.
+- "grows 5 s then fights" is the lazy player that gains from every lesson. It reads the road as the good player does, so whatever he learns it learns too: after each change of `createReadingPlayer` it is measured first.
 - Power is near its top late in a stage, so what changes power (red, shootable panels) matters in the first 40 seconds. No shootable panel in the first burst: whoever waits there fills it without deciding.
 - A cargo that stops or kills the horde breaks last of three containers, or it is spent on an empty road. Two containers need about 8 s between them, and never two of one cargo at once.
 - The stage cannot be made to leak a little: about 300 combinations were tried, and either nothing gets through or several arrive together and the stage is lost. Single losses come from runners and attacks, not from waves. When some ten rounds of search do not reach a target, it is reported and not searched further.
 - Stages that are not being changed do not change: new draws from the plan's random come after the old ones, and only in stages that have the new thing.
-- Twenty seeds are noisy (a tiny change moves a rate by up to 0.15). A candidate is chosen on other seeds too (21-100), and a stage that stands exactly on a limit is fragile: on 2027-01-01 stage 3 (lazy) and stage 7 (good) did.
+- Twenty seeds are noisy (a tiny change moves a rate by up to 0.15). A candidate is chosen on other seeds too (21-100), and a stage that stands exactly on a limit is fragile. On 2027-01-02 none did in seeds 1-20 or 21-100; the nearest were stage 4 (good, 0.925 in seeds 21-100) and stage 8 and 10 (good, 0.938 there).
 - A stage that holds the most new things is balanced first.
 
 ## Look: what cost rounds
