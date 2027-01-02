@@ -1,10 +1,13 @@
 import { expect, test } from 'vitest';
 import {
   HIGHEST_LAZY_WIN_RATE,
+  HIGHEST_SHARE_WITHOUT_GATE,
   LAST_TEACHING_STAGE,
   LAZY_PLAYERS,
+  LONGEST_SECONDS_WITHOUT_GATE,
   LONGEST_WIN_SECONDS,
   LOWEST_GOOD_WIN_RATE,
+  meanShareWithoutGate,
   playAllSeeds,
   playGoodPlayer,
   SHORTEST_WIN_SECONDS,
@@ -19,7 +22,7 @@ export const LONGEST_CHECK_MILLISECONDS = 400_000;
 /** Each stage has a test file of its own, so that vitest checks the stages at the same time. */
 export function checkBridgeStage(stageNumber: number): void {
   test(
-    `stage ${stageNumber}: the good player wins, in a stage of the right length`,
+    `stage ${stageNumber}: the good player wins, in a stage of the right length with gates on most of its way`,
     () => {
       const playthroughs = playGoodPlayer(stageNumber);
       const wins = playthroughs.filter(({ phase }) => phase === 'won');
@@ -31,6 +34,10 @@ export function checkBridgeStage(stageNumber: number): void {
       for (const { seconds } of wins) {
         expect(seconds).toBeGreaterThanOrEqual(SHORTEST_WIN_SECONDS);
         expect(seconds).toBeLessThanOrEqual(LONGEST_WIN_SECONDS);
+      }
+      expect(meanShareWithoutGate(wins)).toBeLessThan(HIGHEST_SHARE_WITHOUT_GATE);
+      for (const { longestSecondsWithoutGate } of wins) {
+        expect(longestSecondsWithoutGate).toBeLessThanOrEqual(LONGEST_SECONDS_WITHOUT_GATE);
       }
     },
     LONGEST_CHECK_MILLISECONDS,

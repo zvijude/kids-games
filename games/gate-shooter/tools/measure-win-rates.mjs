@@ -10,7 +10,8 @@
 //                          other numbers for rows of STAGE_STRENGTHS. health1 is the health of bosses[1], and hits2 and
 //                          sink2 are the hits and the sinkSeconds of containers[2]. The number after the last row
 //                          adds a stage; what its row leaves out it has from PLAIN_STAGE. panelPauseFactor is the pace
-//                          of the gates: 2 makes the pauses between them twice as long
+//                          of the gates: 2 makes the pauses between them twice as long. mostRowsInBurst is how many rows
+//                          come together at most, and one burst in burstsPerShootablePanel has a gate to shoot at
 //     --const=FREEZE_SECONDS=3,ARMOUR_BULLETS=5
 //                          other values for constants of the game
 //     --losses             also lists every lost run of good, marks and colourBlind
@@ -223,7 +224,10 @@ function verdictOnGood(runs, game) {
   const isWrongLength = wins.some(
     ({ seconds }) => seconds < game.SHORTEST_WIN_SECONDS || seconds > game.LONGEST_WIN_SECONDS,
   );
-  if (isWrongLength || winRateOf(runs) < game.LOWEST_GOOD_WIN_RATE) return 'FAILS';
+  const isGateLaneEmpty =
+    game.meanShareWithoutGate(wins) >= game.HIGHEST_SHARE_WITHOUT_GATE ||
+    wins.some(({ longestSecondsWithoutGate }) => longestSecondsWithoutGate > game.LONGEST_SECONDS_WITHOUT_GATE);
+  if (isWrongLength || isGateLaneEmpty || winRateOf(runs) < game.LOWEST_GOOD_WIN_RATE) return 'FAILS';
   return (wins.length - 1) / runs.length < game.LOWEST_GOOD_WIN_RATE ? 'ON THE LIMIT' : '';
 }
 
@@ -307,6 +311,8 @@ function describeRuns(runs) {
     `from last boss to win ${describeWins('secondsFromLastBossToWin')}`,
     `highest power ${describeWins('highestPower')}`,
     `percent of the time at power 10 ${describeWins('shareAtHighestPower', 100)}`,
+    `percent of the time with no gate in sight ${describeWins('shareWithoutGate', 100)}`,
+    `longest seconds with no gate while he can grow ${describeWins('longestSecondsWithoutGate')}`,
     `power left ${describeWins('powerLeft')}`,
     `levels lost ${describeWins('lostPower')}`,
     `zombies in sight at the middle ${describeValues(wins.map(({ zombiesInSight }) => zombiesInSight[zombiesInSight.length >> 1]))}`,
@@ -426,7 +432,7 @@ function describeCandidate(stageNumber, { values, isCurrent, good, lazy }, game)
   return [
     describeSeeds('played seeds', good.played, lazy.played),
     describeSeeds('other seeds', good.other, lazy.other),
-    `share of the time at power 10 ${meanOfWins('shareAtHighestPower')}, levels lost ${meanOfWins('lostPower')}`,
+    `share of the time at power 10 ${meanOfWins('shareAtHighestPower')}, with no gate in sight ${meanOfWins('shareWithoutGate')}, longest seconds with no gate while he can grow ${meanOfWins('longestSecondsWithoutGate')}, levels lost ${meanOfWins('lostPower')}`,
     `${JSON.stringify(values)}${isCurrent ? ' the row as it is' : ''}`,
   ].join(' | ');
 }

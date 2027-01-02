@@ -69,8 +69,13 @@ type StageStrength = {
   runnerShare: number;
   /** The part of the rows of panels that are red in one half. */
   redShare: number;
-  /** Whether each burst of panels after the first one has a panel that is shot to raise its number. */
-  hasShootablePanels: boolean;
+  /** One burst of panels in so many has a panel that is shot to raise its number, from the second on; 0: none has. */
+  burstsPerShootablePanel: number;
+  /**
+   * With 1 and short pauses a gate is nearly always in sight and he still grows slowly; with 3 as many gates come
+   * together, and the lane stands empty between them.
+   */
+  mostRowsInBurst: number;
   /** Times PANEL_PAUSE_SECONDS: below 1 the bursts of panels of the stage come faster one after the other. */
   panelPauseFactor: number;
   /**
@@ -82,7 +87,8 @@ type StageStrength = {
 };
 /** What a stage has unless it says otherwise. */
 const PLAIN_STAGE = {
-  armouredShare: 0, runnerShare: 0, redShare: 0, hasShootablePanels: false, panelPauseFactor: 1, sinkSpread: 2.5,
+  armouredShare: 0, runnerShare: 0, redShare: 0, burstsPerShootablePanel: 0, mostRowsInBurst: 3, panelPauseFactor: 1,
+  sinkSpread: 2.5,
 } as const;
 /** Stage 1 first. Every stage after the last one here is as hard as the last one. */
 const STAGE_STRENGTHS: readonly StageStrength[] = [
@@ -142,7 +148,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
     bosses: [{ kind: 'charger', health: 3200 }, { kind: 'thrower', health: 3300 }], secondsBetweenBosses: 21,
     redShare: 0.6,
     sinkSpread: 1,
-    panelPauseFactor: 0.9,
+    panelPauseFactor: 0.8, mostRowsInBurst: 2,
     containers: [
       { cargo: 'minigun', hits: 195, sinkSeconds: 27 },
       { cargo: 'helicopter', hits: 390, sinkSeconds: 37 },
@@ -168,6 +174,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
     bosses: [{ kind: 'charger', health: 3200 }, { kind: 'brute', health: 2600 }], secondsBetweenBosses: 14,
     runnerShare: 0.08, redShare: 0.5,
     sinkSpread: 1,
+    panelPauseFactor: 0.85,
     containers: [
       { cargo: 'minigun', hits: 410, sinkSeconds: 27 },
       { cargo: 'helicopter', hits: 600, sinkSeconds: 37 },
@@ -189,11 +196,11 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 4.5, firstWave: 7, lastWave: 42, lastBossSeconds: 80,
-    bosses: [{ kind: 'charger', health: 2300 }, { kind: 'thrower', health: 4200 }], secondsBetweenBosses: 21,
-    runnerShare: 0.07, redShare: 0.6, hasShootablePanels: true,
+    walkSpeed: 4.5, firstWave: 7, lastWave: 38, lastBossSeconds: 80,
+    bosses: [{ kind: 'charger', health: 2300 }, { kind: 'thrower', health: 3900 }], secondsBetweenBosses: 21,
+    runnerShare: 0.07, redShare: 0.6, burstsPerShootablePanel: 3,
     sinkSpread: 1,
-    panelPauseFactor: 1.65,
+    panelPauseFactor: 0.73, mostRowsInBurst: 1,
     containers: [
       { cargo: 'minigun', hits: 400, sinkSeconds: 27 },
       { cargo: 'barrier', hits: 150, sinkSeconds: 37 },
@@ -355,7 +362,7 @@ function giveKindsToZombies(
 
 /** A few rows close together, and then a pause. All of them are "+1" here. */
 function planPanelBursts(
-  { panelPauseFactor }: StageStrength,
+  { panelPauseFactor, mostRowsInBurst }: StageStrength,
   untilSeconds: number,
   between: RandomBetween,
 ): PlannedPanelRow[][] {
@@ -363,7 +370,7 @@ function planPanelBursts(
   let nextZ = -between(3, 6) * PANEL_SPEED;
   while (-nextZ / PANEL_SPEED < untilSeconds) {
     const burst: PlannedPanelRow[] = [];
-    const burstCount = Math.round(between(1, 3));
+    const burstCount = Math.round(between(1, mostRowsInBurst));
     for (let index = 0; index < burstCount; index++) {
       burst.push({ content: 'plus', startZ: nextZ });
       nextZ -= PANEL_SPACING;
@@ -376,7 +383,7 @@ function planPanelBursts(
 
 function giveContentToPanels(
   bursts: readonly PlannedPanelRow[][],
-  { redShare, hasShootablePanels }: StageStrength,
+  { redShare, burstsPerShootablePanel }: StageStrength,
   between: RandomBetween,
 ): void {
   if (redShare > 0) {
@@ -386,9 +393,12 @@ function giveContentToPanels(
       if (isRed) row.content = between(0, 1) < 0.5 ? 'redLeft' : 'redRight';
     }
   }
-  if (!hasShootablePanels) return;
+  if (burstsPerShootablePanel === 0) return;
   // None in the first burst: whoever only waits there for the first panels would fill it without deciding anything.
-  for (const burst of bursts.slice(1)) burst[Math.floor(between(0, burst.length))]!.content = 'shootable';
+  for (let index = 1; index < bursts.length; index += burstsPerShootablePanel) {
+    const burst = bursts[index]!;
+    burst[Math.floor(between(0, burst.length))]!.content = 'shootable';
+  }
 }
 
 function planContainers({ containers, sinkSpread }: StageStrength, between: RandomBetween): PlannedContainer[] {

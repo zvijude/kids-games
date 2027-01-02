@@ -1,6 +1,6 @@
 import { SEEN_FAR_Z } from '../bridge-scene/bridge-camera';
-import { HALF_PANEL, LEFT_LANE, PANEL_X, RIGHT_LANE, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
-import { HIGHEST_SOLDIER_POWER, NO_MARK, type AttackMarksView, type ZombieCrowdView } from '../bridge-scene/bridge-world-view';
+import { HALF_PANEL, LEFT_LANE, PANEL_X, RIGHT_LANE, RIGHTMOST_SOLDIER_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
+import { HIGHEST_SOLDIER_POWER, NO_MARK, type AttackMarksView, type PanelQueueView, type ZombieCrowdView } from '../bridge-scene/bridge-world-view';
 import { BridgeSimulation } from './bridge-simulation';
 import {
   createBlindPanelPlayer,
@@ -33,6 +33,10 @@ export const HIGHEST_LAZY_WIN_RATE = 0.15;
 /** How long a stage that the good player wins may take him. */
 export const SHORTEST_WIN_SECONDS = 30;
 export const LONGEST_WIN_SECONDS = 90;
+/** The gate lane is not empty for most of a stage: the mean over the layouts, with the time at the highest power in it. */
+export const HIGHEST_SHARE_WITHOUT_GATE = 0.5;
+/** Nor for long at once while he can still grow. */
+export const LONGEST_SECONDS_WITHOUT_GATE = 6;
 
 type NamedPlayer = { name: string; create: (seed: number) => ScriptedPlayer };
 
@@ -77,6 +81,10 @@ export type StagePlaythrough = {
   brokenContainers: number;
   /** The part of the time in which he had the highest power, so that no gate was seen. */
   shareAtHighestPower: number;
+  /** The part of the time in which no gate was in sight, for whatever reason. */
+  shareWithoutGate: number;
+  /** The longest time with no gate in sight while he could still grow. */
+  longestSecondsWithoutGate: number;
   /** From the death of the last boss to the win; null when the stage was not won. */
   secondsFromLastBossToWin: number | null;
   /** How crowded the picture is: the zombies on the seen part of the road, counted once in each second. */
@@ -93,6 +101,9 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
   let lostPower = 0;
   let stepsAtHighestPower = 0;
   let stepsClearingRoad = 0;
+  let stepsWithoutGate = 0;
+  let stepsWaitingForGate = 0;
+  let mostStepsWaitingForGate = 0;
   const zombiesInSight: number[] = [];
   const attackingBosses = new Set<number>();
   while (simulation.phase === 'running' && steps < LONGEST_STAGE_SECONDS * 60) {
@@ -101,7 +112,12 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
     simulation.step(1 / 60);
     highestPower = Math.max(highestPower, simulation.soldierPower);
     lostPower += Math.max(0, powerBefore - simulation.soldierPower);
-    if (simulation.soldierPower === HIGHEST_SOLDIER_POWER) stepsAtHighestPower += 1;
+    const isAtHighestPower = simulation.soldierPower === HIGHEST_SOLDIER_POWER;
+    if (isAtHighestPower) stepsAtHighestPower += 1;
+    const isGateSeen = isGateInSight(simulation.view.panels);
+    if (!isGateSeen) stepsWithoutGate += 1;
+    stepsWaitingForGate = isGateSeen || isAtHighestPower ? 0 : stepsWaitingForGate + 1;
+    mostStepsWaitingForGate = Math.max(mostStepsWaitingForGate, stepsWaitingForGate);
     if (simulation.isClearingRoad) stepsClearingRoad += 1;
     if (steps % 60 === 0) zombiesInSight.push(countZombiesInSight(simulation.view.zombies));
     noteAttackingBosses(simulation.view.attackMarks, attackingBosses);
@@ -117,6 +133,8 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
     powerLeft: simulation.soldierPower,
     brokenContainers: view.containers.filter(({ brokenSeconds }) => brokenSeconds !== null).length,
     shareAtHighestPower: stepsAtHighestPower / steps,
+    shareWithoutGate: stepsWithoutGate / steps,
+    longestSecondsWithoutGate: mostStepsWaitingForGate / 60,
     secondsFromLastBossToWin: phase === 'won' ? stepsClearingRoad / 60 : null,
     zombiesInSight,
     attackingBosses: [...attackingBosses].sort(),
@@ -125,6 +143,10 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
 
 function noteAttackingBosses({ capacity, shape, bossIndex }: AttackMarksView, attackingBosses: Set<number>): void {
   for (let slot = 0; slot < capacity; slot++) if (shape[slot] !== NO_MARK) attackingBosses.add(bossIndex[slot]!);
+}
+
+function isGateInSight({ visible, z }: PanelQueueView): boolean {
+  return z.some((gateZ, slot) => visible[slot] === 1 && gateZ > SEEN_FAR_Z && gateZ < SOLDIER_Z);
 }
 
 function countZombiesInSight({ count, z }: ZombieCrowdView): number {
@@ -139,6 +161,10 @@ export function playAllSeeds(stageNumber: number, createPlayer: (seed: number) =
 
 export function winRate(playthroughs: readonly StagePlaythrough[]): number {
   return playthroughs.filter(({ phase }) => phase === 'won').length / playthroughs.length;
+}
+
+export function meanShareWithoutGate(playthroughs: readonly StagePlaythrough[]): number {
+  return playthroughs.reduce((sum, { shareWithoutGate }) => sum + shareWithoutGate, 0) / playthroughs.length;
 }
 
 export function playGoodPlayer(stageNumber: number): StagePlaythrough[] {

@@ -101,32 +101,17 @@ describe('a stage', () => {
     expect(otherSeed.view).not.toEqual(inOneCall.view);
   });
 
-  /** The second number: in stage 10 the gates come slowly, so that he is not at the highest power for most of it. */
-  test.each([
-    [1, 10],
-    [3, 10],
-    [10, 18],
-  ])('%i has the horde in sight up to its last boss, and panels while he can grow', (stageNumber, longestWithoutPanels) => {
+  test.each([1, 3, 10])('%i has the horde in sight up to its last boss', (stageNumber) => {
     for (const seed of [1, 8, 15]) {
       const simulation = startedSimulation(stageNumber, seed);
       let stepsWithoutHorde = 0;
-      let stepsWithoutPanels = 0;
       let mostWithoutHorde = 0;
-      let mostWithoutPanels = 0;
       playUntil(simulation, createGoodPlayer(seed), () => simulation.phase !== 'running', () => {
-        const { panels, soldier } = simulation.view;
         const isHordeSeen = simulation.isClearingRoad || nearestZombieZ(simulation) > SEEN_FAR_Z;
         stepsWithoutHorde = isHordeSeen ? 0 : stepsWithoutHorde + 1;
         mostWithoutHorde = Math.max(mostWithoutHorde, stepsWithoutHorde);
-        const arePanelsSeen =
-          soldier.power === HIGHEST_SOLDIER_POWER ||
-          panels.z.some((z, slot) => panels.visible[slot] === 1 && z > SEEN_FAR_Z && z < 0);
-        stepsWithoutPanels = arePanelsSeen ? 0 : stepsWithoutPanels + 1;
-        mostWithoutPanels = Math.max(mostWithoutPanels, stepsWithoutPanels);
       });
       expect(mostWithoutHorde * STEP_SECONDS).toBeLessThan(3);
-      // The pause between two bursts is longer than the time that a panel takes down the road.
-      expect(mostWithoutPanels * STEP_SECONDS).toBeLessThan(longestWithoutPanels);
     }
   });
 });
