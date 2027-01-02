@@ -77,6 +77,7 @@ async function connect(address, screen) {
     socket.onerror = () => reject(new Error('Could not connect to the headless shell'));
   });
   const waiting = new Map();
+  const calledFromPage = new Map();
   let nextId = 1;
   let sessionId;
   // The shell may be gone before it answers that it closes, and whoever waits for that answer would wait forever.
@@ -96,6 +97,8 @@ async function connect(address, screen) {
       console.log('PAGE ERROR', details.exception?.description ?? details.text);
     } else if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) {
       console.log('PAGE', message.params.type, message.params.args.map((a) => a.value ?? a.description).join(' '));
+    } else if (message.method === 'Runtime.bindingCalled') {
+      calledFromPage.get(message.params.name)?.(message.params.payload);
     }
   };
   const send = (method, params = {}) =>
@@ -110,7 +113,12 @@ async function connect(address, screen) {
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', screen);
   await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  return { send, close: () => socket.close() };
+  /** From now on `window[name](text)` in the page, also after it is opened again, calls `handle(text)` here. */
+  const exposeToPage = async (name, handle) => {
+    calledFromPage.set(name, handle);
+    await send('Runtime.addBinding', { name });
+  };
+  return { send, exposeToPage, close: () => socket.close() };
 }
 
 /** The value of the expression in the page, which waits for it when it is a promise. */

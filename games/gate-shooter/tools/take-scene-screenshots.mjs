@@ -13,8 +13,10 @@
 //     --shots=<file.json>  many pictures in one run, instead of --stage, --seconds and --boss: a list of
 //                          {"name": "barrier-worn", "stage": 9, "seconds": 15.5}, each also with "screen" and "boss" as
 //                          above, and with "after": JavaScript on `view` and `simulation` that sets by hand a state the
-//                          good player never reaches, like "view.barrier.strength = 3". find-picture-moments.mjs finds
-//                          the seconds
+//                          good player never reaches, like "view.barrier.strength = 3", and with "part", like
+//                          {"x": 137, "y": 410, "width": 100, "height": 150} in CSS pixels, for only that part of the
+//                          screen: ten parts as narrow as this one stand in one row. find-picture-moments.mjs finds the
+//                          seconds
 //
 // More than one picture are also put side by side with their names in contact-sheet.png.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -36,7 +38,7 @@ const MEASURED_FRAMES = 600;
 const LONGEST_MEASURE_MS = 20_000;
 /** The whole run hung twice without an end. A busy computer needs several times as long as an idle one. */
 const LONGEST_RUN_MS = { withoutPictures: 120_000, forEachPicture: 60_000 };
-const CONTACT_SHEET = { columns: 6, pictureHeight: 720, nameHeight: 36, gap: 8 };
+const CONTACT_SHEET = { width: 2100, highestPicture: 720, nameHeight: 36, gap: 8 };
 
 const [outputDirectory, ...optionArguments] = process.argv.slice(2);
 if (outputDirectory === undefined || outputDirectory.startsWith('--')) {
@@ -71,7 +73,7 @@ function readShots(file) {
     if (options.has(name)) throw new Error(`--${name} does not go with --shots`);
   }
   const shotsInFile = JSON.parse(readFileSync(file, 'utf8'));
-  const knownFields = ['name', 'stage', 'seconds', 'screen', 'boss', 'after'];
+  const knownFields = ['name', 'stage', 'seconds', 'screen', 'boss', 'after', 'part'];
   for (const shot of shotsInFile) {
     const unknownField = Object.keys(shot).find((field) => !knownFields.includes(field));
     if (unknownField !== undefined) throw new Error(`A shot has no field ${unknownField}; it has ${knownFields.join(', ')}`);
@@ -131,16 +133,20 @@ function addressSearchOf({ stage, seconds, boss, after }) {
 
 /** All the pictures in rows, each under its name. */
 async function writeContactSheet(names) {
-  const { columns, pictureHeight, nameHeight, gap } = CONTACT_SHEET;
+  const { width: sheetWidth, highestPicture, nameHeight, gap } = CONTACT_SHEET;
   const pictures = await Promise.all(
     names.map(async (name) => {
-      const resized = sharp(path.join(outputDirectory, `${name}.png`)).resize({ height: pictureHeight });
+      const resized = sharp(path.join(outputDirectory, `${name}.png`)).resize({
+        height: highestPicture,
+        withoutEnlargement: true,
+      });
       const { data, info } = await resized.png().toBuffer({ resolveWithObject: true });
-      return { name, data, width: info.width };
+      return { name, data, width: info.width, height: info.height };
     }),
   );
   const columnWidth = Math.max(...pictures.map(({ width }) => width)) + gap;
-  const rowHeight = nameHeight + pictureHeight + gap;
+  const columns = Math.floor(sheetWidth / columnWidth);
+  const rowHeight = nameHeight + Math.max(...pictures.map(({ height }) => height)) + gap;
   const layers = pictures.flatMap(({ name, data, width }, index) => {
     const left = (index % columns) * columnWidth;
     const top = Math.floor(index / columns) * rowHeight;
@@ -181,7 +187,8 @@ try {
         );
         console.log('graphics card:', graphicsCard);
       }
-      const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+      const clip = shot.part === undefined ? undefined : { ...shot.part, scale: 1 };
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip });
       const file = path.join(outputDirectory, `${shot.name}.png`);
       writeFileSync(file, Buffer.from(data, 'base64'));
       console.log(file, JSON.stringify(await evaluate(page, '({ ...document.documentElement.dataset })')));

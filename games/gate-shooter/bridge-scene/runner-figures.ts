@@ -18,7 +18,7 @@ const FIRST_FALL_POSE = FIRST_RUN_POSE + RUN_POSES;
 const LEAN = { walking: 0.32, rearing: -0.3, running: 0.55 };
 /** The same angles as those of the horde. All runners come straight at the player, so one heading is enough. */
 const ELEVATIONS = [0.56, 0.72, 0.92, 1.16];
-/** One large figure, where an ordinary zombie is drawn as a knot of four. */
+/** One large figure, where an ordinary zombie is drawn as a knot of eight. */
 const SCALE = 2;
 const REARING_SWELL = 0.28;
 const RUN_CYCLES_PER_SECOND = 2.6;

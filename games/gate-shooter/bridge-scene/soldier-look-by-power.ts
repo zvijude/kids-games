@@ -10,20 +10,21 @@ export type SoldierLook = {
 
 /**
  * How the soldier looks at each power, from 1 to HIGHEST_SOLDIER_POWER. Every size is about a twelfth larger than the
- * one before it. Neighbours differ in lightness or in hue at a glance, and none is near the red of the zombies, the skin
- * of a boss or the grey of the road: soldier-look-by-power.test.ts measures it.
+ * one before it. The colours are one ladder, so that the colour alone tells how strong he is: dark blue, blue, sky,
+ * turquoise, sea green, green, leaf green, lime, yellow and gold, with the hue turning one way all along. None is near the red of the
+ * zombies, the skin of a boss, the grey of the road or the face of a gate: soldier-look-by-power.test.ts measures it all.
  */
 export const SOLDIER_LOOK_BY_POWER: readonly SoldierLook[] = [
-  { size: 1.2, uniform: '#77802a' },
-  { size: 1.3, uniform: '#f4f4ee' },
-  { size: 1.4, uniform: '#1f7cf5' },
-  { size: 1.51, uniform: '#a4e81c' },
-  { size: 1.63, uniform: '#8b3df2' },
-  { size: 1.76, uniform: '#14dccf' },
-  { size: 1.91, uniform: '#262a34' },
-  { size: 2.06, uniform: '#16b548' },
-  { size: 2.22, uniform: '#2433b0' },
-  { size: 2.4, uniform: '#ffc814' },
+  { size: 1.2, uniform: '#141c66' },
+  { size: 1.3, uniform: '#1c48d0' },
+  { size: 1.4, uniform: '#62d2ff' },
+  { size: 1.51, uniform: '#10dcc8' },
+  { size: 1.63, uniform: '#10c080' },
+  { size: 1.76, uniform: '#1a9c34' },
+  { size: 1.91, uniform: '#74cc18' },
+  { size: 2.06, uniform: '#c4e818' },
+  { size: 2.22, uniform: '#fff23a' },
+  { size: 2.4, uniform: '#ffc000' },
 ];
 
 const uniformColors = SOLDIER_LOOK_BY_POWER.map(({ uniform }) => new Color(uniform));

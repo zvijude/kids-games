@@ -69,14 +69,16 @@ const STEEL_SPARKS = { count: 8, seconds: 0.32 };
 const WAVE_FLAMES = { spacing: 0.7, rows: 2, leastRadius: 3.2, minX: LEFT_LANE.minX + 0.5, maxX: LEFT_LANE.maxX - 1 };
 const WAVE_FLAMES_ACROSS = Math.floor((WAVE_FLAMES.maxX - WAVE_FLAMES.minX) / WAVE_FLAMES.spacing) + 1;
 
-const FLASH_SECONDS = 0.085;
+/** Shorter than the time between two shots, or the flash would burn without a break; with the minigun it does. */
+const FLASH_SECONDS = 0.05;
 /** Both for a soldier of size 1. The flash stands a little before the barrel, or the barrel would cut through it. */
 const FLASH_SIZE = 0.55;
 const FLASH_AHEAD = 0.16;
 /** The tracers leave the gun at its height and come down to that of a zombie's chest over the first stretch. */
 const TRACER_Y = 1.3;
 const TRACER_DESCENT_LENGTH = 14;
-const TRACER_LENGTH = 1.65;
+/** Shorter than the way a bullet makes between two shots of the minigun, 1.4, or they would be seen as one line. */
+const TRACER_LENGTH = 1.25;
 const TRACER_WIDTH_BY_POWER = { least: 0.34, added: 0.08 };
 const POWER_UP_GLOW_SECONDS = 0.6;
 const POWER_UP_RAYS = 16;

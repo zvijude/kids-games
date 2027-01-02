@@ -13,8 +13,9 @@ const HEADINGS = [-0.38, 0.04, 0.42];
 /** The angles at which the camera sees the bridge, from its far end to just in front of the soldier: see bridge-camera.ts. */
 const ELEVATIONS = [0.56, 0.72, 0.92, 1.16];
 const ZOMBIE_SCALE = 1.36;
-const PICTURES_PER_ZOMBIE = 4;
-const KNOT_WIDTH = 1.1;
+const PICTURES_PER_ZOMBIE = 8;
+/** Not wider: a bullet hits only 0.4 to each side of the zombie, and would be seen going through the outer ones. */
+const KNOT_WIDTH = 1.4;
 /** So far from the edge of the deck a drawn zombie keeps, so that its arms do not go through the rail. */
 const EDGE_ROOM = 0.45;
 
@@ -60,8 +61,9 @@ export function createZombieHorde(
   }
 
   /**
-   * One zombie of the game is drawn as a small knot of them: the horde the user approved is a dense carpet, and the game
-   * is balanced for fewer. The others trail behind it, so none of them reaches the soldier or a container before it does.
+   * One zombie of the game is drawn as a knot of them: the horde the user approved is a dense carpet, and the game is
+   * balanced for far fewer, since the road is short and they walk fast. The others trail behind it, so none of them
+   * reaches the soldier or a container before it does.
    */
   function addKnot(
     x: number,
@@ -75,7 +77,7 @@ export function createZombieHorde(
     for (let member = 0; member < PICTURES_PER_ZOMBIE; member++) {
       const own = (variety + member * 0.317) % 1;
       const asideX = member === 0 ? 0 : ((own * 13) % 1) - 0.5;
-      const behindZ = member === 0 ? 0 : 0.25 + member * 0.3 + ((own * 29) % 1) * 0.3;
+      const behindZ = member === 0 ? 0 : 0.25 + member * 0.32 + ((own * 29) % 1) * 0.3;
       const memberZ = z - behindZ;
       // Nearer than the rail between the lanes the deck is one, and the horde may stand on all of it.
       const rightEdge = memberZ < DIVIDER_NEAR_Z ? LEFT_LANE.maxX : RIGHT_LANE.maxX;

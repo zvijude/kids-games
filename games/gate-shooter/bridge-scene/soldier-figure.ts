@@ -35,7 +35,7 @@ const POWER_UP_SWELL = { seconds: 0.45, share: 0.14 };
 const HIT_SECONDS = 0.42;
 const FALL_SECONDS = 0.8;
 /** The gun jumps at each shot and settles before the next one. */
-const RECOIL_SECONDS = 0.09;
+const RECOIL_SECONDS = 0.065;
 const RECOIL_WEIGHT = 0.4;
 /** So long after a shot he lowers the gun and breathes. */
 const REST_AFTER_SECONDS = 0.35;
