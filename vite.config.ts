@@ -52,12 +52,12 @@ export default defineConfig({
       // autoUpdate turns these on by itself only when injectRegister is left at its default.
       // navigateFallback off: its default answers every unknown address in the site with the chooser's page,
       // which at a game's depth has broken style and links.
-      // globPatterns: the default leaves out the models, without which the bridge game does not open offline.
+      // globPatterns: the default leaves out the models, the pictures and the letters, without which the site is not whole offline.
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
         navigateFallback: null,
-        globPatterns: ['**/*.{js,css,html,png,glb}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,webp,woff2,glb}'],
       },
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
@@ -69,8 +69,8 @@ export default defineConfig({
         scope: '.',
         display: 'fullscreen',
         orientation: 'portrait',
-        background_color: '#ffffff',
-        theme_color: '#ffffff',
+        background_color: '#37b3ff',
+        theme_color: '#37b3ff',
         icons: [
           { src: 'app-icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'app-icon-512.png', sizes: '512x512', type: 'image/png' },

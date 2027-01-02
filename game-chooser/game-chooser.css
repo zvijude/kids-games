@@ -15,72 +15,128 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  background: #ffffff;
-  color: #1c1c1c;
+  background-color: #37b3ff;
   /* No text may be heavier than 700: above it Windows takes Segoe UI Black, which has no Hebrew letters. */
-  font-family: 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
+  font-family: 'Fredoka', 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
 }
 
 body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px)
-    calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px);
+  align-items: center;
+  gap: 14px;
+  padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 18px)
+    calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 18px);
+  background:
+    url('./hills.svg') bottom / 100% 200px no-repeat,
+    linear-gradient(#37b3ff, #9fe3ff 62%, #d9f6ff);
 }
 
-h1 {
+.site-logo {
+  flex: none;
   margin: 0;
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
+  line-height: 0;
 }
 
-/* The cards share all the height under the heading, so each one is as big a touch target as the screen allows. */
+.site-logo img {
+  /* By the height too, so that a short phone keeps its room for the cards. */
+  width: min(84vw, 40dvh, 440px);
+}
+
+/* The cards share all the height under the logo, so each one is as big a touch target as the screen allows. */
 .game-cards {
   flex: 1;
   display: grid;
-  grid-auto-rows: 1fr;
-  gap: 8px;
+  grid-auto-rows: minmax(0, 260px);
+  align-content: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 520px;
   min-height: 0;
 }
 
-/* No border or background: nothing is drawn around or behind an emoji. */
 .game-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   min-height: 0;
-  color: inherit;
+  overflow: hidden;
+  border: 6px solid #ffffff;
+  border-radius: 30px;
+  box-shadow: 0 7px 0 rgb(20 48 107 / 22%);
   text-decoration: none;
 }
 
 .game-card:active {
-  transform: scale(0.94);
+  transform: scale(0.95);
 }
 
-/* Sized by the height too, so that three pictures with their names fit a short phone without scrolling. */
 .game-picture {
-  font-size: min(42vw, 18dvh);
-  line-height: 1.1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* On a short phone the height is cut, and never at the head of the soldier. */
+  object-position: top;
 }
 
 .game-name {
-  font-size: 24px;
-  font-weight: 700;
+  position: absolute;
+  inset-inline-start: 16px;
+  bottom: 8px;
+  font-size: 37px;
   line-height: 1.2;
+}
+
+.play-sign {
+  position: absolute;
+  inset-inline-end: 12px;
+  bottom: 14px;
+  width: 54px;
+  height: 54px;
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+  background: #37c94a url('../site-design/play-icon.svg') center / 26px no-repeat;
+  box-shadow: 0 4px 0 rgb(20 48 107 / 40%);
+}
+
+/* A short phone. */
+@media (max-height: 700px) {
+  body {
+    gap: 8px;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+
+  .site-logo img {
+    width: min(84vw, 32dvh);
+  }
+
+  .game-cards {
+    gap: 12px;
+  }
+
+  .game-name {
+    bottom: 4px;
+    font-size: 27px;
+  }
+
+  .play-sign {
+    width: 46px;
+    height: 46px;
+  }
 }
 
 /* A desktop window or a phone on its side: the cards stand in a row. */
 @media (min-aspect-ratio: 1/1) {
-  .game-cards {
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+  .site-logo img {
+    width: min(50vw, 64dvh, 520px);
   }
 
-  .game-picture {
-    font-size: min(24vw, 45dvh, 240px);
+  .game-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 300px);
+    max-width: 1240px;
+  }
+
+  .game-name {
+    font-size: clamp(22px, 2.9vw, 38px);
   }
 }

@@ -25,7 +25,7 @@ body {
   background: #0b4a4d;
   color: #ffffff;
   /* No text may be heavier than 700: above it Windows takes Segoe UI Black, which has no Hebrew letters. */
-  font-family: 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
+  font-family: 'Fredoka', 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
 }
 
 #shooter-canvas {
@@ -80,59 +80,40 @@ button:active:enabled {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 4px;
+  padding-inline-start: 6px;
 }
 
-/* A dark plate and not bare text: on some screens a pillar of the bridge, which is bright, lies under it. */
-.hud-plate {
-  padding: 2px 11px;
-  border-radius: 999px;
-  background: rgb(8 30 34 / 72%);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.5;
+.hud-label {
+  font-size: 25px;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
-}
-
-.restart-button {
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border-radius: 50%;
-  background: rgb(8 30 34 / 72%);
-  font-size: 26px;
-  line-height: 1;
 }
 
 .loading-line {
   margin-top: 40vh;
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 32px;
 }
 
 /* At the bottom of the screen, under the soldier and under the thumb that is about to drag him. */
 .drag-hint {
   margin-top: auto;
-  padding: 8px 22px;
-  border-radius: 999px;
-  background: rgb(8 30 34 / 78%);
-  font-size: 21px;
-  font-weight: 700;
+  font-size: 30px;
   text-align: center;
 }
 
 .loss-line {
   max-width: 320px;
   padding: 14px 26px;
-  border: 3px solid #ffb3a8;
-  border-radius: 20px;
-  background: linear-gradient(#e8433f, #b01830);
+  border: 5px solid #ffffff;
+  border-radius: 28px;
+  background: #e5344a;
   font-size: 28px;
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
   text-wrap: balance;
-  box-shadow: 0 8px 24px rgb(20 10 40 / 45%);
+  box-shadow: 0 7px 0 var(--site-shadow);
   animation: end-of-stage-appear 220ms ease-out;
 }
 
@@ -140,31 +121,24 @@ button:active:enabled {
 .win-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  width: min(100%, 340px);
-  padding: 18px;
-  border: 3px solid #ffe08a;
-  border-radius: 26px;
-  background: linear-gradient(#3b59c9, #27308a);
+  gap: 16px;
+  width: min(100%, 320px);
+  /* The title rises above the card. */
+  margin-top: 30px;
+  padding: 0 24px 24px;
+  border-radius: 36px;
+  background: #ffffff;
   text-align: center;
-  box-shadow: 0 10px 32px rgb(20 10 40 / 50%);
+  box-shadow: 0 8px 0 var(--site-shadow);
   animation: end-of-stage-appear 260ms ease-out;
 }
 
+/* Half of it stands above the edge of the card. */
 .win-title {
-  color: #ffe08a;
-  font-size: 38px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.next-stage-button {
-  min-height: 58px;
-  border-radius: 18px;
-  background: linear-gradient(#ffd75e, #ffb020);
-  color: #3a2300;
-  font-size: 24px;
-  box-shadow: inset 0 -4px 0 rgb(150 80 0 / 35%);
+  margin-top: -32px;
+  font-size: 56px;
+  line-height: 1.15;
+  --lettering-outline: 0.2em;
 }
 
 @keyframes end-of-stage-appear {

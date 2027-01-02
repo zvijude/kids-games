@@ -1,0 +1,74 @@
+/* The look that the home page and every game share: its letters, its colours and its buttons. Each page links this file before
+   its own style, and the style of the page decides sizes and places. Chosen in docs/canvas/2027-01-02-site-design.html. */
+
+/* In two files, so that the browser takes each letter from the one that has it. Fredoka has no weight above 700. */
+@font-face {
+  font-family: 'Fredoka';
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./fredoka-hebrew.woff2') format('woff2');
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+@font-face {
+  font-family: 'Fredoka';
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./fredoka-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2026;
+}
+
+:root {
+  --site-navy: #14306b;
+  --site-shadow: rgb(20 48 107 / 30%);
+}
+
+/* White letters in a thick dark line, which are read over any picture without a plate behind them. */
+.outlined-lettering {
+  color: #ffffff;
+  font-weight: 700;
+  /* Apart a little, or the lines of neighbouring letters run into one another. */
+  letter-spacing: 0.03em;
+  -webkit-text-stroke: var(--lettering-outline, 0.21em) var(--site-navy);
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+  text-shadow: 0 0.08em 0 var(--site-navy);
+}
+
+/* The round buttons of the top bar: one of the icon classes below goes with it. */
+.icon-button {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+  background: #ffb91f center / 26px no-repeat;
+  box-shadow: 0 4px 0 var(--site-shadow);
+}
+
+.menu-icon {
+  background-image: url('./menu-icon.svg');
+}
+
+.restart-icon {
+  background-image: url('./restart-icon.svg');
+}
+
+.close-icon {
+  background-image: url('./close-icon.svg');
+}
+
+.home-icon {
+  background-image: url('./home-icon.svg');
+}
+
+/* The one button that leads on. */
+.go-on-button {
+  min-height: 60px;
+  border-radius: 24px;
+  background: #37c94a;
+  box-shadow: 0 6px 0 #1f8f31;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 700;
+}

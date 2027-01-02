@@ -11,13 +11,12 @@ export function showLevelListScreen(
   openLevel: (levelIndex: number) => void,
 ): void {
   const levelListTitle = document.createElement('h1');
-  levelListTitle.className = 'level-list-title';
+  levelListTitle.className = 'level-list-title outlined-lettering';
   levelListTitle.textContent = 'שלבים';
 
   const closeButton = document.createElement('button');
   closeButton.type = 'button';
-  closeButton.className = 'round-button level-list-close-button';
-  closeButton.textContent = '✕';
+  closeButton.className = 'icon-button close-icon';
   closeButton.setAttribute('aria-label', 'חזרה למשחק');
   closeButton.addEventListener('click', () => {
     levelListElement.hidden = true;
@@ -70,7 +69,6 @@ export function createStarsRow(stars: number): HTMLElement {
     const isEarned = starNumber <= stars;
     const star = document.createElement('div');
     star.className = isEarned ? 'star-earned' : 'star-missing';
-    star.textContent = '★';
     starsRow.append(star);
   }
   return starsRow;

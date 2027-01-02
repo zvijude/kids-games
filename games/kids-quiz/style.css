@@ -16,9 +16,9 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  color: #1d2440;
+  color: var(--site-navy);
   /* No text may be heavier than 700: above it Windows takes Segoe UI Black, which has no Hebrew letters. */
-  font-family: 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
+  font-family: 'Fredoka', 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
 }
 
 /* The sky's colours are registered so that the move from day to evening to night is gradual. */
@@ -104,21 +104,16 @@ button:disabled {
   cursor: default;
 }
 
-.main-button {
+.go-on-button {
   flex: none;
   width: 100%;
-  min-height: 58px;
-  border-radius: 20px;
-  background: #ffc83d;
-  box-shadow: 0 4px 0 #c98f00;
-  font-size: 24px;
 }
 
 .quiet-button {
   width: 100%;
-  border-radius: 16px;
-  background: #eceef5;
-  font-size: 20px;
+  border-radius: 20px;
+  background: #e4f2fb;
+  font-size: 22px;
 }
 
 /* Start */
@@ -130,23 +125,29 @@ button:disabled {
 
 .start-art {
   position: relative;
-  width: 240px;
-  height: 130px;
-  line-height: 1;
+  width: 270px;
+  height: min(232px, 30dvh);
 }
 
-.start-moon {
+.moon-picture {
+  background: url('./moon.svg') center / contain no-repeat;
+}
+
+.climber-picture {
+  background: url('./koala.svg') center / contain no-repeat;
+}
+
+.start-art .moon-picture {
   position: absolute;
-  top: 0;
+  inset: 0;
+}
+
+.start-art .climber-picture {
+  position: absolute;
   left: 0;
-  font-size: 96px;
-}
-
-.start-climber {
-  position: absolute;
-  right: 20px;
   bottom: 0;
-  font-size: 72px;
+  width: 42%;
+  height: 52%;
   animation: climb-hop 900ms ease-in-out infinite alternate;
 }
 
@@ -158,13 +159,14 @@ button:disabled {
 
 .start-title {
   margin: 0;
-  font-size: 44px;
-  font-weight: 700;
+  font-size: min(58px, 14.5vw);
+  line-height: 1.2;
+  --lettering-outline: 0.18em;
 }
 
 .start-explanation {
   margin: 0 0 8px;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
 }
 
@@ -182,10 +184,10 @@ button:disabled {
   justify-content: center;
   gap: 16px;
   min-height: 76px;
-  border-radius: 24px;
+  border-radius: 28px;
   background: #ffffff;
-  box-shadow: 0 5px 0 rgb(0 0 0 / 18%);
-  font-size: 28px;
+  box-shadow: 0 6px 0 var(--site-shadow);
+  font-size: 31px;
 }
 
 .age-picture {
@@ -203,28 +205,18 @@ button:disabled {
   width: 100%;
 }
 
-.round-button,
 .step-target {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  font-size: 30px;
+  width: 52px;
+  height: 52px;
+  font-size: 34px;
   line-height: 1;
 }
 
-.round-button {
-  border-radius: 50%;
-  background: #ffffff;
-}
-
 .step-label {
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: #ffffff;
-  font-size: 18px;
+  font-size: 25px;
 }
 
 .question-card {
@@ -235,10 +227,10 @@ button:disabled {
   width: 100%;
   min-height: 100px;
   padding: 12px 16px;
-  border-radius: 22px;
+  border-radius: 28px;
   background: #ffffff;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
-  font-size: 25px;
+  box-shadow: 0 6px 0 var(--site-shadow);
+  font-size: 27px;
   font-weight: 700;
   line-height: 1.3;
   text-align: center;
@@ -327,12 +319,12 @@ button:disabled {
 
 /* The disabled state of a button would otherwise grey the text of an answer being revealed. */
 .answer-button:disabled {
-  color: #1d2440;
+  color: var(--site-navy);
 }
 
 .answer-selected {
   background: var(--slot-tint);
-  box-shadow: 0 0 0 5px #1d2440;
+  box-shadow: 0 0 0 5px var(--site-navy);
 }
 
 .answer-locked {
@@ -538,7 +530,7 @@ body[data-sky='evening'] .question-message {
   padding: 22px;
   border-radius: 28px;
   background: #ffffff;
-  box-shadow: 0 8px 30px rgb(0 0 0 / 30%);
+  box-shadow: 0 8px 0 var(--site-shadow);
   text-align: center;
   animation: end-card-appear 260ms ease-out;
 }
@@ -553,14 +545,19 @@ body[data-sky='evening'] .question-message {
 .end-art {
   display: flex;
   gap: 8px;
-  font-size: 72px;
-  line-height: 1.1;
+}
+
+.end-art > * {
+  width: 110px;
+  height: 110px;
 }
 
 .end-title {
   margin: 0;
-  font-size: 34px;
+  font-size: 38px;
   font-weight: 700;
+  line-height: 1.2;
+  --lettering-outline: 0.2em;
 }
 
 .end-line {
@@ -604,9 +601,9 @@ body[data-sky='evening'] .question-message {
     font-size: 22px;
   }
 
-  .main-button {
+  .go-on-button {
     min-height: 50px;
-    font-size: 21px;
+    font-size: 24px;
   }
 
   .answer-button {
@@ -617,17 +614,5 @@ body[data-sky='evening'] .question-message {
 
   .pictured .answer-text {
     font-size: 17px;
-  }
-
-  .start-art {
-    height: 100px;
-  }
-
-  .start-moon {
-    font-size: 72px;
-  }
-
-  .start-climber {
-    font-size: 56px;
   }
 }

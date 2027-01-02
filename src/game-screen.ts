@@ -28,10 +28,10 @@ export function startGameScreen(
 ): void {
   const context = getCanvasContext(canvas);
 
-  const levelListButton = createButton('round-button', '☰');
+  const levelListButton = createButton('icon-button menu-icon', '');
   levelListButton.setAttribute('aria-label', 'רשימת השלבים');
-  const levelLabel = createDiv('level-label');
-  const restartButton = createButton('round-button', '↻');
+  const levelLabel = createDiv('level-label outlined-lettering');
+  const restartButton = createButton('icon-button restart-icon', '');
   restartButton.setAttribute('aria-label', 'להתחיל את השלב מחדש');
   const topBar = createDiv('top-bar');
   topBar.append(levelListButton, levelLabel, restartButton);
@@ -41,14 +41,13 @@ export function startGameScreen(
   inkBar.append(inkBarFill);
   const inkStars = INK_STAR_FRACTIONS.map((inkFraction) => {
     const starElement = createDiv('ink-star');
-    starElement.textContent = '⭐';
     starElement.style.insetInlineStart = `${inkFraction * 100}%`;
     inkBar.append(starElement);
     return { inkFraction, starElement };
   });
 
-  const stopwatch = createDiv('stopwatch');
-  const drawingHint = createDiv('drawing-hint');
+  const stopwatch = createDiv('stopwatch outlined-lettering');
+  const drawingHint = createDiv('drawing-hint outlined-lettering');
   drawingHint.textContent = 'ציירו קו שיגן על הכלב';
 
   const lossBanner = createDiv('loss-banner');
@@ -82,15 +81,13 @@ export function startGameScreen(
   }
 
   function showWinCard(stars: number): void {
-    const cardTitle = createDiv('card-title');
+    const cardTitle = createDiv('card-title outlined-lettering');
     cardTitle.textContent = 'הושלם!';
-    const cardHeader = createDiv('card-header');
-    cardHeader.append(cardTitle, createStarsRow(stars));
-    winCard.replaceChildren(cardHeader);
+    winCard.replaceChildren(cardTitle, createStarsRow(stars));
 
     const offer = winCardOffer(levelIndex, LEVEL_DEFINITIONS.length);
     if (offer.action === 'openNextLevel') {
-      const nextLevelButton = createButton('card-button', 'השלב הבא');
+      const nextLevelButton = createButton('go-on-button', 'השלב הבא');
       nextLevelButton.addEventListener('click', () => openLevel(offer.nextLevelIndex));
       winCard.append(nextLevelButton);
       levelEndTimeoutId = window.setTimeout(
@@ -101,7 +98,7 @@ export function startGameScreen(
     } else {
       const allLevelsCompletedText = createDiv('all-levels-completed-text');
       allLevelsCompletedText.textContent = 'סיימת את כל השלבים!';
-      const cardLevelListButton = createButton('card-button', 'שלבים');
+      const cardLevelListButton = createButton('go-on-button', 'שלבים');
       cardLevelListButton.addEventListener('click', openLevelList);
       winCard.append(allLevelsCompletedText, cardLevelListButton);
     }
