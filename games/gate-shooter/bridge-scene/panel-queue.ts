@@ -39,6 +39,11 @@ const GAUGE = { width: PANEL_SIZE.width + 0.1, height: 0.44, depth: 0.3, y: 1.86
 const GAUGE_COLORS = { back: '#241046', fill: '#ffd21f' };
 /** When the number grows it leaps up and toward the player and settles in its place. */
 const NUMBER_JUMP = { seconds: 0.45, swell: 0.9, height: 0.9 };
+/**
+ * A hidden panel that is shown again grows out of the road. By its size and not by a fade: a see-through material would
+ * need a program of its own.
+ */
+const GROW_SECONDS = 0.25;
 
 export type PanelQueue = { root: Group; update(view: BridgeWorldView): void };
 
@@ -83,18 +88,23 @@ export function createPanelQueue(capacity: number): PanelQueue {
     mesh.setMatrixAt(mesh.count++, matrix);
   };
 
-  function addShootable({ number, fillShare, secondsSinceNumberRose }: PanelQueueView, slot: number, z: number): void {
-    matrix.makeTranslation(PANEL_X, 0, z);
+  function addShootable(panels: PanelQueueView, slot: number, z: number, size: number): void {
+    const { number, fillShare, secondsSinceNumberRose } = panels;
+    matrix.makeScale(size, size, size).setPosition(PANEL_X, 0, z);
     add(shootable);
     add(gaugeBacks);
     const jump = Math.sin(Math.min(1, secondsSinceNumberRose[slot]! / NUMBER_JUMP.seconds) * Math.PI);
-    const scale = 1 + jump * NUMBER_JUMP.swell;
+    const scale = size * (1 + jump * NUMBER_JUMP.swell);
     matrix
       .makeScale(scale, scale, 1)
-      .setPosition(PANEL_X + NUMBER.x * (1 - jump * 0.6), NUMBER.y + jump * NUMBER_JUMP.height, z + NUMBER.z + jump * 0.6);
+      .setPosition(
+        PANEL_X + size * NUMBER.x * (1 - jump * 0.6),
+        size * (NUMBER.y + jump * NUMBER_JUMP.height),
+        z + size * (NUMBER.z + jump * 0.6),
+      );
     add(numbers[number[slot]! - 1]!);
     if (fillShare[slot] === 0) return;
-    matrix.makeScale(fillShare[slot]!, 1, 1).setPosition(PANEL_X - fillWidth / 2, 0, z);
+    matrix.makeScale(size * fillShare[slot]!, size, size).setPosition(PANEL_X - (size * fillWidth) / 2, 0, z);
     add(gaugeFills);
   }
 
@@ -105,11 +115,12 @@ export function createPanelQueue(capacity: number): PanelQueue {
       for (let slot = 0; slot < panels.capacity; slot++) {
         if (panels.visible[slot] === 0) continue;
         const z = panels.z[slot]!;
+        const size = Math.min(1, panels.secondsSinceShownAgain[slot]! / GROW_SECONDS);
         if (panels.kind[slot] === SHOOTABLE_PANEL) {
-          addShootable(panels, slot, z);
+          addShootable(panels, slot, z, size);
           continue;
         }
-        matrix.makeTranslation(middleXOf(panels, slot), 0, z);
+        matrix.makeScale(size, size, size).setPosition(middleXOf(panels, slot), 0, z);
         if (panels.kind[slot] === RED_PANEL) add(halfRed);
         else add(panels.side[slot] === WHOLE_PANEL ? wholePlus : halfPlus);
       }

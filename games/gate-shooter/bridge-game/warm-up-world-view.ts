@@ -107,7 +107,8 @@ export function createWarmUpWorldView(): BridgeWorldView {
     const container = containers[index]!;
     container.isPresent = true;
     container.x = middleX;
-    container.frontZ = SOLDIER_Z - 12 - index * (CONTAINER_SIZE.length + 1);
+    // One into the other: end to end five of them are longer than the road that is seen.
+    container.frontZ = SOLDIER_Z - 12 - index * (CONTAINER_SIZE.length - 3);
     container.remainingHits = 100;
     container.cargo = cargo;
   }

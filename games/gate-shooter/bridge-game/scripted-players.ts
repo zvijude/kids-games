@@ -50,7 +50,7 @@ const AIM_JITTER = 0.5;
 export const LEFT_LANE_MIDDLE_X = (LEFT_LANE.minX + LEFT_LANE.maxX) / 2;
 
 /** What a person guesses of the walking speed of the horde: a little too fast, to be on the safe side. */
-const GUESSED_ZOMBIE_WALK_SPEED = 3;
+const GUESSED_ZOMBIE_WALK_SPEED = 4.5;
 /** The stream misses while it moves from one column to another, and between the zombies of a thin horde. */
 const GUESSED_HIT_SHARE = 0.55;
 /** What the helicopter does in a second, in the damage of bullets. */
@@ -79,11 +79,11 @@ const PLANNING_SECONDS_FOR_BOSS = 16;
 const STREAM_HALF_WIDTH = 0.4;
 const BOSS_HALF_WIDTH_TO_AIM_AT = 1.1;
 /** What a person guesses of the time that the attacks of a boss take, when all of them are still to come. */
-const GUESSED_SECONDS_OF_CHARGES = 3;
-const GUESSED_SECONDS_OF_VOLLEYS = 15;
+const GUESSED_SECONDS_OF_CHARGES = 9;
+const GUESSED_SECONDS_OF_VOLLEYS = 10;
 /** The same from the middle of its attacks to its arrival. */
-const GUESSED_SECONDS_FROM_CHARGES = 14;
-const GUESSED_SECONDS_FROM_VOLLEYS = 28;
+const GUESSED_SECONDS_FROM_CHARGES = 11;
+const GUESSED_SECONDS_FROM_VOLLEYS = 15;
 /** A person who steps out of a mark does not stop right at its edge. */
 const STEP_PAST_MARK = 0.25;
 /** A small child: the time from a mark on the road until he starts to move, and the speed of his hand. */

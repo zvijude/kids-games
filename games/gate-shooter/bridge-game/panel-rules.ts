@@ -27,9 +27,14 @@ const HALF_TAKE_FROM_Z = SOLDIER_Z;
 export const HITS_PER_PANEL_NUMBER = 12;
 export const HIGHEST_SHOOTABLE_NUMBER = 4;
 
+/** Nearer than this a hidden panel stays away for good: it would spring up right before him, too late to choose. */
+const SHOWN_AGAIN_UNTIL_Z = SOLDIER_Z - 12;
+
 /** What the rules know of each slot of `view.panels`, and the picture does not need. */
 export type PanelSlots = {
   next: number;
+  /** 1 while the slot holds a panel, also one that is hidden at the highest power and comes down the road unseen. */
+  isOnRoad: Uint8Array;
   /** The same in both halves of a row, and in no other slot. */
   row: Uint32Array;
   nextRow: number;
@@ -38,7 +43,13 @@ export type PanelSlots = {
 };
 
 export function createPanelSlots(): PanelSlots {
-  return { next: 0, row: new Uint32Array(PANEL_CAPACITY), nextRow: 0, hits: new Uint16Array(PANEL_CAPACITY) };
+  return {
+    next: 0,
+    isOnRoad: new Uint8Array(PANEL_CAPACITY),
+    row: new Uint32Array(PANEL_CAPACITY),
+    nextRow: 0,
+    hits: new Uint16Array(PANEL_CAPACITY),
+  };
 }
 
 const PANELS_BY_CONTENT: Readonly<Record<PanelRowContent, readonly { kind: PanelKind; side: PanelSide }[]>> = {
@@ -61,6 +72,7 @@ export function enterPanelRow(
     slots.next = (slot + 1) % PANEL_CAPACITY;
     slots.row[slot] = slots.nextRow;
     slots.hits[slot] = 0;
+    slots.isOnRoad[slot] = 1;
     panels.visible[slot] = 1;
     panels.z[slot] = z;
     previousZ[slot] = z;
@@ -69,26 +81,36 @@ export function enterPanelRow(
     panels.number[slot] = kind === RED_PANEL ? -1 : 1;
     panels.fillShare[slot] = 0;
     panels.secondsSinceNumberRose[slot] = LONG_AGO_SECONDS;
+    panels.secondsSinceShownAgain[slot] = LONG_AGO_SECONDS;
   }
   slots.nextRow += 1;
 }
 
-/** Moves the panels by one step. Returns the power that the soldier at x has after the ones he takes in it. */
+/**
+ * Moves the panels by one step, the hidden ones too. Returns the power that the soldier at x has after the ones he takes
+ * in it.
+ */
 export function advancePanels(
   panels: PanelQueueView,
   slots: PanelSlots,
   soldier: { x: number; power: number },
   isTaking: boolean,
 ): number {
-  let { power } = soldier;
-  const side = soldier.x >= PANEL_X ? RIGHT_PANEL : LEFT_PANEL;
   for (let slot = 0; slot < PANEL_CAPACITY; slot++) {
-    if (panels.visible[slot] === 0) continue;
+    if (slots.isOnRoad[slot] === 0) continue;
     panels.z[slot]! += PANEL_SPEED * STEP_SECONDS;
     panels.secondsSinceNumberRose[slot]! += STEP_SECONDS;
-    if (panels.z[slot]! > BRIDGE_NEAR_Z) panels.visible[slot] = 0;
+    panels.secondsSinceShownAgain[slot]! += STEP_SECONDS;
+    if (panels.z[slot]! > BRIDGE_NEAR_Z) removeRow(panels, slots, slots.row[slot]!);
   }
-  if (!isTaking || soldier.x <= PANEL_TAKE_MIN_X) return power;
+  const power = isTaking && soldier.x > PANEL_TAKE_MIN_X ? powerAfterTaking(panels, slots, soldier) : soldier.power;
+  hideOrShowPanels(panels, slots, power);
+  return power;
+}
+
+function powerAfterTaking(panels: PanelQueueView, slots: PanelSlots, soldier: { x: number; power: number }): number {
+  let { power } = soldier;
+  const side = soldier.x >= PANEL_X ? RIGHT_PANEL : LEFT_PANEL;
   for (let slot = 0; slot < PANEL_CAPACITY; slot++) {
     if (panels.visible[slot] === 0) continue;
     const isWhole = panels.side[slot] === WHOLE_PANEL;
@@ -104,7 +126,26 @@ export function advancePanels(
 
 function removeRow(panels: PanelQueueView, slots: PanelSlots, row: number): void {
   for (let slot = 0; slot < PANEL_CAPACITY; slot++) {
-    if (slots.row[slot] === row) panels.visible[slot] = 0;
+    if (slots.row[slot] !== row) continue;
+    slots.isOnRoad[slot] = 0;
+    panels.visible[slot] = 0;
+  }
+}
+
+/** At the highest power no panel can give anything, so none is seen. Once he lost some, those with time left are again. */
+function hideOrShowPanels(panels: PanelQueueView, slots: PanelSlots, power: number): void {
+  for (let slot = 0; slot < PANEL_CAPACITY; slot++) {
+    if (slots.isOnRoad[slot] === 0) continue;
+    if (power === HIGHEST_SOLDIER_POWER) {
+      panels.visible[slot] = 0;
+    } else if (panels.visible[slot] === 0) {
+      if (panels.z[slot]! > SHOWN_AGAIN_UNTIL_Z) {
+        removeRow(panels, slots, slots.row[slot]!);
+        continue;
+      }
+      panels.visible[slot] = 1;
+      panels.secondsSinceShownAgain[slot] = 0;
+    }
   }
 }
 

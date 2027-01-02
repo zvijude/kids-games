@@ -1,12 +1,12 @@
 /** Where the camera stands over the bridge and how much of it a screen shows. Plain numbers, so that a test checks them. */
-export const CAMERA_HEIGHT = 30;
-export const CAMERA_Z = 13;
+export const CAMERA_HEIGHT = 32;
+export const CAMERA_Z = 7;
 /** Half the width of the picture at a distance of one unit. It is fixed, so the bridge fills every phone's width. */
 const HALF_WIDTH_TANGENT = 0.285;
 /** On a screen wider than a phone's, the height is what is kept instead. */
 const MIN_VERTICAL_VIEW_RADIANS = (50 * Math.PI) / 180;
 /** The top edge of the screen looks this far below the horizon on every screen, so the end of the road never shows. */
-const TOP_EDGE_BELOW_HORIZON_RADIANS = (18.5 * Math.PI) / 180;
+const TOP_EDGE_BELOW_HORIZON_RADIANS = (30 * Math.PI) / 180;
 
 export type BridgeCameraAim = {
   /** The angle between the top and the bottom edge of the screen. */

@@ -18,6 +18,8 @@ Never write another measuring script in a scratch folder: each of these was rewr
 - `compare-seeded-runs.mjs`: proves that a change left the runs of the stages alone. Write the file before the first edit.
 - `find-picture-moments.mjs`: the second at which each thing is best seen, as the picture tool plays. Moments move with every balance change, so it runs after the last one.
 - `take-scene-screenshots.mjs`: headless pictures; `--shots` takes a list in one run and can set a state by hand that the good player never reaches, and a contact sheet shows them in one look.
+- `count-graphics-builds.mjs`: plays whole stages with the real renderer and lists every program and texture that was built after the first frame. None is allowed. Three layouts of all ten stages take ten minutes, so it runs in the background.
+- `headless-page.mjs` is no tool but what the last two share: a page of the local source in a browser with no window.
 
 The real page can be played on the server by a scripted player through real touch events, when only one frame in 25 is really drawn: then it runs close to real time. This is the way to see the loss lines, the win card, the saved progress and the move to the next stage. A layout is fixed by the seed given to `StageSession` and never by a constant `Math.random` in the page: three.js makes its ids from it, and the soldier comes out black.
 
@@ -30,13 +32,27 @@ Type errors lead to most places. These give no error when forgotten:
 - **Boss kind**: `BOSS_CAPACITY` (the warm-up world holds one of each kind at once, so a fourth kind needs a fourth place); the `else` in `advanceBosses` (`boss-rules.ts`) and in `poseBoss` (`boss-figures.ts`), which silently make an unknown kind a brute; `BOSS_KINDS` in `bridge-picture-request.ts`. Its rules go in a file of their own like `charger-rules.ts`, with its numbers on top. Its time on the road goes in `BOSS_APPROACHES`, held to the rules by a test in `boss-rules.test.ts`. A new cause of loss needs its line in `stage-flow.ts`.
 - **Cargo of a container**: `CONTAINER_CAPACITY` (again one of each in the warm-up world); `holdsHordeBack` in `scripted-players.ts`.
 - **Zombie kind**: its share in `StageStrength` and `giveKindsToZombies`; its health and armour in `zombie-rules.ts`; it stands in a freeze and falls to the bomb; its arrival in `secondsToArrival`; the warm-up world; `zombie-horde.ts` draws every zombie as a knot of four, so one that must read as a single figure is skipped there and drawn by its own file.
-- **Panel kind**: `PANELS` in the warm-up world; a row of two halves takes two of `PANEL_CAPACITY`; what it does to the power does not go through `losePower`, which the barrier stops.
+- **Panel kind**: `PANELS` in the warm-up world; a row of two halves takes two of `PANEL_CAPACITY`; what it does to the power does not go through `losePower`, which the barrier stops. At the highest power every kind is hidden (`hideOrShowPanels`): `visible` is 0 and the panel still comes down the road, so whoever asks whether a panel was taken or is gone looks at `isOnRoad` or at its place, and not at `visible` alone.
 - **Anything that moves**: its previous place in `PreviousPlaces`, written also at birth, and a line in `readAt` (`drawn-world-view.ts`). An age that can stand still (freeze, a standing boss) is blended as a place, or it trembles at 90 and 120 Hz.
-- **Anything that can appear**: `createWarmUpWorldView`, and the list in its test. The list does not prove that nothing is built in the middle of a stage: three.js shares one shadow material between the things of the scene, so their order decides which shadow programs are built, and a new thing can bring a freeze back with the list complete. After every new look, count the calls of `linkProgram`, `texImage2D` and `texStorage2D` after the first frame, over whole stages: none is allowed. With the draw calls emptied after the warm-up, 240 stages take under 10 minutes on the server. No tool in `tools/` counts yet; the first one who needs it adds it there.
+- **Anything that can appear**: `createWarmUpWorldView`, and the list in its test. The list does not prove that nothing is built in the middle of a stage: three.js shares one shadow material between the things of the scene, so their order decides which shadow programs are built, and a new thing can bring a freeze back with the list complete. After every new look, run `count-graphics-builds.mjs`.
 - **The scripted good player** learns it with what a person would see and guess, never from the plan. He is the measure, so a thing he does not understand makes the stage look unfair.
 - **A lazy player** for each new way to win without reading the road goes into `LAZY_PLAYERS`.
 
 A new stage is a row in `STAGE_STRENGTHS` and a file `bridge-acceptance-stage-N.test.ts`. `STAGES`, `FIRST_STAGES` and the lists of stages with red panels in `bridge-stage-plan.test.ts` and `bridge-acceptance-red-panels.test.ts` name the stages by number and are extended with it. Stages past the last row repeat it and are saved by their number, so whoever already passed the last row would jump over the new ones. Changing the key in `shooter-saved-progress.ts` prevents it and sends every player back to stage 1, so Yehuda is asked first; bringing only those players back to the first new stage is the other way.
+
+## The end of a stage
+
+The death of the last boss is an event (`beginClearingRoad`) and not the win: from then on nobody enters, whoever is beyond the edge of the screen is gone, and the stage is won in the step in which the last zombie in sight is dead. Until then everything goes on as before, and he can still lose. The win is asked once, at the end of a step, so a zombie that takes his last level loses him the stage even when it was the last one. A test that needs a stage to go on plans no boss: such a stage never ends.
+
+## The road, the camera and the speeds
+
+They are one thing. `SEEN_FAR_Z` follows from the camera, `HIDDEN_FAR_Z` lies just beyond it, and a test holds the time from there to the soldier (`arrival-times.test.ts`: 15 seconds for a zombie, 30 for a boss). After a change of the camera:
+
+- A boss that stands stands where its head and its health bar are under the bar of the screen: the thrower, the tallest, no farther than 26 units. The stands then change `BOSS_APPROACHES`, and the guesses of the good player in `scripted-players.ts`.
+- The crowd is made of pictures taken at the angles `ELEVATIONS` (`zombie-horde.ts`, `runner-figures.ts`), which have to cover the angles at which the camera now sees the road.
+- A boss walks faster than a container, or the container behind it catches it.
+- A faster horde needs deeper waves (`WAVE_DEPTH_PER_ZOMBIE`, `CLUMP_REACH`) to leave the same seconds to shoot each of them: waves of the old depth at the new speed lost the good player more stages.
+- A place that a test writes as a number is a place on the old road. In a new test it is counted from `HIDDEN_FAR_Z` or `SEEN_FAR_Z` when it means "not entered yet" or "not seen yet".
 
 ## What makes a boss or a challenge good here
 
@@ -50,6 +66,7 @@ A new stage is a row in `STAGE_STRENGTHS` and a file `bridge-acceptance-stage-N.
 
 - The health of the last boss is what beats the sweeping players; past a point it hurts the good player as much. Waves, walking speed and length raise the difficulty without it.
 - The gap between two bosses is measured between the starts of their attacks (`secondsBetweenBosses`), since each kind holds the road for another length of time.
+- How often gates come is `panelPauseFactor` of each stage. On the short road a gate is seen for 10 seconds and the pauses are 12 to 16, so the gate lane stands empty for up to 7 seconds between two bursts.
 - The closest lazy player is "grows 5 s then fights". It reads the road as the good player does, so whatever he learns it learns too: after each change of `createReadingPlayer` it is measured first.
 - Power is near its top late in a stage, so what changes power (red, shootable panels) matters in the first 40 seconds. No shootable panel in the first burst: whoever waits there fills it without deciding.
 - A cargo that stops or kills the horde breaks last of three containers, or it is spent on an empty road. Two containers need about 8 s between them, and never two of one cargo at once.

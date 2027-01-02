@@ -14,7 +14,7 @@ export function spendStepOfFreeze(freeze: FreezeView): boolean {
   return true;
 }
 
-/** After the end of a stage the enemies run past or walk on, and a freeze would hold them. */
+/** After a loss the enemies run past, and a freeze would hold them; after a win there is nobody left to hold. */
 export function endFreeze(freeze: FreezeView): void {
   freeze.secondsLeft = 0;
 }

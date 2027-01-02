@@ -22,8 +22,12 @@ import { isContainerWhole } from './container-obstacles';
 import { isBlocked, nearestFreeX, type BlockedPlace } from './free-place';
 import { STEP_SECONDS } from './game-step';
 
-/** Where it stands before each of its charges; after the last one it only walks to the soldier. */
-const CHARGE_STAND_ZS: readonly number[] = [SOLDIER_Z - 32, SOLDIER_Z - 25, SOLDIER_Z - 18];
+/**
+ * Where it stands before each of its charges; after the last one it only walks to the soldier. The first is as far as
+ * the whole of it and its health bar are seen under the bar of the screen, and far enough before the stand of a thrower
+ * that the thrower is not in its stripe.
+ */
+const CHARGE_STAND_ZS: readonly number[] = [SOLDIER_Z - 23, SOLDIER_Z - 19, SOLDIER_Z - 15];
 /** How far it backs off after the last charge. */
 const WALK_IN_Z = SOLDIER_Z - 12;
 /** In this time it crosses the whole fight lane, so it always reaches the place it chose. */
@@ -32,7 +36,7 @@ const SIDESTEP_SPEED = 12;
 const CHARGE_END_Z = SOLDIER_Z - 2.4;
 /** It stands still right before the soldier: the time to shoot it. */
 const STUNNED_SECONDS = 1.2;
-const BACK_OFF_SPEED = 9;
+const BACK_OFF_SPEED = 12;
 const POWER_LOST_TO_CHARGE = 3;
 
 export function advanceCharger(surroundings: BossSurroundings, bossIndex: number, progress: BossProgress): void {

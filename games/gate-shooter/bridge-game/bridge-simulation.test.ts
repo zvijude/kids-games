@@ -8,14 +8,15 @@ import {
   RIGHTMOST_SOLDIER_X,
   SOLDIER_Z,
 } from '../bridge-scene/bridge-layout';
-import { HIGHEST_SOLDIER_POWER, type BossView, type ContainerView } from '../bridge-scene/bridge-world-view';
 import {
-  BridgeSimulation,
-  BULLET_DAMAGE_BY_POWER,
-  BULLET_RANGE,
-  START_SOLDIER_POWER,
-} from './bridge-simulation';
+  HIGHEST_SOLDIER_POWER,
+  ORDINARY_ZOMBIE,
+  type BossView,
+  type ContainerView,
+} from '../bridge-scene/bridge-world-view';
+import { BridgeSimulation, BULLET_DAMAGE_BY_POWER, START_SOLDIER_POWER } from './bridge-simulation';
 import { PANEL_TAKE_MIN_X } from './panel-rules';
+import { startPlannedStage } from './power-up-test-stage';
 import { createGoodPlayer, type ScriptedPlayer } from './scripted-players';
 
 const STEP_SECONDS = 1 / 60;
@@ -83,7 +84,7 @@ describe('a stage', () => {
     expect(simulation.phase).toBe('waiting');
     expect(simulation.soldierPower).toBe(START_SOLDIER_POWER);
     expect(nearestZombieZ(simulation)).toBe(before);
-    expect(before).toBeGreaterThan(-32);
+    expect(before).toBeGreaterThan(SEEN_FAR_Z + 10);
     simulation.start();
     simulation.step(1.5);
     expect(nearestZombieZ(simulation)).toBeGreaterThan(before + 2);
@@ -100,20 +101,27 @@ describe('a stage', () => {
     expect(otherSeed.view).not.toEqual(inOneCall.view);
   });
 
-  test.each([1, 3, 10])('%i always has the horde in sight, and panels most of the time', (stageNumber) => {
+  test.each([1, 3, 10])('%i has the horde in sight up to its last boss, and panels while he can grow', (stageNumber) => {
     for (const seed of [1, 8, 15]) {
       const simulation = startedSimulation(stageNumber, seed);
-      let steps = 0;
-      let stepsWithPanels = 0;
-      let farthestHordeZ = 0;
+      let stepsWithoutHorde = 0;
+      let stepsWithoutPanels = 0;
+      let mostWithoutHorde = 0;
+      let mostWithoutPanels = 0;
       playUntil(simulation, createGoodPlayer(seed), () => simulation.phase !== 'running', () => {
-        const { panels } = simulation.view;
-        steps += 1;
-        if (panels.z.some((z, slot) => panels.visible[slot] === 1 && z > SEEN_FAR_Z && z < 0)) stepsWithPanels += 1;
-        farthestHordeZ = Math.min(farthestHordeZ, nearestZombieZ(simulation));
+        const { panels, soldier } = simulation.view;
+        const isHordeSeen = simulation.isClearingRoad || nearestZombieZ(simulation) > SEEN_FAR_Z;
+        stepsWithoutHorde = isHordeSeen ? 0 : stepsWithoutHorde + 1;
+        mostWithoutHorde = Math.max(mostWithoutHorde, stepsWithoutHorde);
+        const arePanelsSeen =
+          soldier.power === HIGHEST_SOLDIER_POWER ||
+          panels.z.some((z, slot) => panels.visible[slot] === 1 && z > SEEN_FAR_Z && z < 0);
+        stepsWithoutPanels = arePanelsSeen ? 0 : stepsWithoutPanels + 1;
+        mostWithoutPanels = Math.max(mostWithoutPanels, stepsWithoutPanels);
       });
-      expect(farthestHordeZ).toBeGreaterThan(SEEN_FAR_Z);
-      expect(stepsWithPanels / steps).toBeGreaterThan(0.95);
+      expect(mostWithoutHorde * STEP_SECONDS).toBeLessThan(3);
+      // The pause between two bursts is longer than the time that a panel takes down the road.
+      expect(mostWithoutPanels * STEP_SECONDS).toBeLessThan(10);
     }
   });
 });
@@ -213,10 +221,11 @@ describe('the power of the soldier', () => {
   });
 
   test('goes down by one for each zombie that reaches him, and at 0 the stage is lost to the horde', () => {
-    const simulation = startedSimulation(3, 1);
-    const { soldier, zombies } = simulation.view;
+    // Apart from one another, so that no two of them reach him in one step.
+    const zombies = Array.from({ length: 6 }, (_, index) => ({ kind: ORDINARY_ZOMBIE, column: 14, startZ: -10 - index * 2 }));
     // Between the panels and the fight lane: he takes nothing and hurts nobody.
-    simulation.moveSoldier(LEFT_LANE.maxX + 0.1);
+    const simulation = startPlannedStage({ zombies }, LEFT_LANE.maxX + 0.1, START_SOLDIER_POWER);
+    const { soldier } = simulation.view;
     const powers = [soldier.power];
     playUntil(simulation, () => {}, () => simulation.phase !== 'running', () => {
       if (soldier.power === powers[powers.length - 1]) return;
@@ -226,17 +235,18 @@ describe('the power of the soldier', () => {
     expect(powers).toEqual([3, 2, 1, 0]);
     expect(simulation.phase).toBe('lost');
     expect(simulation.lossCause).toBe('horde');
-    const before = zombies.z.slice();
-    simulation.step(4);
+    // The others run on over him.
+    const before = nearestZombieZ(simulation);
+    simulation.step(0.5);
     expect(simulation.phase).toBe('lost');
     expect(soldier.power).toBe(0);
-    expect(zombies.z).not.toEqual(before);
+    expect(nearestZombieZ(simulation)).toBeGreaterThan(before + 1);
   });
 
   test('is not taken by a zombie that passes his line far aside of him', () => {
-    const simulation = startedSimulation(3, 1);
+    const zombies = [{ kind: ORDINARY_ZOMBIE, column: 14, startZ: -15 }];
+    const simulation = startPlannedStage({ zombies }, LEFT_LANE.maxX + 0.1, START_SOLDIER_POWER);
     const { soldier } = simulation.view;
-    simulation.moveSoldier(LEFT_LANE.maxX + 0.1);
     playUntil(simulation, () => {}, () => nearestZombieZ(simulation) > SOLDIER_Z - 1.5);
     simulation.moveSoldier(RIGHTMOST_SOLDIER_X);
     simulation.step(0.3);
@@ -367,6 +377,8 @@ describe('a container', () => {
       // Kept alive by hand: only the container matters here, and this soldier does not defend himself.
       soldier.power = 5;
       simulation.step(STEP_SECONDS);
+      const hasEntered = container.isPresent || container.sinkSeconds !== null;
+      if (!hasEntered) continue;
       if (container.sinkSeconds === null) expect(countInside()).toBe(0);
       else hasPassed ||= countInside() > 0;
     }
@@ -376,25 +388,9 @@ describe('a container', () => {
   });
 });
 
-describe('the end of a stage', () => {
-  test('is a win at the moment the last boss dies, and then the horde falls', () => {
-    const simulation = startedSimulation(4, 1);
-    playUntil(simulation, createStrongestPlayer(1), () => simulation.phase !== 'running');
-    expect(simulation.phase).toBe('won');
-    expect(simulation.lossCause).toBeNull();
-    expect(simulation.view.bosses.filter(({ health, maxHealth }) => maxHealth > 1 && health === 0)).toHaveLength(2);
-    const { soldierPower } = simulation;
-    const fallenAtWin = simulation.view.fallenZombies.ageSeconds.filter((age) => age === 0).length;
-    simulation.step(0.5);
-    expect(simulation.view.fallenZombies.ageSeconds.filter((age) => age < 0.45).length).toBeGreaterThan(fallenAtWin + 20);
-    simulation.step(3);
-    expect(simulation.soldierPower).toBe(soldierPower);
-    // Nobody is left on the near road; far behind it the horde still walks in.
-    expect(nearestZombieZ(simulation)).toBeLessThan(SOLDIER_Z - BULLET_RANGE + 1);
-  });
-
+describe('a boss', () => {
   test.each([LEFTMOST_SOLDIER_X, RIGHTMOST_SOLDIER_X])(
-    'is a loss to the boss when a boss reaches the soldier at %d, whatever his power',
+    'that reaches the soldier at %d ends the stage with a loss, whatever his power',
     (soldierX) => {
       const simulation = startedSimulation(1, 1);
       const { soldier } = simulation.view;

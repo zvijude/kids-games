@@ -84,7 +84,7 @@ export const NOT_REARED = -1;
 /** The warning before a runner runs. */
 export const RUNNER_REAR_SECONDS = 0.5;
 /** In units per second: where it raised dust a moment ago follows from it. */
-export const RUNNER_SPEED = 9.5;
+export const RUNNER_SPEED = 13;
 
 /** Slots are reused; a slot whose age is past FALLEN_ZOMBIE_SECONDS is empty. */
 export type FallenZombiesView = {
@@ -210,8 +210,9 @@ export const RIGHT_PANEL = 2 as const;
 export type PanelSide = typeof WHOLE_PANEL | typeof LEFT_PANEL | typeof RIGHT_PANEL;
 
 /**
- * Slots are reused; a slot that is not visible was taken by the soldier or holds no panel now. Two halves that stand in
- * one row are two slots with the same z, and go together.
+ * Slots are reused; a slot that is not visible was taken by the soldier, holds no panel now, or is hidden as long as he
+ * has the highest power and no panel can give him more. Two halves that stand in one row are two slots with the same z,
+ * and go together.
  */
 export type PanelQueueView = {
   capacity: number;
@@ -227,6 +228,8 @@ export type PanelQueueView = {
   fillShare: Float32Array;
   /** Since the number of a shootable one last went up; large when it did not. */
   secondsSinceNumberRose: Float32Array;
+  /** Since a hidden one was shown again in the middle of the road; large when it was never hidden. */
+  secondsSinceShownAgain: Float32Array;
 };
 
 export type TracersView = {

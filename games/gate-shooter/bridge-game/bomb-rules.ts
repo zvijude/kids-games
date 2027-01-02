@@ -53,7 +53,7 @@ export function bombDamageTo(boss: BossView): number {
   return Math.round(boss.maxHealth * BOMB_BOSS_HEALTH_SHARE);
 }
 
-/** After a win the horde falls one by one, and after a loss it runs past: a wave would cut into both. */
+/** After a loss the horde runs past, and a wave would cut into it; after a win there is nobody left for it to reach. */
 export function endBombWave(wave: BombWaveView): void {
   wave.isActive = false;
 }

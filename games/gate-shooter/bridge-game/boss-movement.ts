@@ -34,7 +34,7 @@ const ROUNDING = 1e-6;
 
 const BOSS_REACH_Z = SOLDIER_Z - 1.6;
 /** Enough to come before the soldier from any side of the bridge between the end of the divider and his line. */
-const BOSS_TURN_SPEED = 4.5;
+const BOSS_TURN_SPEED = 7.5;
 
 export function isBossAlive(boss: BossView): boolean {
   return boss.isPresent && boss.fallSeconds === null;

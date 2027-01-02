@@ -97,6 +97,7 @@ export function createEmptyBridgeWorldView(): BridgeWorldView {
       number: new Int8Array(PANEL_CAPACITY),
       fillShare: new Float32Array(PANEL_CAPACITY),
       secondsSinceNumberRose: new Float32Array(PANEL_CAPACITY).fill(LONG_AGO_SECONDS),
+      secondsSinceShownAgain: new Float32Array(PANEL_CAPACITY).fill(LONG_AGO_SECONDS),
     },
     tracers: {
       capacity: TRACER_CAPACITY,

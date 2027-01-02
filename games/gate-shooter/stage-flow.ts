@@ -1,7 +1,7 @@
 import type { LossCause } from './bridge-game/bridge-simulation';
 import type { ShooterSavedProgress } from './shooter-saved-progress';
 
-/** Counted from the win: the end of the last boss is seen first, and the card comes over it. */
+/** Counted from the win: the fall of the last enemy on the road is seen first, and the card comes over it. */
 export const WIN_CARD_DELAY_SECONDS = 0.7;
 
 const NEXT_STAGE_AFTER_WIN_SECONDS = 3;

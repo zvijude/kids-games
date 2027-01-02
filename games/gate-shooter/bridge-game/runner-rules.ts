@@ -6,7 +6,7 @@ import { STEP_SECONDS } from './game-step';
 import { asideFromBosses } from './zombie-rules';
 
 /** Here it leaves its column, rears for RUNNER_REAR_SECONDS as a warning and then runs at the soldier. */
-export const RUNNER_REAR_Z = SOLDIER_Z - 27;
+export const RUNNER_REAR_Z = SOLDIER_Z - 30;
 
 const RUN_DISTANCE = RUNNER_SPEED * STEP_SECONDS;
 /** The places are kept as 32 bit numbers: one that stands just beside a container may be rounded to just inside it. */

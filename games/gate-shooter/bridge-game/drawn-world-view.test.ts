@@ -85,7 +85,8 @@ describe.each(FRAME_SEQUENCES)('the drawn world at %s', (_, frames) => {
       previousZ = z;
     });
     expect(speeds.length).toBeGreaterThan(50);
-    for (const speed of speeds) expect(speed).toBeCloseTo(2.4, 2);
+    const { zombieWalkSpeed } = createBridgeStagePlan(1, 1);
+    for (const speed of speeds) expect(speed).toBeCloseTo(zombieWalkSpeed, 2);
   });
 
   it('moves a bullet by the length of each frame', () => {
@@ -145,7 +146,7 @@ describe('the drawn world of whole stages', () => {
         const before = zombiePlaces.get(zombies.variety[index]!);
         // One that has just entered comes from the far end, where nobody sees it.
         if (before === undefined) {
-          expect(previousPlaces.zombieZ[index]).toBeLessThan(-79);
+          expect(previousPlaces.zombieZ[index]).toBeLessThan(HIDDEN_FAR_Z + 1);
           continue;
         }
         comparedZombies += 1;
@@ -164,10 +165,11 @@ describe('the drawn world of whole stages', () => {
       }
       for (let slot = 0; slot < panels.capacity; slot++) {
         if (panels.visible[slot] === 0) continue;
-        const isNew = visibleBefore[slot] === 0;
+        // One that was hidden at the highest power came down the road unseen, so it has its own place to be blended with.
+        const isNew = visibleBefore[slot] === 0 && panels.secondsSinceShownAgain[slot] !== 0;
         if (isNew) bornPanels += 1;
         const isOther = isNew
-          ? Math.abs(panels.z[slot]! - previousPlaces.panelZ[slot]!) > 0.06
+          ? Math.abs(panels.z[slot]! - previousPlaces.panelZ[slot]!) > PANEL_SPEED * STEP_SECONDS + 0.001
           : previousPlaces.panelZ[slot] !== panelZ[slot];
         if (isOther) throw new Error(`Step ${step}: panel ${slot} is blended with another one`);
       }
@@ -325,7 +327,7 @@ describe.each([90, 120])('the drawn power-ups at %i Hz', (framesPerSecond) => {
       if (frontBefore !== null && frontBefore < 0) {
         movedFrames += 1;
         expect((frontBefore - bombWave.frontZ) / FRAME_SECONDS).toBeCloseTo(-HIDDEN_FAR_Z / BOMB_WAVE_SECONDS, 4);
-        expect(bombWave.secondsSinceBlast * 100).toBeCloseTo(-bombWave.frontZ, 4);
+        expect((bombWave.secondsSinceBlast / BOMB_WAVE_SECONDS) * HIDDEN_FAR_Z).toBeCloseTo(bombWave.frontZ, 4);
       }
       frontBefore = bombWave.frontZ;
     });
@@ -388,6 +390,26 @@ describe.each([90, 120])('the drawn enemies and panels at %i Hz', (framesPerSeco
       previousZ = panels.z[0]!;
       expect(panels.number).toBe(simulation.view.panels.number);
     }
+  });
+
+  it('move the growth of a panel that is shown again by the length of each frame', () => {
+    const simulation = startPlannedStage({ panelRows: [{ content: 'plus', startZ: -40 }] }, 0, HIGHEST_SOLDIER_POWER);
+    const drawnWorld = createDrawnWorld(simulation.view, simulation.previousPlaces);
+    simulation.step(1);
+    simulation.view.soldier.power = HIGHEST_SOLDIER_POWER - 1;
+    let before: { age: number; z: number } | null = null;
+    for (let frame = 0; frame < framesPerSecond; frame++) {
+      simulation.step(1 / framesPerSecond);
+      const { panels } = drawnWorld.readAt(simulation.blendShare, simulation.drawnSoldierX);
+      const now = { age: panels.secondsSinceShownAgain[0]!, z: panels.z[0]! };
+      // Until it is shown again its age is that of long ago.
+      if (before !== null && before.age > 0 && before.age < 100) {
+        expect(now.age - before.age).toBeCloseTo(1 / framesPerSecond, 5);
+        expect((now.z - before.z) * framesPerSecond).toBeCloseTo(PANEL_SPEED, 1);
+      }
+      before = now;
+    }
+    expect(before!.age).toBeCloseTo(1, 1);
   });
 
   it('move the jump of a number that rose by the length of each frame', () => {

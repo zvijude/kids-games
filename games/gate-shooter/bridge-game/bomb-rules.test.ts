@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { PANEL_X } from '../bridge-scene/bridge-layout';
+import { HIDDEN_FAR_Z, PANEL_X } from '../bridge-scene/bridge-layout';
 import { ORDINARY_ZOMBIE, FALLEN_ZOMBIE_SECONDS, type BossView } from '../bridge-scene/bridge-world-view';
 import { BOMB_BOSS_HEALTH_SHARE, BOMB_WAVE_SECONDS } from './bomb-rules';
 import { ZOMBIE_COLUMN_COUNT, type PlannedBoss } from './bridge-stage-plan';
@@ -12,7 +12,7 @@ describe('a bomb', () => {
     const zombies = Array.from({ length: ZOMBIE_COLUMN_COUNT * 20 }, (_, index) => ({
       kind: ORDINARY_ZOMBIE,
       column: index % ZOMBIE_COLUMN_COUNT,
-      startZ: -25 - Math.floor(index / ZOMBIE_COLUMN_COUNT) * 2.8,
+      startZ: -25 - Math.floor(index / ZOMBIE_COLUMN_COUNT) * 1.3,
     }));
     const { simulation, container } = startPowerUpStage('bomb', -15, { zombies });
     const { view } = simulation;
@@ -48,7 +48,7 @@ describe('a bomb', () => {
     const { simulation, container } = startPowerUpStage('bomb', -20, {
       zombies: [
         ...[9, 11, 13].map((column) => ({ kind: ORDINARY_ZOMBIE, column, startZ: -9 })),
-        { kind: ORDINARY_ZOMBIE, column: 12, startZ: -87 },
+        { kind: ORDINARY_ZOMBIE, column: 12, startZ: HIDDEN_FAR_Z - 7 },
       ],
     });
     const { zombies } = simulation.view;
@@ -81,21 +81,23 @@ describe('a bomb', () => {
     expect(simulation.phase).toBe('running');
   });
 
-  test('kills a boss that has little health left, and that wins the stage', () => {
+  test('kills a last boss that has little health left and the horde around it, and that wins the stage', () => {
     const { simulation, container } = startPowerUpStage('bomb', -15, {
-      bosses: [{ kind: 'brute', x: 1, startZ: -40, health: MAX_HEALTH }],
-      zombies: [{ kind: ORDINARY_ZOMBIE, column: 12, startZ: -70 }],
+      bosses: [{ kind: 'brute', x: 1, startZ: -25, health: MAX_HEALTH }],
+      zombies: [-20, -40].map((startZ) => ({ kind: ORDINARY_ZOMBIE, column: 12, startZ })),
     });
     const { bosses, bombWave, zombies } = simulation.view;
     breakContainer(simulation, container);
     simulation.moveSoldier(PANEL_X);
     bosses[0]!.health = Math.round(MAX_HEALTH * BOMB_BOSS_HEALTH_SHARE);
-    stepUntil(simulation, () => simulation.phase !== 'running');
-    expect(simulation.phase).toBe('won');
-    expect(bosses[0]!.fallSeconds).not.toBeNull();
-    // The wave ends with the stage, before it came to the one who is far behind the boss.
-    expect(bombWave.isActive).toBe(false);
-    simulation.step(1);
+    stepUntil(simulation, () => bosses[0]!.fallSeconds !== null);
+    // The wave has not come yet to the one who is far behind the boss.
     expect(zombies.count).toBe(1);
+    expect(simulation.phase).toBe('running');
+    stepUntil(simulation, () => zombies.count === 0);
+    expect(simulation.phase).toBe('won');
+    expect(bosses[0]!.fallSeconds).toBeLessThan(BOMB_WAVE_SECONDS);
+    // It ends with the stage.
+    expect(bombWave.isActive).toBe(false);
   });
 });

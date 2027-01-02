@@ -60,6 +60,7 @@ function findMoments(stageNumber) {
     noteContainers(view, note);
     notePanels(view, visibleBefore, note);
     if (view.barrier.strength < barrierBefore) note(view.barrier.strength === 0 ? 'barrier falls' : 'barrier worn');
+    if (simulation.isClearingRoad) note('last boss falls', `, ${view.zombies.count} zombies left`);
   }
   note(`end: ${simulation.phase}`, simulation.lossCause === null ? '' : ` (${simulation.lossCause})`);
   const horde = { seconds: largestHorde.seconds, text: `largest horde: ${largestHorde.count} zombies` };
@@ -111,11 +112,17 @@ function notePanels({ panels, soldier }, visibleBefore, note) {
       if (panels.z[slot] > NEAR_Z) note(`${name} near`);
       // Only its highest number leaves it full.
       if (panels.fillShare[slot] === 1) note(`${name} at its full number`, ` ${panels.number[slot]}`);
+      if (panels.secondsSinceShownAgain[slot] === 0) note('panels shown again');
       continue;
     }
-    // A panel goes either at the near end of the bridge, or when he takes it; then the other half of its row goes too.
-    const isGone = visibleBefore[slot] === 1 && panels.z[slot] <= game.BRIDGE_NEAR_Z;
+    if (visibleBefore[slot] === 0 || panels.z[slot] > game.BRIDGE_NEAR_Z) continue;
+    // It went where he stands because he took it, and with it the other half of its row. Anywhere else on the road it is
+    // hidden, since he has the highest power.
+    if (Math.abs(panels.z[slot] - game.SOLDIER_Z) > 1) {
+      note('panels hidden');
+      continue;
+    }
     const isOnHisSide = panels.side[slot] === game.WHOLE_PANEL || panels.side[slot] === soldierSide;
-    if (isGone && isOnHisSide) note(`${name} taken`, `, number ${panels.number[slot]}`);
+    if (isOnHisSide) note(`${name} taken`, `, number ${panels.number[slot]}`);
   }
 }

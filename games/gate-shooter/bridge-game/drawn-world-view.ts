@@ -100,6 +100,7 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
       ...view.panels,
       z: new Float32Array(PANEL_CAPACITY),
       secondsSinceNumberRose: new Float32Array(PANEL_CAPACITY),
+      secondsSinceShownAgain: new Float32Array(PANEL_CAPACITY),
     },
     tracers: { ...view.tracers, z: new Float32Array(TRACER_CAPACITY) },
     explosions: { ...view.explosions, ageSeconds: new Float32Array(EXPLOSION_CAPACITY) },
@@ -151,6 +152,7 @@ export function createDrawnWorld(view: BridgeWorldView, previous: PreviousPlaces
       for (let slot = 0; slot < PANEL_CAPACITY; slot++) {
         panels.z[slot] = between(previous.panelZ[slot]!, view.panels.z[slot]!);
         panels.secondsSinceNumberRose[slot] = ageThen(view.panels.secondsSinceNumberRose[slot]!);
+        panels.secondsSinceShownAgain[slot] = ageThen(view.panels.secondsSinceShownAgain[slot]!);
       }
 
       for (let index = 0; index < BOSS_CAPACITY; index++) {

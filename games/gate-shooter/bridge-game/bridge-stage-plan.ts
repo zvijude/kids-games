@@ -42,10 +42,10 @@ const FIRST_ZOMBIE_COLUMN_X = LEFT_LANE.minX + 0.55;
 export const ZOMBIE_COLUMN_COUNT = 17;
 export const ZOMBIE_HALF_WIDTH = 0.4;
 
-export const PANEL_SPEED = 3.2;
-export const CONTAINER_SPEED = 1.3;
-/** Of a boss of every kind, whenever it walks. */
-export const BOSS_WALK_SPEED = 1.5;
+export const PANEL_SPEED = 4.8;
+export const CONTAINER_SPEED = 2;
+/** Of a boss of every kind, whenever it walks. Above CONTAINER_SPEED: a brute would be caught by a container behind it. */
+export const BOSS_WALK_SPEED = 2.5;
 export const CONTAINER_X = LEFT_LANE.minX + 0.2 + CONTAINER_SIZE.width / 2;
 /** Where an unbroken container goes under: just before the end of the divider, so it never reaches the open road. */
 export const CONTAINER_SINK_FRONT_Z = DIVIDER_NEAR_Z - 1.5;
@@ -71,6 +71,8 @@ type StageStrength = {
   redShare: number;
   /** Whether each burst of panels after the first one has a panel that is shot to raise its number. */
   hasShootablePanels: boolean;
+  /** Times PANEL_PAUSE_SECONDS: below 1 the bursts of panels of the stage come faster one after the other. */
+  panelPauseFactor: number;
   /**
    * `sinkSeconds` is when it goes under if nobody breaks it, give or take `sinkSpread`. Two of them need about 8 s
    * between them, or the zombies have no place behind the nearer one.
@@ -79,18 +81,20 @@ type StageStrength = {
   sinkSpread: number;
 };
 /** What a stage has unless it says otherwise. */
-const PLAIN_STAGE = { armouredShare: 0, runnerShare: 0, redShare: 0, hasShootablePanels: false, sinkSpread: 2.5 } as const;
+const PLAIN_STAGE = {
+  armouredShare: 0, runnerShare: 0, redShare: 0, hasShootablePanels: false, panelPauseFactor: 1, sinkSpread: 2.5,
+} as const;
 /** Stage 1 first. Every stage after the last one here is as hard as the last one. */
 const STAGE_STRENGTHS: readonly StageStrength[] = [
   {
     ...PLAIN_STAGE,
-    walkSpeed: 2.4, firstWave: 6, lastWave: 16, lastBossSeconds: 62,
+    walkSpeed: 3.6, firstWave: 6, lastWave: 16, lastBossSeconds: 62,
     bosses: [{ kind: 'brute', health: 480 }], secondsBetweenBosses: 0,
     containers: [],
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 2.6, firstWave: 8, lastWave: 22, lastBossSeconds: 60,
+    walkSpeed: 3.9, firstWave: 8, lastWave: 22, lastBossSeconds: 60,
     bosses: [{ kind: 'charger', health: 1200 }], secondsBetweenBosses: 0,
     containers: [
       { cargo: 'minigun', hits: 140, sinkSeconds: 28.5 },
@@ -98,7 +102,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 2.7, firstWave: 9, lastWave: 37, lastBossSeconds: 66,
+    walkSpeed: 4.05, firstWave: 9, lastWave: 37, lastBossSeconds: 66,
     bosses: [{ kind: 'thrower', health: 3000 }], secondsBetweenBosses: 0,
     containers: [
       { cargo: 'minigun', hits: 180, sinkSeconds: 28.5 },
@@ -107,7 +111,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 2.7, firstWave: 7, lastWave: 38, lastBossSeconds: 74,
+    walkSpeed: 4.05, firstWave: 7, lastWave: 38, lastBossSeconds: 74,
     bosses: [{ kind: 'brute', health: 750 }, { kind: 'charger', health: 2750 }], secondsBetweenBosses: 21,
     armouredShare: 0.1,
     containers: [
@@ -117,7 +121,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 2.8, firstWave: 9, lastWave: 42, lastBossSeconds: 80,
+    walkSpeed: 4.2, firstWave: 9, lastWave: 42, lastBossSeconds: 80,
     bosses: [{ kind: 'brute', health: 900 }, { kind: 'thrower', health: 3100 }], secondsBetweenBosses: 21,
     armouredShare: 0.1,
     sinkSpread: 1,
@@ -129,7 +133,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 2.88, firstWave: 9, lastWave: 45, lastBossSeconds: 76,
+    walkSpeed: 4.32, firstWave: 9, lastWave: 45, lastBossSeconds: 76,
     bosses: [{ kind: 'charger', health: 500 }, { kind: 'thrower', health: 2600 }], secondsBetweenBosses: 21,
     redShare: 0.6,
     sinkSpread: 1,
@@ -141,7 +145,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 2.95, firstWave: 9, lastWave: 45, lastBossSeconds: 79,
+    walkSpeed: 4.42, firstWave: 9, lastWave: 45, lastBossSeconds: 79,
     bosses: [{ kind: 'thrower', health: 900 }, { kind: 'charger', health: 2900 }], secondsBetweenBosses: 21,
     armouredShare: 0.15,
     sinkSpread: 1,
@@ -153,7 +157,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 3, firstWave: 9, lastWave: 46, lastBossSeconds: 82,
+    walkSpeed: 4.5, firstWave: 9, lastWave: 46, lastBossSeconds: 82,
     bosses: [{ kind: 'charger', health: 2200 }, { kind: 'brute', health: 2100 }], secondsBetweenBosses: 14,
     runnerShare: 0.08, redShare: 0.5,
     sinkSpread: 1,
@@ -165,7 +169,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 3.05, firstWave: 9, lastWave: 42, lastBossSeconds: 84,
+    walkSpeed: 4.58, firstWave: 9, lastWave: 42, lastBossSeconds: 84,
     bosses: [{ kind: 'thrower', health: 2200 }, { kind: 'brute', health: 1750 }], secondsBetweenBosses: 15,
     runnerShare: 0.06, armouredShare: 0.08,
     sinkSpread: 1,
@@ -177,7 +181,7 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
   },
   {
     ...PLAIN_STAGE,
-    walkSpeed: 3.06, firstWave: 10, lastWave: 49, lastBossSeconds: 83,
+    walkSpeed: 4.6, firstWave: 10, lastWave: 49, lastBossSeconds: 83,
     bosses: [{ kind: 'charger', health: 800 }, { kind: 'thrower', health: 2900 }], secondsBetweenBosses: 21,
     runnerShare: 0.07, redShare: 0.6, hasShootablePanels: true,
     sinkSpread: 1,
@@ -196,13 +200,14 @@ const STAGE_STRENGTHS: readonly StageStrength[] = [
  */
 export const BOSS_APPROACHES: Readonly<Record<BossKind, { firstAttackZ: number; secondsToSoldier: number }>> = {
   brute: { firstAttackZ: -35, secondsToSoldier: 35 / BOSS_WALK_SPEED },
-  charger: { firstAttackZ: -32, secondsToSoldier: 24.2 },
-  thrower: { firstAttackZ: -35, secondsToSoldier: 37.7 },
+  charger: { firstAttackZ: -23, secondsToSoldier: 18.5 },
+  thrower: { firstAttackZ: -26, secondsToSoldier: 20 },
 };
 
-const FIRST_WAVE_START_Z = -29;
-/** A wave is this much deeper for each zombie in it. */
-const WAVE_DEPTH_PER_ZOMBIE = 0.15;
+/** In sight before the first touch, and some nine seconds away: he has passed a first burst of gates by then. */
+const FIRST_WAVE_START_Z = -36;
+/** A wave is this much deeper for each zombie in it. With the walking speed it says how fast a wave has to be shot. */
+const WAVE_DEPTH_PER_ZOMBIE = 0.22;
 /**
  * Very uneven waves with long pauses: a great wave may break through and cost a few levels, and the pause after it is
  * the time to win them back at the gates. An even horde either never breaks through or never stops once it does.
@@ -216,12 +221,20 @@ const FEWEST_SCATTERED = 3;
 /** A wave gets a second clump only when each of them has this many: smaller ones do not look like clumps. */
 const FEWEST_IN_CLUMP = 8;
 /** From the middle of a clump to its farthest zombie, in columns and in units of depth. */
-const CLUMP_REACH = { columns: 2, depth: 1.8 };
-const PANEL_SPACING = 4.2;
-/** Long enough that the soldier still grows in the last third of the stage: at the highest power a gate means nothing. */
+const CLUMP_REACH = { columns: 2, depth: 2.7 };
+const PANEL_SPACING = 6.3;
+/** Long enough that the soldier still grows in the last third of the stage: at the highest power no panel is seen. */
 const PANEL_PAUSE_SECONDS = { low: 12, high: 16 };
-/** So that the last boss is fought in the middle of the horde, and neither lane is ever empty behind it. */
-const SECONDS_OF_ROAD_BEHIND_LAST_BOSS = 12;
+/**
+ * So that the last boss is fought in the middle of the horde. Whoever is not in sight when it dies never comes, and the
+ * others have to be killed before the stage is won.
+ */
+const SECONDS_OF_HORDE_BEHIND_LAST_BOSS = 12;
+/**
+ * Longer than that of the horde, for the time after the last boss too, when what is left of the horde still comes: a
+ * boss that a freeze held back, a horde behind a slow container, and one pause between two bursts of panels.
+ */
+const SECONDS_OF_PANELS_BEHIND_LAST_BOSS = 40;
 
 export function zombieColumnX(column: number): number {
   return FIRST_ZOMBIE_COLUMN_X + column * ZOMBIE_COLUMN_SPACING;
@@ -242,9 +255,8 @@ export function createBridgeStagePlan(stageNumber: number, seed: number): Bridge
   const strength = STAGE_STRENGTHS[layoutNumber - 1]!;
   const lastBossSeconds = strength.lastBossSeconds + between(-4, 4);
   const bosses = planBosses(strength, lastBossSeconds, between);
-  const untilSeconds = lastBossSeconds + SECONDS_OF_ROAD_BEHIND_LAST_BOSS;
-  const zombies = planZombies(strength, untilSeconds, between);
-  const panelBursts = planPanelBursts(untilSeconds, between);
+  const zombies = planZombies(strength, lastBossSeconds + SECONDS_OF_HORDE_BEHIND_LAST_BOSS, between);
+  const panelBursts = planPanelBursts(strength, lastBossSeconds + SECONDS_OF_PANELS_BEHIND_LAST_BOSS, between);
   const containers = planContainers(strength, between);
   // What only some stages have is drawn last: a draw before this would change the layouts of the first stages.
   giveKindsToZombies(zombies, strength, between);
@@ -333,7 +345,11 @@ function giveKindsToZombies(
 }
 
 /** A few rows close together, and then a pause. All of them are "+1" here. */
-function planPanelBursts(untilSeconds: number, between: RandomBetween): PlannedPanelRow[][] {
+function planPanelBursts(
+  { panelPauseFactor }: StageStrength,
+  untilSeconds: number,
+  between: RandomBetween,
+): PlannedPanelRow[][] {
   const bursts: PlannedPanelRow[][] = [];
   let nextZ = -between(3, 6) * PANEL_SPEED;
   while (-nextZ / PANEL_SPEED < untilSeconds) {
@@ -344,7 +360,7 @@ function planPanelBursts(untilSeconds: number, between: RandomBetween): PlannedP
       nextZ -= PANEL_SPACING;
     }
     bursts.push(burst);
-    nextZ -= between(PANEL_PAUSE_SECONDS.low, PANEL_PAUSE_SECONDS.high) * PANEL_SPEED;
+    nextZ -= between(PANEL_PAUSE_SECONDS.low, PANEL_PAUSE_SECONDS.high) * panelPauseFactor * PANEL_SPEED;
   }
   return bursts;
 }

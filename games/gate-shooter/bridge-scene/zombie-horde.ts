@@ -11,7 +11,7 @@ const WALK_POSES = 10;
 const FALL_POSES = 6;
 const HEADINGS = [-0.38, 0.04, 0.42];
 /** The angles at which the camera sees the bridge, from its far end to just in front of the soldier: see bridge-camera.ts. */
-const ELEVATIONS = [0.36, 0.49, 0.65, 0.85];
+const ELEVATIONS = [0.56, 0.72, 0.92, 1.16];
 const ZOMBIE_SCALE = 1.36;
 const PICTURES_PER_ZOMBIE = 4;
 const KNOT_WIDTH = 1.1;

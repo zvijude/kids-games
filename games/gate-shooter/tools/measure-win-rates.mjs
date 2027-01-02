@@ -9,7 +9,8 @@
 //     --set='{"10":{"lastWave":40,"health1":2400}}'
 //                          other numbers for rows of STAGE_STRENGTHS. health1 is the health of bosses[1], and hits2 and
 //                          sink2 are the hits and the sinkSeconds of containers[2]. The number after the last row
-//                          adds a stage; what its row leaves out it has from PLAIN_STAGE
+//                          adds a stage; what its row leaves out it has from PLAIN_STAGE. panelPauseFactor is the pace
+//                          of the gates: 2 makes the pauses between them twice as long
 //     --const=FREEZE_SECONDS=3,ARMOUR_BULLETS=5
 //                          other values for constants of the game
 //     --losses             also lists every lost run of good, marks and colourBlind
@@ -22,7 +23,8 @@
 //
 // The rates of the seeds that the game really uses (PLAYED_SEEDS) and of the other seeds are always apart. FAILS marks
 // what breaks a limit of bridge-acceptance-checks.ts, and ON THE LIMIT what would break it with one more run. The tests
-// play only the played seeds; the same limits on the other seeds show whether a stage is good or only lucky.
+// play only the played seeds; the same limits on the other seeds show whether a stage is good or only lucky. All the
+// numbers after the rate, but for the losses, are of the runs that were won.
 //
 // To save time the search plays the good player on the played seeds first, then the lazy players that are strongest in
 // the row as it is, and only what stays within the limits goes on to the other seeds. So measure the chosen combination
@@ -289,9 +291,9 @@ function printStage(title, stageNumber, runs, options, game) {
 
 function describeRuns(runs) {
   const wins = winsOf(runs);
-  const describeWins = (field) => {
+  const describeWins = (field, factor = 1) => {
     if (wins.length === 0) return '-';
-    const values = wins.map((run) => run[field]);
+    const values = wins.map((run) => run[field] * factor);
     const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
     return `${Math.min(...values).toFixed(0)}-${Math.max(...values).toFixed(0)} (mean ${mean.toFixed(1)})`;
   };
@@ -299,7 +301,9 @@ function describeRuns(runs) {
   const causes = [...Map.groupBy(losses, ({ lossCause, phase }) => lossCause ?? phase)];
   return [
     `win seconds ${describeWins('seconds')}`,
+    `from last boss to win ${describeWins('secondsFromLastBossToWin')}`,
     `highest power ${describeWins('highestPower')}`,
+    `percent of the time at power 10 ${describeWins('shareAtHighestPower', 100)}`,
     `power left ${describeWins('powerLeft')}`,
     `levels lost ${describeWins('lostPower')}`,
     `losses: ${causes.map(([cause, runsOfCause]) => `${cause} ${runsOfCause.length}`).join(', ') || 'none'}`,

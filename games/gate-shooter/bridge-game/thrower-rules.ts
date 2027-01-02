@@ -5,13 +5,13 @@ import { keepClearOfContainers, startAct, walkAhead, walkToSoldier, type BossSur
 import type { BossProgress } from './boss-rules';
 import { STEP_SECONDS } from './game-step';
 
-/** Behind the farthest stand of the charger, and still in the range of the bullets. */
-const THROW_STAND_Z = SOLDIER_Z - 35;
+/** Behind the farthest stand of the charger. It is the tallest boss: farther off the bar of the screen hides its head. */
+const THROW_STAND_Z = SOLDIER_Z - 26;
 /** It throws no more once it is nearer than this. */
 const LAST_THROW_Z = SOLDIER_Z - 12;
 const SECONDS_BETWEEN_VOLLEYS = 2.4;
 /** After these it walks to the soldier, and goes on throwing on its way. */
-const VOLLEYS_BEFORE_WALKING_IN = 7;
+const VOLLEYS_BEFORE_WALKING_IN = 5;
 const ROCKS_IN_VOLLEY = { first: 2, later: 3 };
 const VOLLEYS_OF_FIRST_ROCKS = 3;
 const POWER_LOST_TO_ROCK = 1;

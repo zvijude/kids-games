@@ -17,20 +17,19 @@
 //                          the seconds
 //
 // More than one picture are also put side by side with their names in contact-sheet.png.
-//
-// It serves the site with vite inside this process and drives the headless shell that Playwright already installed
-// over the DevTools protocol. Everything it starts is stopped at the end, also after a failure and when it takes too
-// long.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { createServer } from 'vite';
+import {
+  closeSiteServer,
+  createSiteServer,
+  evaluate,
+  repositoryRoot,
+  stopWhenTooLong,
+  withBrowser,
+} from './headless-page.mjs';
 import { readToolOptions } from './read-tool-options.mjs';
 
-const HEADLESS_SHELL_BUILDS = ['1260', '1248'];
 const READY_TIMEOUT_MS = 60_000;
 /** The measurement ends at the first of the two. */
 const MEASURED_FRAMES = 600;
@@ -38,7 +37,6 @@ const LONGEST_MEASURE_MS = 20_000;
 /** The whole run hung twice without an end. A busy computer needs several times as long as an idle one. */
 const LONGEST_RUN_MS = { withoutPictures: 120_000, forEachPicture: 60_000 };
 const CONTACT_SHEET = { columns: 6, pictureHeight: 720, nameHeight: 36, gap: 8 };
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const [outputDirectory, ...optionArguments] = process.argv.slice(2);
 if (outputDirectory === undefined || outputDirectory.startsWith('--')) {
@@ -86,100 +84,6 @@ function readShots(file) {
   return shotsInFile;
 }
 
-const IS_WINDOWS = process.platform === 'win32';
-/** The server has no graphics card, so there the scene is drawn by the processor: right pictures, slow frames. */
-const GRAPHICS_FLAGS = IS_WINDOWS
-  ? ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--force_high_performance_gpu']
-  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-
-function findHeadlessShell() {
-  const buildsDirectory = IS_WINDOWS
-    ? path.join(process.env.LOCALAPPDATA ?? '', 'ms-playwright')
-    : path.join(homedir(), '.cache/ms-playwright');
-  const executableInBuild = IS_WINDOWS
-    ? 'chrome-headless-shell-win64/chrome-headless-shell.exe'
-    : 'chrome-headless-shell-linux64/chrome-headless-shell';
-  for (const build of HEADLESS_SHELL_BUILDS) {
-    const executable = path.join(buildsDirectory, `chromium_headless_shell-${build}`, executableInBuild);
-    if (existsSync(executable)) return executable;
-  }
-  throw new Error(`No headless shell found under ${buildsDirectory}`);
-}
-
-function startHeadlessShell(profileDirectory, extraFlags) {
-  const browser = spawn(findHeadlessShell(), [
-    '--remote-debugging-port=0',
-    `--user-data-dir=${profileDirectory}`,
-    ...GRAPHICS_FLAGS,
-    '--hide-scrollbars',
-    ...extraFlags,
-    'about:blank',
-  ]);
-  const address = new Promise((resolve, reject) => {
-    let output = '';
-    browser.stderr.on('data', (chunk) => {
-      output += chunk;
-      const match = /DevTools listening on (ws:\S+)/.exec(output);
-      if (match) resolve(match[1]);
-    });
-    browser.on('exit', () => reject(new Error(`The headless shell stopped: ${output}`)));
-  });
-  return { browser, address };
-}
-
-async function connect(address) {
-  const socket = new WebSocket(address);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = () => reject(new Error('Could not connect to the headless shell'));
-  });
-  const waiting = new Map();
-  let nextId = 1;
-  let sessionId;
-  // The shell may be gone before it answers that it closes, and whoever waits for that answer would wait forever.
-  socket.onclose = () => {
-    for (const { reject } of waiting.values()) reject(new Error('The headless shell closed the connection'));
-    waiting.clear();
-  };
-  socket.onmessage = ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.id !== undefined) {
-      const { resolve, reject } = waiting.get(message.id);
-      waiting.delete(message.id);
-      if (message.error) reject(new Error(message.error.message));
-      else resolve(message.result);
-    } else if (message.method === 'Runtime.exceptionThrown') {
-      const details = message.params.exceptionDetails;
-      console.log('PAGE ERROR', details.exception?.description ?? details.text);
-    } else if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) {
-      console.log('PAGE', message.params.type, message.params.args.map((a) => a.value ?? a.description).join(' '));
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const id = nextId++;
-      waiting.set(id, { resolve, reject });
-      socket.send(JSON.stringify({ id, method, params, sessionId }));
-    });
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-  sessionId = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
-  await send('Page.enable');
-  await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', SCREEN);
-  await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  return { send, close: () => socket.close() };
-}
-
-async function evaluate(page, expression) {
-  const { result, exceptionDetails } = await page.send('Runtime.evaluate', {
-    expression,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
-  return result.value;
-}
-
 /** The page marks its first drawn frame on the html element: see markSceneReady in bridge-screen.ts. */
 async function openScene(page, url) {
   await page.send('Page.navigate', { url });
@@ -190,56 +94,6 @@ async function openScene(page, url) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`The scene was not ready in time: ${url}`);
-}
-
-/** For a moment after the browser is gone its files stay locked, and its child processes may write them again. */
-async function removeProfile(profileDirectory) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    try {
-      rmSync(profileDirectory, { recursive: true, force: true });
-    } catch {
-      // Tried again below.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    if (!existsSync(profileDirectory)) return;
-  }
-  console.log(`Could not remove the temporary directory ${profileDirectory}`);
-}
-
-/** What stopWhenTooLong has to clean: {browser, profileDirectory} while a browser runs. */
-let runningBrowser = null;
-
-/** The timer is not stopped anywhere: the process ends by process.exit. */
-function stopWhenTooLong(milliseconds) {
-  setTimeout(async () => {
-    console.error(`Stopped: the run took more than ${milliseconds / 1000} s`);
-    if (runningBrowser !== null) {
-      runningBrowser.browser.kill('SIGKILL');
-      await removeProfile(runningBrowser.profileDirectory);
-    }
-    process.exit(1);
-  }, milliseconds);
-}
-
-async function withBrowser(extraFlags, work) {
-  const profileDirectory = mkdtempSync(path.join(tmpdir(), 'scene-screenshots-'));
-  const { browser, address } = startHeadlessShell(profileDirectory, extraFlags);
-  runningBrowser = { browser, profileDirectory };
-  try {
-    const page = await connect(await address);
-    try {
-      await work(page);
-    } finally {
-      await page.send('Browser.close').catch(() => {});
-      page.close();
-    }
-  } finally {
-    const exited = new Promise((resolve) => (browser.exitCode === null ? browser.once('exit', resolve) : resolve()));
-    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 3000))]);
-    browser.kill();
-    await removeProfile(profileDirectory);
-    runningBrowser = null;
-  }
 }
 
 /** Lets the page run the "after" of a shot, in the served code only: nothing of it is in the source or in the built site. */
@@ -304,13 +158,10 @@ async function writeContactSheet(names) {
 }
 
 stopWhenTooLong(LONGEST_RUN_MS.withoutPictures + shots.length * LONGEST_RUN_MS.forEachPicture);
-const server = await createServer({
-  root: repositoryRoot,
-  logLevel: 'error',
-  plugins: shots.some(({ after }) => after !== undefined) ? [createAfterPlugin()] : [],
-  // hmr off: a file saved during the run would open the page again in the middle of a picture.
-  server: { host: '127.0.0.1', port: Number(options.get('port') ?? 4150), hmr: false },
-});
+const server = await createSiteServer(
+  Number(options.get('port') ?? 4150),
+  shots.some(({ after }) => after !== undefined) ? [createAfterPlugin()] : [],
+);
 try {
   await server.listen();
   await checkShots();
@@ -318,7 +169,7 @@ try {
   const pageAddress = options.get('url') ?? `${server.resolvedUrls.local[0]}games/gate-shooter/index.html`;
   mkdirSync(outputDirectory, { recursive: true });
 
-  await withBrowser([], async (page) => {
+  await withBrowser([], SCREEN, async (page) => {
     for (const [index, shot] of shots.entries()) {
       await page.send('Emulation.setDeviceMetricsOverride', readScreen(shot.screen ?? screenText));
       await openScene(page, pageAddress + addressSearchOf(shot));
@@ -340,7 +191,7 @@ try {
 
   if (options.has('measure')) {
     // Without the frame rate limit, so that the time shown is the time a frame takes and not the screen's rate.
-    await withBrowser(['--disable-frame-rate-limit', '--disable-gpu-vsync'], async (page) => {
+    await withBrowser(['--disable-frame-rate-limit', '--disable-gpu-vsync'], SCREEN, async (page) => {
       await openScene(page, pageAddress);
       // The game opens at the saved stage, so the stage to measure is saved first.
       await evaluate(
@@ -376,7 +227,6 @@ try {
     });
   }
 } finally {
-  // A run on a busy computer once hung after its last picture; nothing is lost by leaving before the server closed.
-  await Promise.race([server.close(), new Promise((resolve) => setTimeout(resolve, 3000))]);
+  await closeSiteServer(server);
 }
 process.exit(process.exitCode ?? 0);

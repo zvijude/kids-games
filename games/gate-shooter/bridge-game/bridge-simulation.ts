@@ -1,3 +1,4 @@
+import { SEEN_FAR_Z } from '../bridge-scene/bridge-camera';
 import {
   BARRIER_Z,
   BRIDGE_NEAR_Z,
@@ -89,7 +90,7 @@ export const BULLET_RANGE = 40;
 const MUZZLE_AHEAD = 1.7;
 
 /** Past the end of the divider the zombies run. */
-export const ZOMBIE_RUN_SPEED = 5;
+export const ZOMBIE_RUN_SPEED = 7.5;
 const ZOMBIE_QUEUE_SPACING = 0.62;
 const ZOMBIE_STRIDE_PER_UNIT = 0.6;
 /** A zombie this near has reached the soldier. Measured in every direction: he may have run far aside of it. */
@@ -116,6 +117,8 @@ export class BridgeSimulation {
   private readonly random: () => number;
   private currentPhase: BridgePhase = 'waiting';
   private currentLossCause: LossCause | null = null;
+  /** From here on nobody new comes, and the stage is won once the last zombie on the road is gone. */
+  private isLastBossDead = false;
   private unspentSeconds = 0;
   private runningSeconds = 0;
   /**
@@ -200,6 +203,11 @@ export class BridgeSimulation {
     return this.currentLossCause;
   }
 
+  /** Whether only what is left of the horde stands between him and the win. */
+  get isClearingRoad(): boolean {
+    return this.isLastBossDead;
+  }
+
   get soldierPower(): number {
     return this.view.soldier.power;
   }
@@ -260,9 +268,14 @@ export class BridgeSimulation {
     this.advanceTracers();
     this.advanceHelicopter();
     this.advancePanels();
+    // After everything that takes power in the step: a last zombie that takes his last power loses him the stage.
+    if (this.currentPhase === 'running' && this.isLastBossDead && !this.isAnyZombieOnRoad()) this.currentPhase = 'won';
     if (this.currentPhase !== 'running') this.endPowerUpsOfStage();
-    if (this.currentPhase === 'won') this.dropZombiesAfterVictory();
     this.packZombiesIntoView();
+  }
+
+  private isAnyZombieOnRoad(): boolean {
+    return this.runningZombies.length > 0 || this.zombieColumns.some((column) => column.length > 0);
   }
 
   /** Before anything moves. Whatever enters a slot later in the same step writes its own first place over this one. */
@@ -295,6 +308,8 @@ export class BridgeSimulation {
   }
 
   private enterFromFarEnd(): void {
+    this.enterPanels();
+    if (this.isLastBossDead) return;
     const { plan, previousPlaces, view } = this;
     for (;;) {
       const planned = plan.zombies[this.nextPlannedZombie];
@@ -313,13 +328,6 @@ export class BridgeSimulation {
       this.zombieArmour[slot] = zombieArmourOf(planned.kind);
       this.zombieSecondsSinceReared[slot] = NOT_REARED;
       this.zombieColumns[planned.column]!.push(slot);
-    }
-    for (;;) {
-      const planned = plan.panelRows[this.nextPlannedPanelRow];
-      if (planned === undefined || !this.hasEntered(planned.startZ, PANEL_SPEED, this.runningSeconds)) break;
-      this.nextPlannedPanelRow += 1;
-      const z = Math.max(HIDDEN_FAR_Z, planned.startZ);
-      enterPanelRow(view.panels, this.panelSlots, previousPlaces.panelZ, planned.content, z);
     }
     for (;;) {
       const planned = plan.bosses[this.nextPlannedBoss];
@@ -346,6 +354,16 @@ export class BridgeSimulation {
       this.nextPlannedContainer += 1;
       container.remainingHits = planned.hits;
       container.cargo = planned.cargo;
+    }
+  }
+
+  private enterPanels(): void {
+    for (;;) {
+      const planned = this.plan.panelRows[this.nextPlannedPanelRow];
+      if (planned === undefined || !this.hasEntered(planned.startZ, PANEL_SPEED, this.runningSeconds)) return;
+      this.nextPlannedPanelRow += 1;
+      const z = Math.max(HIDDEN_FAR_Z, planned.startZ);
+      enterPanelRow(this.view.panels, this.panelSlots, this.previousPlaces.panelZ, planned.content, z);
     }
   }
 
@@ -563,8 +581,16 @@ export class BridgeSimulation {
     const areAllBossesDead =
       this.nextPlannedBoss === this.plan.bosses.length &&
       this.view.bosses.every((other) => !other.isPresent || other.health === 0);
-    if (areAllBossesDead && this.currentPhase === 'running') this.currentPhase = 'won';
+    if (areAllBossesDead && this.currentPhase === 'running') this.beginClearingRoad();
     return damageLeft;
+  }
+
+  /** What is in sight still has to be killed. Whoever nobody has seen yet goes, or the player would wait for him. */
+  private beginClearingRoad(): void {
+    this.isLastBossDead = true;
+    for (const zombies of [this.runningZombies, ...this.zombieColumns]) {
+      for (const zombie of zombies.filter((slot) => this.zombieZ[slot]! < SEEN_FAR_Z)) this.removeZombie(zombie);
+    }
   }
 
   private hitZombie(zombie: number, damage: number): number {
@@ -724,7 +750,7 @@ export class BridgeSimulation {
       const distance = Math.max(0.01, Math.hypot(distanceX, distanceZ));
       this.zombieX[zombie]! += (distanceX / distance) * runDistance;
       this.zombieZ[zombie]! += (distanceZ / distance) * runDistance;
-      if (distance - runDistance > ZOMBIE_REACH || this.currentPhase !== 'running') continue;
+      if (distance - runDistance > ZOMBIE_REACH) continue;
       this.removeZombie(zombie);
       this.losePower(1, 'horde');
     }
@@ -747,7 +773,7 @@ export class BridgeSimulation {
       if (next.z > BRIDGE_NEAR_Z) this.removeZombie(runner);
       return;
     }
-    if (this.currentPhase !== 'running' || Math.hypot(aim.x - next.x, aim.z - next.z) > ZOMBIE_REACH) return;
+    if (Math.hypot(aim.x - next.x, aim.z - next.z) > ZOMBIE_REACH) return;
     this.removeZombie(runner);
     this.losePower(1, 'horde');
   }
@@ -842,12 +868,6 @@ export class BridgeSimulation {
     for (const zombies of [this.runningZombies, ...this.zombieColumns]) {
       for (const zombie of zombies.filter(isHit)) this.dropZombie(zombie);
     }
-  }
-
-  /** Once the last boss is dead the horde falls one by one, so that the ring of fallen zombies can show each of them. */
-  private dropZombiesAfterVictory(): void {
-    const zombie = this.nearestZombieInRange();
-    if (zombie !== undefined) this.dropZombie(zombie);
   }
 
   private packZombiesIntoView(): void {

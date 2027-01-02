@@ -1,4 +1,5 @@
 import { HALF_PANEL, LEFT_LANE, PANEL_X, RIGHT_LANE, RIGHTMOST_SOLDIER_X } from '../bridge-scene/bridge-layout';
+import { HIGHEST_SOLDIER_POWER } from '../bridge-scene/bridge-world-view';
 import { BridgeSimulation } from './bridge-simulation';
 import {
   createBlindPanelPlayer,
@@ -73,6 +74,10 @@ export type StagePlaythrough = {
   lostPower: number;
   powerLeft: number;
   brokenContainers: number;
+  /** The part of the time in which he had the highest power, so that no gate was seen. */
+  shareAtHighestPower: number;
+  /** From the death of the last boss to the win; null when the stage was not won. */
+  secondsFromLastBossToWin: number | null;
 };
 
 export function playBridgeStage(stageNumber: number, seed: number, player: ScriptedPlayer): StagePlaythrough {
@@ -81,12 +86,16 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
   let steps = 0;
   let highestPower = 0;
   let lostPower = 0;
+  let stepsAtHighestPower = 0;
+  let stepsClearingRoad = 0;
   while (simulation.phase === 'running' && steps < LONGEST_STAGE_SECONDS * 60) {
     const powerBefore = simulation.soldierPower;
     player(simulation);
     simulation.step(1 / 60);
     highestPower = Math.max(highestPower, simulation.soldierPower);
     lostPower += Math.max(0, powerBefore - simulation.soldierPower);
+    if (simulation.soldierPower === HIGHEST_SOLDIER_POWER) stepsAtHighestPower += 1;
+    if (simulation.isClearingRoad) stepsClearingRoad += 1;
     steps += 1;
   }
   const { phase, lossCause, view } = simulation;
@@ -98,6 +107,8 @@ export function playBridgeStage(stageNumber: number, seed: number, player: Scrip
     lostPower,
     powerLeft: simulation.soldierPower,
     brokenContainers: view.containers.filter(({ brokenSeconds }) => brokenSeconds !== null).length,
+    shareAtHighestPower: stepsAtHighestPower / steps,
+    secondsFromLastBossToWin: phase === 'won' ? stepsClearingRoad / 60 : null,
   };
 }
 

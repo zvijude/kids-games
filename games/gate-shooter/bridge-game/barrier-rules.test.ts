@@ -46,7 +46,8 @@ describe('a barrier', () => {
   test('loses one to a rock', () => {
     const simulation = startBehindBarrier({ bosses: [boss('thrower', -37)] });
     simulation.moveSoldier(0);
-    expect(hitsOf(simulation, 16).slice(0, 6)).toEqual([[4, 10], [3, 10], [2, 10], [1, 10], [0, 10], [0, 9]]);
+    // He throws no more than five times before he comes down the road himself.
+    expect(hitsOf(simulation, 16)).toEqual([[4, 10], [3, 10], [2, 10], [1, 10], [0, 10]]);
   });
 
   test('loses three to a charge, and what it has no strength for goes on to his power', () => {
@@ -76,7 +77,7 @@ describe('a barrier', () => {
   });
 
   test('does not stop the gates', () => {
-    const simulation = startBehindBarrier({ panelRows: [{ content: 'plus', startZ: -10 }] });
+    const simulation = startBehindBarrier({ panelRows: [{ content: 'plus', startZ: -18 }] });
     simulation.view.soldier.power = HIGHEST_SOLDIER_POWER - 1;
     simulation.moveSoldier(PANEL_X);
     simulation.step(5);

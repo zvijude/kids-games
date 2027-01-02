@@ -1,8 +1,15 @@
 import { describe, expect, test } from 'vitest';
-import { LEFT_LANE, PANEL_X, SOLDIER_Z } from '../bridge-scene/bridge-layout';
+import { HIDDEN_FAR_Z, PANEL_X } from '../bridge-scene/bridge-layout';
 import { ORDINARY_ZOMBIE, CIRCLE_MARK, FREEZE_SECONDS, HIGHEST_SOLDIER_POWER, NO_MARK, type BossView, type BridgeWorldView } from '../bridge-scene/bridge-world-view';
 import type { BridgeSimulation } from './bridge-simulation';
-import { BOSS_WALK_SPEED, CONTAINER_SPEED, PANEL_SPEED, type PlannedBoss, type PlannedZombie } from './bridge-stage-plan';
+import {
+  BOSS_WALK_SPEED,
+  CONTAINER_SPEED,
+  PANEL_SPEED,
+  zombieColumnX,
+  type PlannedBoss,
+  type PlannedZombie,
+} from './bridge-stage-plan';
 import { STEP_SECONDS } from './game-step';
 import { breakContainer, ENDLESS_HITS, startPowerUpStage, stepUntil } from './power-up-test-stage';
 
@@ -81,7 +88,7 @@ describe('a freeze', () => {
   });
 
   test('gives him the gates that come meanwhile', () => {
-    const { simulation, container } = startPowerUpStage('freeze', -15, { panelRows: [{ content: 'plus', startZ: -8 }] });
+    const { simulation, container } = startPowerUpStage('freeze', -15, { panelRows: [{ content: 'plus', startZ: -18 }] });
     breakContainer(simulation, container);
     simulation.view.soldier.power = 4;
     simulation.moveSoldier(PANEL_X);
@@ -169,11 +176,11 @@ describe('a freeze', () => {
   });
 
   test('puts off whoever was due during it, each by the same time', () => {
-    const zombies = Array.from({ length: 24 }, (_, index) => ({ kind: ORDINARY_ZOMBIE, column: 9 + (index % 8), startZ: -80.5 - index * 0.5 }));
+    const zombies = Array.from({ length: 24 }, (_, index) => ({ kind: ORDINARY_ZOMBIE, column: 9 + (index % 8), startZ: HIDDEN_FAR_Z - 0.5 - index * 0.5 }));
     const { simulation, container } = startPowerUpStage('freeze', -15, {
       zombies,
-      bosses: [boss('brute', -83)],
-      containers: [{ cargo: 'minigun', hits: ENDLESS_HITS, startFrontZ: -82 }],
+      bosses: [boss('brute', HIDDEN_FAR_Z - 3)],
+      containers: [{ cargo: 'minigun', hits: ENDLESS_HITS, startFrontZ: HIDDEN_FAR_Z - 2 }],
     });
     const { view } = simulation;
     breakContainer(simulation, container);
@@ -195,29 +202,29 @@ describe('a freeze', () => {
     }
     // The boss and the container are as far behind the first zombie as the plan put them, each by its own speed.
     const walkedSeconds = (places[0]! - zombies[0]!.startZ) / 2.4;
-    expect(Math.abs(view.bosses[0]!.z - (-83 + walkedSeconds * BOSS_WALK_SPEED))).toBeLessThan(0.1);
-    expect(Math.abs(view.containers[1]!.frontZ - (-82 + walkedSeconds * CONTAINER_SPEED))).toBeLessThan(0.1);
+    expect(Math.abs(view.bosses[0]!.z - (HIDDEN_FAR_Z - 3 + walkedSeconds * BOSS_WALK_SPEED))).toBeLessThan(0.1);
+    expect(Math.abs(view.containers[1]!.frontZ - (HIDDEN_FAR_Z - 2 + walkedSeconds * CONTAINER_SPEED))).toBeLessThan(0.1);
   });
 
-  test('is over when the stage is won in it, and the horde falls and walks as after every win', () => {
+  test('goes on after the last boss, and is over when the stage is won in it', () => {
     const { simulation, container } = startPowerUpStage('freeze', -24, {
-      zombies: [...rows(5, -28, 1, [12, 13, 14]), ...rows(3, -60, 2, [12, 13, 14])],
+      // Beside the boss, so that the bullets for it do not meet them.
+      zombies: rows(5, -28, 1, [16]),
       bosses: [boss('brute', -20)],
     });
-    const { view } = simulation;
-    const last = view.bosses[0]!;
+    const { zombies, freeze, bosses } = simulation.view;
     breakContainer(simulation, container);
-    last.health = 1;
-    simulation.moveSoldier(last.x);
+    bosses[0]!.health = 1;
+    simulation.moveSoldier(bosses[0]!.x);
+    stepUntil(simulation, () => simulation.isClearingRoad);
+    const placesBefore = [...zombies.z.subarray(0, zombies.count)];
+    simulation.step(0.5);
+    expect([...zombies.z.subarray(0, zombies.count)]).toEqual(placesBefore);
+    expect(simulation.phase).toBe('running');
+    expect(freeze.secondsLeft).toBeGreaterThan(1);
+    simulation.moveSoldier(zombieColumnX(16));
     stepUntil(simulation, () => simulation.phase !== 'running');
     expect(simulation.phase).toBe('won');
-    expect(view.freeze.secondsLeft).toBe(0);
-    const farthestZ = Math.min(...view.zombies.z.subarray(0, view.zombies.count));
-    simulation.step(1);
-    expect(view.zombies.count).toBeLessThanOrEqual(9);
-    expect(Math.min(...view.zombies.z.subarray(0, view.zombies.count))).toBeGreaterThan(farthestZ + 2);
-    expect(last.fallSeconds).toBeGreaterThan(0.9);
-    expect(SOLDIER_Z - farthestZ).toBeGreaterThan(40);
-    expect(last.x).toBeLessThan(LEFT_LANE.maxX);
+    expect(freeze.secondsLeft).toBe(0);
   });
 });

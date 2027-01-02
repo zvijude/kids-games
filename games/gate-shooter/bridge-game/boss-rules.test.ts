@@ -317,8 +317,8 @@ describe('the charger', () => {
       // The container closes the left of the lane, and the brute stands in the middle of what is left of it.
       const simulation = startedFight(
         [
-          { kind: 'brute', x: 0.5, startZ: -26, health: 400 },
-          { ...CHARGER, x: -1.8, startZ: -33 },
+          { kind: 'brute', x: 0.5, startZ: -18, health: 400 },
+          { ...CHARGER, x: -1.8, startZ: -24 },
         ],
         seed,
         { containers: [{ cargo: 'minigun', hits: ENDLESS_HEALTH, startFrontZ: -45 }] },

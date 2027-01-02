@@ -12,7 +12,7 @@ import {
   type BridgeWorldView,
 } from '../bridge-scene/bridge-world-view';
 import type { BridgeSimulation } from './bridge-simulation';
-import type { PanelRowContent } from './bridge-stage-plan';
+import { PANEL_SPEED, type PanelRowContent } from './bridge-stage-plan';
 import { STEP_SECONDS } from './game-step';
 import { HIGHEST_SHOOTABLE_NUMBER, HITS_PER_PANEL_NUMBER, PANEL_TAKE_MIN_X } from './panel-rules';
 import { breakContainer, startPlannedStage, startPowerUpStage, stepUntil } from './power-up-test-stage';
@@ -99,21 +99,72 @@ describe('a red panel beside a "+1"', () => {
   });
 
   test('goes past a barrier and does not wear it', () => {
-    const { simulation, container } = startPowerUpStage('barrier', -12, { panelRows: [{ content: 'redLeft', startZ: -15 }] });
+    const { simulation, container } = startPowerUpStage('barrier', -12, { panelRows: [{ content: 'redLeft', startZ: -18 }] });
     breakContainer(simulation, container);
     const { strength } = simulation.view.barrier;
+    simulation.view.soldier.power = 5;
     simulation.moveSoldier(LEFT_HALF_X);
-    expect(powerAfterRow(simulation)).toBe(HIGHEST_SOLDIER_POWER - 1);
+    // At the highest power, with which he broke the container, the row was hidden.
+    simulation.step(STEP_SECONDS);
+    expect(powerAfterRow(simulation)).toBe(4);
     expect(simulation.view.barrier.strength).toBe(strength);
   });
 });
 
-describe.each(['plus', 'redLeft', 'shootable'] as const)('a row of %s', (content) => {
-  test('adds nothing at the highest power', () => {
-    const simulation = startRow(content, RIGHT_HALF_X, HIGHEST_SOLDIER_POWER);
-    expect(powerAfterRow(simulation)).toBe(HIGHEST_SOLDIER_POWER);
-    expect(simulation.view.soldier.secondsSincePowerUp).toBeGreaterThan(100);
+describe.each(['plus', 'redLeft', 'redRight', 'shootable'] as const)('a row of %s at the highest power', (content) => {
+  test('is never seen, and goes by him without giving or taking anything', () => {
+    for (const x of [LEFT_HALF_X, RIGHT_HALF_X]) {
+      const simulation = startRow(content, x, HIGHEST_SOLDIER_POWER, -20);
+      for (let step = 0; step < 6 / STEP_SECONDS; step++) {
+        simulation.step(STEP_SECONDS);
+        expect(visibleCount(simulation.view)).toBe(0);
+      }
+      const { soldier, panels } = simulation.view;
+      expect(panels.z[0]).toBeGreaterThan(0);
+      expect(soldier.power).toBe(HIGHEST_SOLDIER_POWER);
+      expect(soldier.secondsSincePowerUp).toBeGreaterThan(100);
+      expect(soldier.secondsSincePowerLoss).toBeGreaterThan(100);
+    }
   });
+
+  test('is seen again where it is when he lost power early enough, and is then like any other', () => {
+    const simulation = startRow(content, 0, HIGHEST_SOLDIER_POWER, -30);
+    const { panels, soldier } = simulation.view;
+    simulation.step(2);
+    const hiddenZ = panels.z[0]!;
+    expect(hiddenZ).toBeCloseTo(-30 + 2 * PANEL_SPEED, 1);
+    soldier.power = 5;
+    simulation.step(STEP_SECONDS);
+    expect(visibleCount(simulation.view)).toBe(content.startsWith('red') ? 2 : 1);
+    expect(panels.z[0]! - hiddenZ).toBeCloseTo(PANEL_SPEED * STEP_SECONDS, 4);
+    expect(panels.secondsSinceShownAgain[0]).toBe(0);
+    simulation.moveSoldier(RIGHT_HALF_X);
+    expect(powerAfterRow(simulation)).toBe(content === 'redRight' ? 4 : content === 'shootable' ? 5 + panels.number[0]! : 6);
+  });
+
+  test('stays away for good when he lost power too late to choose', () => {
+    const simulation = startRow(content, RIGHT_HALF_X, HIGHEST_SOLDIER_POWER, -20);
+    const { panels, soldier } = simulation.view;
+    stepUntil(simulation, () => panels.z[0]! > -11.9);
+    soldier.power = 5;
+    for (let step = 0; step < 4 / STEP_SECONDS; step++) {
+      simulation.step(STEP_SECONDS);
+      expect(visibleCount(simulation.view)).toBe(0);
+    }
+    expect(simulation.soldierPower).toBe(5);
+  });
+});
+
+test('the panel that brings him to the highest power hides all the others in the same step', () => {
+  const simulation = startPlannedStage(
+    { panelRows: [{ content: 'plus', startZ: -5 }, { content: 'redLeft', startZ: -12 }, { content: 'shootable', startZ: -20 }] },
+    PANEL_X,
+    HIGHEST_SOLDIER_POWER - 1,
+  );
+  simulation.step(STEP_SECONDS);
+  expect(visibleCount(simulation.view)).toBe(4);
+  stepUntil(simulation, () => simulation.soldierPower === HIGHEST_SOLDIER_POWER);
+  expect(visibleCount(simulation.view)).toBe(0);
 });
 
 describe('a shootable panel', () => {
@@ -192,6 +243,26 @@ describe('a shootable panel', () => {
     expect(panels.number[2]).toBe(1);
   });
 
+  test('keeps its number and its hits while it is hidden, and no bullet meets it then', () => {
+    const simulation = startRow('shootable', PANEL_X, 6, -40);
+    const { panels, soldier, tracers } = simulation.view;
+    stepUntil(simulation, () => panels.number[0] === 2 && panels.fillShare[0]! > 0.3);
+    soldier.power = HIGHEST_SOLDIER_POWER;
+    simulation.step(STEP_SECONDS);
+    expect(panels.visible[0]).toBe(0);
+    const { z, number, fillShare } = { z: panels.z[0]!, number: panels.number[0], fillShare: panels.fillShare[0] };
+    simulation.step(1.5);
+    expect(panels.number[0]).toBe(number);
+    expect(panels.fillShare[0]).toBe(fillShare);
+    expect(panels.z[0]! - z).toBeCloseTo(1.5 * PANEL_SPEED, 2);
+    expect(tracers.z.some((tracerZ, slot) => tracers.active[slot] === 1 && tracerZ < panels.z[0]! - 2)).toBe(true);
+    soldier.power = 5;
+    simulation.step(STEP_SECONDS);
+    expect(panels.visible[0]).toBe(1);
+    expect(panels.number[0]).toBe(number);
+    expect(panels.fillShare[0]).toBe(fillShare);
+  });
+
   test('is the only thing that the bullets of the gate lane touch', () => {
     const simulation = startPlannedStage(
       {
@@ -199,7 +270,7 @@ describe('a shootable panel', () => {
         zombies: [12, 14, 16].map((column) => ({ kind: ORDINARY_ZOMBIE, column, startZ: -20 })),
       },
       PANEL_X,
-      HIGHEST_SOLDIER_POWER,
+      HIGHEST_SOLDIER_POWER - 1,
     );
     const { zombies, fallenZombies, panels } = simulation.view;
     for (let step = 0; step < 5 / STEP_SECONDS; step++) {

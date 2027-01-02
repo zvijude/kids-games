@@ -13,7 +13,7 @@ export const DIVIDER_NEAR_Z = -6.5;
 export const BRIDGE_NEAR_Z = 14;
 export const BRIDGE_FAR_Z = -100;
 /** The top edge of the screen meets the road nearer than this, so whatever appears here is never seen appearing. */
-export const HIDDEN_FAR_Z = -80;
+export const HIDDEN_FAR_Z = -52;
 export const WATER_Y = -13;
 
 export const SOLDIER_Z = 0;

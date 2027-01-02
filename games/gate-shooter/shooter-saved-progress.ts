@@ -1,5 +1,7 @@
 // The key names the rules of the game: a stage reached under easier rules must not open under harder ones, and from
 // rules-4 on each stage from 4 to 10 introduces something that whoever jumps past it would never have met alone.
+// The faster rules of January 2027 keep rules-4 on purpose: the stages introduce the same things, and a player stays
+// where he was.
 const SAVED_PROGRESS_STORAGE_KEY = 'gate-shooter-progress-rules-4';
 
 /** Stages are numbered from 1. */

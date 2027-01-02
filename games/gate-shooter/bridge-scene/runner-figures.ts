@@ -17,7 +17,7 @@ const FIRST_FALL_POSE = FIRST_RUN_POSE + RUN_POSES;
 /** Leaning to its front, in radians: bent while it walks, thrown back while it rears, and far forward in its run. */
 const LEAN = { walking: 0.32, rearing: -0.3, running: 0.55 };
 /** The same angles as those of the horde. All runners come straight at the player, so one heading is enough. */
-const ELEVATIONS = [0.36, 0.49, 0.65, 0.85];
+const ELEVATIONS = [0.56, 0.72, 0.92, 1.16];
 /** One large figure, where an ordinary zombie is drawn as a knot of four. */
 const SCALE = 2;
 const REARING_SWELL = 0.28;
