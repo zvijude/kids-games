@@ -22,9 +22,9 @@ body {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   background: #ffffff;
-  color: #1c1c1c;
+  color: var(--site-navy);
   /* No text may be heavier than 700: above it Windows takes Segoe UI Black, which has no Hebrew letters. */
-  font-family: 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
+  font-family: 'Fredoka', 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Heebo', 'Arial Hebrew', Arial, sans-serif;
 }
 
 #game-canvas {
@@ -75,32 +75,23 @@ button:active:enabled {
 }
 
 .level-label {
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.round-button {
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border-radius: 50%;
-  background: #ffc83d;
-  font-size: 26px;
-  line-height: 1;
+  font-size: 32px;
+  line-height: 1.1;
 }
 
 .ink-bar {
   position: relative;
   width: min(100%, 320px);
-  height: 14px;
+  height: 18px;
+  padding: 4px;
   border-radius: 999px;
-  background: #d5d5d5;
+  background: var(--site-navy);
 }
 
 .ink-bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: #1c1c1c;
+  background: #ffd23d;
   /* The right end is the start of the bar on this right-to-left page, the end the stars are placed from. */
   transform-origin: right center;
 }
@@ -110,20 +101,29 @@ button:active:enabled {
   top: 50%;
   /* Placed by its right edge, so centering it on its point moves it to the right. */
   transform: translate(50%, -50%);
-  font-size: 24px;
-  line-height: 1;
+  width: 32px;
+  height: 32px;
+  background: url('../site-design/star.svg') center / contain no-repeat;
 }
 
 .ink-star-lost {
-  filter: grayscale(1);
-  opacity: 0.4;
+  background-image: url('../site-design/star-missing.svg');
 }
 
 .stopwatch {
-  font-size: 32px;
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 42px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.stopwatch::before {
+  width: 44px;
+  height: 44px;
+  background: url('./stopwatch.svg') center / contain no-repeat;
+  content: '';
 }
 
 .stopwatch-overtime {
@@ -137,21 +137,21 @@ button:active:enabled {
 }
 
 .drawing-hint {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 26px;
   text-align: center;
 }
 
 .loss-banner {
-  padding: 12px 28px;
-  border-radius: 20px;
-  background: #d92626;
+  padding: 10px 28px;
+  border: 5px solid #ffffff;
+  border-radius: 28px;
+  background: #e5344a;
   color: #ffffff;
-  font-size: 34px;
+  font-size: 36px;
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
+  box-shadow: 0 7px 0 var(--site-shadow);
   animation: loss-banner-appear 220ms ease-out;
 }
 
@@ -169,13 +169,13 @@ button:active:enabled {
   inset-inline: 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 440px;
+  gap: 10px;
+  max-width: 360px;
   margin-inline: auto;
-  padding: 16px;
-  border-radius: 24px;
+  padding: 0 24px 22px;
+  border-radius: 36px;
   background: #ffffff;
-  box-shadow: 0 6px 28px rgb(0 0 0 / 30%);
+  box-shadow: 0 8px 0 var(--site-shadow);
   pointer-events: auto;
   animation: win-card-appear 220ms ease-out;
 }
@@ -184,6 +184,8 @@ button:active:enabled {
 .win-card-top {
   position: static;
   width: 100%;
+  /* The title rises above the card, and here the ink bar is right over it. */
+  margin-top: 26px;
 }
 
 @keyframes win-card-appear {
@@ -193,15 +195,13 @@ button:active:enabled {
   }
 }
 
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
+/* Half of it stands above the edge of the card. */
 .card-title {
-  font-size: 28px;
-  font-weight: 700;
+  margin-top: -30px;
+  font-size: 52px;
+  line-height: 1.15;
+  text-align: center;
+  --lettering-outline: 0.2em;
 }
 
 .all-levels-completed-text {
@@ -213,32 +213,30 @@ button:active:enabled {
 .stars-row {
   display: flex;
   justify-content: center;
-  line-height: 1;
+}
+
+.star-earned,
+.star-missing {
+  width: 24px;
+  height: 24px;
+  background: center / contain no-repeat;
 }
 
 .win-card .stars-row {
-  gap: 6px;
-  font-size: 36px;
+  gap: 4px;
+}
+
+.win-card .stars-row > * {
+  width: 62px;
+  height: 62px;
 }
 
 .star-earned {
-  color: #f5b301;
-  text-shadow:
-    1px 0 #6b4a00,
-    -1px 0 #6b4a00,
-    0 1px #6b4a00,
-    0 -1px #6b4a00;
+  background-image: url('../site-design/star.svg');
 }
 
 .star-missing {
-  color: #cfcfcf;
-}
-
-.card-button {
-  min-height: 56px;
-  border-radius: 16px;
-  background: #ffc83d;
-  font-size: 22px;
+  background-image: url('../site-design/star-missing.svg');
 }
 
 #level-list {
@@ -250,7 +248,7 @@ button:active:enabled {
   touch-action: pan-y;
   padding: 0 calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 24px)
     calc(env(safe-area-inset-left) + 16px);
-  background: #ffffff;
+  background: #9fe0ff;
 }
 
 /* Stays in view while the list scrolls, so the way back to the game is always there. */
@@ -264,17 +262,13 @@ button:active:enabled {
   max-width: 560px;
   margin: 0 auto;
   padding: calc(env(safe-area-inset-top) + 12px) 0 12px;
-  background: #ffffff;
+  background: #9fe0ff;
 }
 
 .level-list-title {
   margin: 0;
-  font-size: 28px;
-  font-weight: 700;
-}
-
-.level-list-close-button {
-  background: #ececec;
+  font-size: 40px;
+  line-height: 1.1;
 }
 
 .level-grid {
@@ -290,23 +284,25 @@ button:active:enabled {
   flex-direction: column;
   align-items: center;
   aspect-ratio: 1;
-  padding: 6px;
-  border-radius: 20px;
-  background: #ffc83d;
+  padding: 5px;
+  border: 4px solid #ffffff;
+  border-radius: 26px;
+  background: #ffb91f;
+  box-shadow: 0 5px 0 var(--site-shadow);
   /* The buttons' default would let a pinch that starts on a tile zoom the page. */
   touch-action: pan-y;
 }
 
 .level-tile:disabled {
-  background: #ececec;
-  color: #8a8a8a;
+  background: #d3eefb;
+  color: #6b86a8;
   cursor: default;
 }
 
 .level-tile-number {
   /* Takes the height that the bottom row leaves, and centers the number in it. */
   margin: auto;
-  font-size: 32px;
+  font-size: 36px;
   line-height: 1;
 }
 

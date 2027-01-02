@@ -132,11 +132,11 @@ describe('winCardOffer', () => {
 
 describe('stopwatchText', () => {
   it('shows whole seconds, and 0 only when the time is over', () => {
-    expect(stopwatchText(10, false)).toBe('⏱ 10');
-    expect(stopwatchText(0.1, false)).toBe('⏱ 1');
+    expect(stopwatchText(10, false)).toBe('10');
+    expect(stopwatchText(0.1, false)).toBe('1');
   });
 
   it('shows no number in overtime', () => {
-    expect(stopwatchText(0, true)).toBe('⏱');
+    expect(stopwatchText(0, true)).toBe('');
   });
 });

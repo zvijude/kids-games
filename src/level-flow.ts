@@ -63,7 +63,7 @@ export function winCardOffer(wonLevelIndex: number, levelCount: number): WinCard
   return { action: 'openNextLevel', nextLevelIndex, automaticAfterMilliseconds: AUTOMATIC_NEXT_LEVEL_MILLISECONDS };
 }
 
-/** In overtime there is no known end to count down to. */
+/** The seconds beside the picture of the stopwatch. In overtime there is no known end to count down to. */
 export function stopwatchText(secondsRemaining: number, isOvertime: boolean): string {
-  return isOvertime ? '⏱' : `⏱ ${Math.ceil(secondsRemaining)}`;
+  return isOvertime ? '' : String(Math.ceil(secondsRemaining));
 }

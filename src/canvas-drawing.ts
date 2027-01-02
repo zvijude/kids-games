@@ -72,7 +72,7 @@ export function fillTeardrop(
 
 /** Text centered on the point it is drawn at. The fonts are those of the page, from style.css. */
 export function setTextStyle(context: CanvasRenderingContext2D, fontSizePixels: number): void {
-  context.font = `700 ${fontSizePixels}px "Segoe UI", Roboto, "Noto Sans Hebrew", "Heebo", "Arial Hebrew", Arial, sans-serif`;
+  context.font = `700 ${fontSizePixels}px "Fredoka", "Segoe UI", Roboto, "Noto Sans Hebrew", "Heebo", "Arial Hebrew", Arial, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
 }

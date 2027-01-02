@@ -7,9 +7,9 @@ export function createBridgeHud(
   hudElement: HTMLElement,
   actions: { restart(): void; openNextStage(): void },
 ): BridgeHud {
-  const stageLabel = createDiv('hud-plate');
-  const powerLabel = createDiv('hud-plate');
-  const restartButton = createButton('restart-button', '↻', actions.restart);
+  const stageLabel = createDiv('hud-label outlined-lettering');
+  const powerLabel = createDiv('hud-label outlined-lettering');
+  const restartButton = createButton('icon-button restart-icon', '', actions.restart);
   restartButton.setAttribute('aria-label', 'להתחיל את השלב מחדש');
   // One above the other at the edge: between the edges the far road is seen, with the health of a boss that arrives.
   const labels = createDiv('hud-labels');
@@ -18,11 +18,11 @@ export function createBridgeHud(
   topBar.append(labels, restartButton);
 
   const lossLine = createDiv('loss-line');
-  const winTitle = createDiv('win-title');
+  const winTitle = createDiv('win-title outlined-lettering');
   winTitle.textContent = 'ניצחון!';
   const winCard = createDiv('win-card');
-  winCard.append(winTitle, createButton('next-stage-button', 'לשלב הבא', actions.openNextStage));
-  const dragHint = createDiv('drag-hint');
+  winCard.append(winTitle, createButton('go-on-button', 'לשלב הבא', actions.openNextStage));
+  const dragHint = createDiv('drag-hint outlined-lettering');
   dragHint.textContent = 'גררו ימינה ושמאלה';
   hudElement.replaceChildren(topBar, lossLine, winCard, dragHint);
 
@@ -44,9 +44,9 @@ export function createBridgeHud(
 }
 
 export function showLoadFailure(hudElement: HTMLElement, reload: () => void): void {
-  const failureLine = createDiv('loading-line');
+  const failureLine = createDiv('loading-line outlined-lettering');
   failureLine.textContent = 'המשחק לא נטען';
-  hudElement.replaceChildren(failureLine, createButton('next-stage-button', 'לנסות שוב', reload));
+  hudElement.replaceChildren(failureLine, createButton('go-on-button', 'לנסות שוב', reload));
 }
 
 function createDiv(className: string): HTMLDivElement {

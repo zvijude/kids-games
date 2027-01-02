@@ -1,4 +1,4 @@
-import { CLIMBER_PICTURE, LADDER } from './ladder';
+import { LADDER } from './ladder';
 import { QUESTION_BANK } from './question-bank';
 import { pickRoundQuestions } from './question-picking';
 import type { AgeGroup } from './question';
@@ -78,10 +78,10 @@ export function startQuizScreen(rootElement: HTMLElement): void {
     show(
       element('main', 'screen start-screen', [
         element('div', 'start-art', [
-          element('span', 'start-moon', ['🌙']),
-          element('span', 'start-climber', [CLIMBER_PICTURE]),
+          element('span', 'moon-picture', []),
+          element('span', 'climber-picture', []),
         ]),
-        element('h1', 'start-title', ['מטפסים לירח']),
+        element('h1', 'start-title outlined-lettering', ['מטפסים לירח']),
         element('p', 'start-explanation', ['מבוגר מקריא, הילדים עונים']),
         element('div', 'age-buttons', ageButtons),
       ]),
@@ -134,7 +134,8 @@ export function startQuizScreen(rootElement: HTMLElement): void {
       lifelineElement.classList.toggle('lifeline-inflated', lifeline === 'balloon' && round.isBalloonInflated);
       return lifelineElement;
     });
-    const homeButton = button('round-button', () => showLeaveQuestion(round), ['🏠']);
+    const homeButton = button('icon-button home-icon', () => showLeaveQuestion(round), []);
+    homeButton.setAttribute('aria-label', 'יציאה מהסיבוב');
     // While an answer is being revealed a timer drives the screen, and leaving would drop it.
     homeButton.disabled = round.phase !== 'choosing';
 
@@ -142,7 +143,7 @@ export function startQuizScreen(rootElement: HTMLElement): void {
       element('main', `screen question-screen${isPictured ? ' pictured' : ''}`, [
         element('header', 'question-header', [
           homeButton,
-          element('div', 'step-label', [`שאלה ${round.stepIndex + 1} מתוך ${LADDER.length}`]),
+          element('div', 'step-label outlined-lettering', [`שאלה ${round.stepIndex + 1} מתוך ${LADDER.length}`]),
           element('div', 'step-target', [LADDER[round.stepIndex] ?? '']),
         ]),
         element('section', 'question-card', [currentQuestion(round).text]),
@@ -220,10 +221,10 @@ export function startQuizScreen(rootElement: HTMLElement): void {
       element('main', 'screen end-screen', [
         ...celebration,
         element('div', 'end-card', [
-          element('div', 'end-art', [element('span', '', ['🌙']), element('span', '', [CLIMBER_PICTURE])]),
-          element('h1', 'end-title', ['הגעתם לירח!']),
+          element('div', 'end-art', [element('span', 'moon-picture', []), element('span', 'climber-picture', [])]),
+          element('h1', 'end-title outlined-lettering', ['הגעתם לירח!']),
           element('p', 'end-line', [rightAnswersText(round)]),
-          button('main-button', () => startNewRound(ageGroup), ['עוד סיבוב']),
+          button('go-on-button', () => startNewRound(ageGroup), ['עוד סיבוב']),
           button('quiet-button', showStart, ['למסך הראשי']),
         ]),
       ]),
@@ -237,7 +238,7 @@ export function startQuizScreen(rootElement: HTMLElement): void {
       element('main', 'screen end-screen', [
         element('div', 'end-card', [
           element('h1', 'end-title', ['לעזוב את הסיבוב?']),
-          button('main-button', () => showQuestion(round, ''), ['ממשיכים לשחק']),
+          button('go-on-button', () => showQuestion(round, ''), ['ממשיכים לשחק']),
           button('quiet-button', showStart, ['יוצאים']),
         ]),
       ]),

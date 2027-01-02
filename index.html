@@ -5,27 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <!-- Not black-translucent: its white clock and battery would be invisible on the white background. -->
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="theme-color" content="#ffffff" />
+    <!-- Its white clock and battery sit on the blue sky, which reaches the top of the screen. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#37b3ff" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="stylesheet" href="./site-design/site-design.css" />
     <link rel="stylesheet" href="./game-chooser/game-chooser.css" />
     <title>המשחקים</title>
   </head>
   <body>
-    <h1>המשחקים</h1>
+    <h1 class="site-logo"><img src="./site-design/logo.svg" alt="המשחקים" /></h1>
     <nav class="game-cards">
       <a class="game-card" href="games/save-the-pet/">
-        <span class="game-picture" aria-hidden="true">🐶</span>
-        <span class="game-name">הצל את הכלב</span>
+        <img class="game-picture" src="./game-chooser/save-the-pet.svg" alt="" />
+        <span class="game-name outlined-lettering">הצל את הכלב</span>
+        <span class="play-sign" aria-hidden="true"></span>
       </a>
       <a class="game-card" href="games/gate-shooter/">
-        <span class="game-picture" aria-hidden="true">🎯</span>
-        <span class="game-name">שער ואש</span>
+        <img class="game-picture" src="./game-chooser/gate-shooter.webp" alt="" />
+        <span class="game-name outlined-lettering">שער ואש</span>
+        <span class="play-sign" aria-hidden="true"></span>
       </a>
       <a class="game-card" href="games/kids-quiz/">
-        <span class="game-picture" aria-hidden="true">🌙</span>
-        <span class="game-name">מטפסים לירח</span>
+        <img class="game-picture" src="./game-chooser/kids-quiz.svg" alt="" />
+        <span class="game-name outlined-lettering">מטפסים לירח</span>
+        <span class="play-sign" aria-hidden="true"></span>
       </a>
     </nav>
   </body>
